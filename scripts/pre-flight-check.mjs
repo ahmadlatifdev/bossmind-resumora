@@ -27,25 +27,30 @@ function sh(cmd, args) {
   return res.status === 0 ? String(res.stdout || '').trim() : '';
 }
 
-/** Cloud function names (uses gcloud functions list, then firebase as fallback). */
+/** Cloud function names (firebase functions:list primary — codebase-aware; gcloud fallback). */
 function listCloudFunctions() {
   const names = new Set();
-  for (const n of sh('gcloud', ['functions', 'list', '--project', PROJECT, '--format=value(name)']).split(/\s+/)) {
-    if (n) names.add(n);
-  }
 
-  // Fallback: firebase functions:list (understands the resumora-checkout codebase).
-  if (names.size === 0) {
-    const raw = sh('firebase', ['functions:list', '--project', PROJECT, '--json']);
+  // Primary: firebase functions:list (only the resumora-checkout codebase; excludes
+  // non-Firebase Cloud Run services like the SSR host).
+  const raw = sh('firebase', ['functions:list', '--project', PROJECT, '--json']);
+  if (raw) {
     try {
       const data = JSON.parse(raw);
       const arr = Array.isArray(data) ? data : data.result || data.functions || [];
       for (const item of arr) {
-        const n = String(item.name || item.function || '').split('/').pop().replace(/\(.*\)$/, '').trim();
+        const n = String(item.id || item.entryPoint || item.name || '').trim();
         if (n) names.add(n);
       }
     } catch {
       /* ignore */
+    }
+  }
+
+  // Fallback: gcloud functions list (names only).
+  if (names.size === 0) {
+    for (const n of sh('gcloud', ['functions', 'list', '--project', PROJECT, '--format=value(name)']).split(/\s+/)) {
+      if (n) names.add(n);
     }
   }
 

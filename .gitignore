@@ -46,7 +46,6 @@ hostinger/
 .env*.local
 .env
 .env.production.vault
-.preflight-allowlist.json
 .tiktok-oauth-state
 functions/.env
 backups/
