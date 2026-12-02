@@ -1,6 +1,8 @@
 import { auth } from './firebase';
 
-const FUNCTIONS_BASE = 'https://us-central1-resumora-live.cloudfunctions.net';
+const FUNCTIONS_BASE = String(
+  import.meta.env.VITE_FUNCTIONS_URL || 'https://us-central1-resumora-live.cloudfunctions.net'
+).replace(/\/$/, '');
 
 export type Platform = 'facebook' | 'instagram';
 export type PostStatus = 'pending' | 'published' | 'failed';
