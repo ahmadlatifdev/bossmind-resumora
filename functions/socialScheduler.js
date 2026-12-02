@@ -264,7 +264,7 @@ function serializePost(doc) {
 
 // ---------------------------------------------------------------- route: schedule
 exports.schedulePost = onRequest(
-  { invoker: 'public', region: 'us-central1', cors: false, timeoutSeconds: 60, memory: '256MiB' },
+  { region: 'us-central1', cors: false, timeoutSeconds: 60, memory: '256MiB' },
   async (req, res) => {
     cors(res, req);
     if (req.method === 'OPTIONS') return res.status(204).send('');
@@ -345,7 +345,7 @@ exports.schedulePost = onRequest(
 
 // ---------------------------------------------------------------- route: list
 exports.listScheduledPosts = onRequest(
-  { invoker: 'public', region: 'us-central1', cors: false, timeoutSeconds: 30, memory: '256MiB' },
+  { region: 'us-central1', cors: false, timeoutSeconds: 30, memory: '256MiB' },
   async (req, res) => {
     cors(res, req);
     if (req.method === 'OPTIONS') return res.status(204).send('');
@@ -367,7 +367,7 @@ exports.listScheduledPosts = onRequest(
 
 // ---------------------------------------------------------------- route: cancel
 exports.cancelScheduledPost = onRequest(
-  { invoker: 'public', region: 'us-central1', cors: false, timeoutSeconds: 30, memory: '256MiB' },
+  { region: 'us-central1', cors: false, timeoutSeconds: 30, memory: '256MiB' },
   async (req, res) => {
     cors(res, req);
     if (req.method === 'OPTIONS') return res.status(204).send('');
@@ -430,7 +430,6 @@ async function translateWithGemini(text, target) {
 
 exports.translateCaptions = onRequest(
   {
-    invoker: 'public',
     region: 'us-central1',
     cors: false,
     timeoutSeconds: 60,
