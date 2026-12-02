@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const VAULT = process.env.VAULT
   ? path.resolve(process.env.VAULT)
-  : path.join(ROOT, '.env.production.vault');
+  : path.join(ROOT, '.env');
 const PROJECT = process.env.GCLOUD_PROJECT || process.env.FIREBASE_PROJECT_ID || 'resumora-live';
 const SHELL = process.platform === 'win32';
 
@@ -35,6 +35,32 @@ function parseVault(file) {
     if (key && val) out[key] = val;
   }
   return out;
+}
+
+// Keys in .env that are NOT secrets (client/public config, IDs, URLs, flags,
+// ports, price/product IDs). These must never be pushed to Secret Manager.
+const NON_SECRET_PREFIXES = ['VITE_', 'NEXT_PUBLIC_'];
+const NON_SECRET_EXACT = new Set([
+  'ALLOW_UNAUTH_BILLING',
+  'BILIBILI_TAGS',
+  'BILIBILI_UPLOAD_PREFIX',
+  'CHECKOUT_SESSION_PREFIX',
+  'DUNNING_FROM_EMAIL',
+  'HERMES_API_URL',
+  'HITL_PORT',
+  'MCP_PORT',
+  'R2_BUCKET_NAME',
+  'R2_PUBLIC_URL',
+  'SKIP_PROD_STATUS_SYNC',
+  'TIKTOK_VIDEO_URL',
+]);
+const NON_SECRET_PATTERNS = [/^STRIPE_PRICE_/, /^STRIPE_RESUMORA_/];
+
+function isSecret(key) {
+  if (NON_SECRET_EXACT.has(key)) return false;
+  if (NON_SECRET_PREFIXES.some((p) => key.startsWith(p))) return false;
+  if (NON_SECRET_PATTERNS.some((re) => re.test(key))) return false;
+  return true;
 }
 
 function gcloud(args) {
@@ -84,6 +110,10 @@ function main() {
   let ok = 0;
   let fail = 0;
   for (const [key, value] of Object.entries(entries)) {
+    if (!isSecret(key)) {
+      console.log(`  - ${key} (skipped — non-secret)`);
+      continue;
+    }
     const r = pushSecret(key, value, existing.has(key));
     if (r.ok) {
       ok += 1;
