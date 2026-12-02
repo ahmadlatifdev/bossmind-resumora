@@ -672,6 +672,7 @@ registerBillingEndpoints(exports);
 
 Object.assign(exports, require('./socialBlast'));
 Object.assign(exports, require('./socialScheduler'));
+Object.assign(exports, require('./autoResolver'));
 
 const { getAuth } = require('firebase-admin/auth');
 const { resolveChatReply } = require('./lib/chatAgent');

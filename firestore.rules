@@ -81,6 +81,13 @@ service cloud.firestore {
     allow read, write: if isSignedIn();
   }
 
+  // Autonomous resolution loop — system questions (create/read by users; resolve via Cloud Functions)
+  match /systemQuestions/{questionId} {
+    allow create: if isSignedIn();
+    allow read: if isSignedIn();
+    allow update, delete: if false;
+  }
+
     // Deny all other client access (Admin SDK / Cloud Functions bypass rules)
     // Includes: system_*, videos, projects (BossMind harness registry), admin_settings, etc.
     match /{document=**} {
