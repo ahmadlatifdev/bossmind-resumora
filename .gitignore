@@ -45,8 +45,11 @@ sentry.edge.config.*
 hostinger/
 .env*.local
 .env
+.env.production.vault
+.preflight-allowlist.json
 .tiktok-oauth-state
 functions/.env
+backups/
 bilibili_secrets.env
 firebase-service-account.json
 .secrets-vault.json
