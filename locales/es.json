@@ -474,6 +474,7 @@
   "master.nav.health": "Salud del sistema",
   "master.nav.videos": "Videos",
   "master.nav.scheduler": "Programar publicaciones",
+  "master.nav.agentSwarm": "Enjambre de agentes",
   "master.nav.refunds": "Reembolsos",
   "master.nav.users": "Usuarios",
   "master.nav.orchestration": "Orquestación",

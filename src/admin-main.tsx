@@ -10,6 +10,7 @@ import AdminRefundsPage from './pages/AdminRefundsPage';
 import AdminVideoAssetsPage from './pages/AdminVideoAssetsPage';
 import ChatHistoryPage from './pages/ChatHistoryPage';
 import AdminSchedulerPage from './pages/AdminSchedulerPage';
+import AdminAgentSwarmPage from './pages/AdminAgentSwarmPage';
 import AdminSystemHealthPage from './pages/AdminSystemHealth';
 import FinancialPage from './pages/FinancialPage';
 import { LangProvider } from './i18n/LangContext';
@@ -36,6 +37,7 @@ function AdminApp() {
               <Route path="/admin/videos" element={<AdminVideoAssetsPage />} />
               <Route path="/admin/chat-history" element={<ChatHistoryPage />} />
               <Route path="/admin/scheduler" element={<AdminSchedulerPage />} />
+              <Route path="/admin/agent-swarm" element={<AdminAgentSwarmPage />} />
               <Route path="/admin" element={<Navigate to="/admin/master" replace />} />
               <Route path="/bossmind" element={<Navigate to="/admin/master" replace />} />
             </Route>

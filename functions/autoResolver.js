@@ -168,6 +168,29 @@ async function applyAnswerToSystem(context, answer) {
   return handler(context || {}, answer);
 }
 
+/** Auto-fix loop: on failure, ask the agent swarm to analyze + propose a fix. */
+async function writeAutoFixTask(err, question, context, sourceDocId) {
+  try {
+    await db.collection('agentTasks').add({
+      senderAgent: 'autoResolver',
+      targetAgent: 'deepseekProxy',
+      taskType: 'analyzeError',
+      payload: {
+        error: String((err && err.message) || err).slice(0, 500),
+        question: question || '',
+        context: context || {},
+        sourceDocId,
+      },
+      status: 'pending',
+      parentTaskId: null,
+      depth: 1,
+      createdAt: Timestamp.now(),
+    });
+  } catch (e) {
+    console.error(`[autoResolver] failed to write auto-fix task: ${e.message}`);
+  }
+}
+
 // ---------------------------------------------------------------- Trigger
 exports.autoResolveQuestion = onDocumentCreated(
   {
@@ -224,6 +247,8 @@ exports.autoResolveQuestion = onDocumentCreated(
       const status = used >= MAX_ATTEMPTS ? 'dead_letter' : 'failed';
       await ref.update({ status, error: String((err && err.message) || err).slice(0, 500) });
       console.error(`[autoResolver] ${docId}: ${status} (${used}/${MAX_ATTEMPTS}): ${err.message}`);
+      // Auto-fix feedback loop: ask the agent swarm to analyze the failure.
+      await writeAutoFixTask(err, data.question, data.context, docId);
     }
   }
 );

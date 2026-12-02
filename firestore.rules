@@ -88,6 +88,13 @@ service cloud.firestore {
     allow update, delete: if false;
   }
 
+  // Agent communication bus — agentTasks (create/read by users; orchestrated via Cloud Functions)
+  match /agentTasks/{taskId} {
+    allow create: if isSignedIn();
+    allow read: if isSignedIn();
+    allow update, delete: if false;
+  }
+
     // Deny all other client access (Admin SDK / Cloud Functions bypass rules)
     // Includes: system_*, videos, projects (BossMind harness registry), admin_settings, etc.
     match /{document=**} {
