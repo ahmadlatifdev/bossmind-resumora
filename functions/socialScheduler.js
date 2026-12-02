@@ -33,7 +33,6 @@
 const crypto = require('crypto');
 const { onRequest } = require('firebase-functions/v2/https');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
-const { defineSecret } = require('firebase-functions/params');
 const { getFirestore, Timestamp } = require('firebase-admin/firestore');
 const { getAuth } = require('firebase-admin/auth');
 
@@ -45,7 +44,6 @@ const GEMINI =
 
 const PLATFORMS = new Set(['facebook', 'instagram']);
 const STATUSES = new Set(['pending', 'published', 'failed']);
-const geminiApiKey = defineSecret('GEMINI_API_KEY');
 
 // Facebook native scheduling window: 10 minutes … 75 days in the future.
 const FB_MIN_ADVANCE_MS = 10 * 60 * 1000;
@@ -266,7 +264,7 @@ function serializePost(doc) {
 
 // ---------------------------------------------------------------- route: schedule
 exports.schedulePost = onRequest(
-  { region: 'us-central1', cors: false, timeoutSeconds: 60, memory: '256MiB' },
+  { invoker: 'public', region: 'us-central1', cors: false, timeoutSeconds: 60, memory: '256MiB' },
   async (req, res) => {
     cors(res, req);
     if (req.method === 'OPTIONS') return res.status(204).send('');
@@ -347,7 +345,7 @@ exports.schedulePost = onRequest(
 
 // ---------------------------------------------------------------- route: list
 exports.listScheduledPosts = onRequest(
-  { region: 'us-central1', cors: false, timeoutSeconds: 30, memory: '256MiB' },
+  { invoker: 'public', region: 'us-central1', cors: false, timeoutSeconds: 30, memory: '256MiB' },
   async (req, res) => {
     cors(res, req);
     if (req.method === 'OPTIONS') return res.status(204).send('');
@@ -369,7 +367,7 @@ exports.listScheduledPosts = onRequest(
 
 // ---------------------------------------------------------------- route: cancel
 exports.cancelScheduledPost = onRequest(
-  { region: 'us-central1', cors: false, timeoutSeconds: 30, memory: '256MiB' },
+  { invoker: 'public', region: 'us-central1', cors: false, timeoutSeconds: 30, memory: '256MiB' },
   async (req, res) => {
     cors(res, req);
     if (req.method === 'OPTIONS') return res.status(204).send('');
@@ -432,11 +430,11 @@ async function translateWithGemini(text, target) {
 
 exports.translateCaptions = onRequest(
   {
+    invoker: 'public',
     region: 'us-central1',
     cors: false,
     timeoutSeconds: 60,
     memory: '256MiB',
-    secrets: [geminiApiKey],
   },
   async (req, res) => {
     cors(res, req);
