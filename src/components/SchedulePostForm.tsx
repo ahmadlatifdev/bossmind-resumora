@@ -1,5 +1,10 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { schedulePost, type Platform } from '../lib/socialSchedulerApi';
+import {
+  schedulePost,
+  translateCaptions,
+  type Platform,
+  type LocalizedContent,
+} from '../lib/socialSchedulerApi';
 
 interface PlatformState {
   facebook: boolean;
@@ -7,29 +12,49 @@ interface PlatformState {
 }
 
 /**
- * Meta Business Suite–style scheduling form: caption, media, platform targets,
- * and a date/time picker. Submits to the `schedulePost` Cloud Function.
+ * Meta Business Suite–style scheduling form with EN/FR/ES captions.
+ * Submits to the `schedulePost` Cloud Function; "Auto-translate" fills
+ * FR/ES from EN via the `translateCaptions` Cloud Function (Gemini).
  */
 export default function SchedulePostForm() {
-  const [content, setContent] = useState('');
+  const [content, setContent] = useState<LocalizedContent>({ en: '', fr: '', es: '' });
   const [mediaUrl, setMediaUrl] = useState('');
   const [mediaFile, setMediaFile] = useState<File | null>(null);
-  const [platforms, setPlatforms] = useState<PlatformState>({
-    facebook: true,
-    instagram: false,
-  });
+  const [platforms, setPlatforms] = useState<PlatformState>({ facebook: true, instagram: false });
   const [scheduledAt, setScheduledAt] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [translating, setTranslating] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  function setLang(key: keyof LocalizedContent, value: string) {
+    setContent((prev) => ({ ...prev, [key]: value }));
+  }
 
   function togglePlatform(p: keyof PlatformState) {
     setPlatforms((prev) => ({ ...prev, [p]: !prev[p] }));
   }
 
   function onFileChange(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0] ?? null;
-    setMediaFile(file);
+    setMediaFile(e.target.files?.[0] ?? null);
+  }
+
+  async function onAutoTranslate() {
+    setError(null);
+    if (!content.en.trim()) return setError('Enter the English caption first.');
+    setTranslating(true);
+    try {
+      const translated = await translateCaptions(content.en.trim());
+      setContent((prev) => ({
+        en: prev.en,
+        fr: translated.fr || prev.fr,
+        es: translated.es || prev.es,
+      }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Translation failed.');
+    } finally {
+      setTranslating(false);
+    }
   }
 
   async function onSubmit(e: FormEvent) {
@@ -39,11 +64,10 @@ export default function SchedulePostForm() {
 
     const selected = (['facebook', 'instagram'] as Platform[]).filter((p) => platforms[p]);
     if (selected.length === 0) return setError('Select at least one platform.');
-    if (!content.trim()) return setError('Caption is required.');
+    if (!content.en.trim() && !content.fr.trim() && !content.es.trim())
+      return setError('Caption is required.');
     if (!scheduledAt) return setError('Schedule time is required.');
 
-    // The backend expects a hosted media URL (it uploads via image_url/video_url).
-    // A locally selected file must be hosted first; the URL field is authoritative.
     const media = mediaUrl.trim() || null;
     const scheduledTime = new Date(scheduledAt);
     if (!Number.isFinite(scheduledTime.getTime())) return setError('Invalid schedule time.');
@@ -53,12 +77,12 @@ export default function SchedulePostForm() {
       const notes: string[] = [];
       for (const platform of selected) {
         if (platform === 'instagram' && !media) {
-          notes.push(`instagram: skipped (media required)`);
+          notes.push('instagram: skipped (media required)');
           continue;
         }
         const r = await schedulePost({
           platform,
-          content: content.trim(),
+          content,
           media_url: media,
           scheduled_time: scheduledTime.toISOString(),
         });
@@ -82,13 +106,42 @@ export default function SchedulePostForm() {
     <form onSubmit={onSubmit} className="schedule-post-form" style={{ maxWidth: 560 }}>
       <h2>Schedule a post</h2>
 
+      <div className="caption-row">
+        <label>
+          Caption (EN)
+          <textarea
+            value={content.en}
+            onChange={(e) => setLang('en', e.target.value)}
+            rows={3}
+            placeholder="English caption…"
+          />
+        </label>
+        <button
+          type="button"
+          onClick={onAutoTranslate}
+          disabled={translating || !content.en.trim()}
+        >
+          {translating ? 'Translating…' : 'Auto-translate to FR/ES'}
+        </button>
+      </div>
+
       <label>
-        Caption
+        Caption (FR)
         <textarea
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
-          rows={4}
-          placeholder="Write your caption…"
+          value={content.fr}
+          onChange={(e) => setLang('fr', e.target.value)}
+          rows={3}
+          placeholder="French caption…"
+        />
+      </label>
+
+      <label>
+        Caption (ES)
+        <textarea
+          value={content.es}
+          onChange={(e) => setLang('es', e.target.value)}
+          rows={3}
+          placeholder="Spanish caption…"
         />
       </label>
 

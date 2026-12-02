@@ -1,44 +1,51 @@
 /**
- * socialScheduler — post scheduling (Meta Business Suite style).
+ * socialScheduler — post scheduling (Meta Business Suite style), multi-language (EN/FR/ES).
  *
  * - Facebook: native Graph API scheduling (POST /{page-id}/feed with
- *   published=false + scheduled_publish_time, 10 min … 75 days out).
- * - Instagram: no native scheduling → stored as 'pending' and published by a
- *   every-minute cron that runs the two-step media container → publish flow.
+ *   published=false + scheduled_publish_time, 10 min … 75 days out) using
+ *   Facebook's native `multi_language_data` so each audience sees their language.
+ * - Instagram: no native scheduling → stored as 'pending' and published by an
+ *   every-minute cron (two-step media container → publish). Instagram has no
+ *   native multi-language posts, so EN/FR/ES captions are combined into one block.
  *
  * Firestore collection: `scheduledPosts`
  *   id                  string (UUID)
  *   platform            'facebook' | 'instagram'
- *   content             string
+ *   content             { en: string, fr: string, es: string }   (map; string accepted as EN)
  *   media_url           string | null
  *   scheduled_time      Date (UTC)
  *   status              'pending' | 'published' | 'failed'
  *   facebook_page_id    string
  *   instagram_business_id string
- *   userId              string | null   (Firebase UID of the scheduling user)
+ *   userId              string | null
  *   createdAt           Date
  *   publishedAt         Date | null
- *   publishResult       { id?, url? } | null
+ *   publishResult       { id?, url?, scheduled? } | null
  *   error               string | null
  *
  * Credentials (process.env / Secret Manager):
  *   FACEBOOK_PAGE_ACCESS_TOKEN, FACEBOOK_PAGE_ID
  *   INSTAGRAM_ACCESS_TOKEN, INSTAGRAM_BUSINESS_ID
+ *   GEMINI_API_KEY (auto-translate)
  */
 'use strict';
 
 const crypto = require('crypto');
 const { onRequest } = require('firebase-functions/v2/https');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
+const { defineSecret } = require('firebase-functions/params');
 const { getFirestore, Timestamp } = require('firebase-admin/firestore');
 const { getAuth } = require('firebase-admin/auth');
 
 const db = getFirestore();
 const COLLECTION = 'scheduledPosts';
 const GRAPH = 'https://graph.facebook.com/v21.0';
+const GEMINI =
+  'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
 
 const PLATFORMS = new Set(['facebook', 'instagram']);
 const STATUSES = new Set(['pending', 'published', 'failed']);
+const geminiApiKey = defineSecret('GEMINI_API_KEY');
 
 // Facebook native scheduling window: 10 minutes … 75 days in the future.
 const FB_MIN_ADVANCE_MS = 10 * 60 * 1000;
@@ -102,14 +109,32 @@ function isVideoUrl(url) {
   return /\.(mp4|mov|webm|m4v)(\?.*)?$/i.test(String(url || ''));
 }
 
+/** Normalize content to { en, fr, es }. A plain string is treated as English. */
+function normalizeContent(content) {
+  if (typeof content === 'string') return { en: String(content).trim(), fr: '', es: '' };
+  const c = content || {};
+  return {
+    en: String(c.en || '').trim(),
+    fr: String(c.fr || '').trim(),
+    es: String(c.es || '').trim(),
+  };
+}
+
+/** Facebook multi_language_data from { en, fr, es }. */
+function facebookMultiLanguage(content) {
+  const data = [];
+  if (content.en) data.push({ language: 'en', message: content.en });
+  if (content.fr) data.push({ language: 'fr', message: content.fr });
+  if (content.es) data.push({ language: 'es', message: content.es });
+  return data;
+}
+
+/** Instagram has no native multi-language → combine into one formatted block. */
+function instagramCaption(content) {
+  return [content.en, content.fr, content.es].filter(Boolean).join('\n\n');
+}
+
 // ---------------------------------------------------------------- Facebook
-/**
- * Schedule a post on a Facebook Page via native Graph API scheduling.
- * @param {{ content: string, media_url?: string|null, scheduled_time: number|Date,
- *           facebook_page_id?: string }} postData
- * @returns {Promise<{ id: string } | null>} the scheduled post id, or null if
- *   scheduling must be deferred (outside the 10-min…75-day window).
- */
 async function scheduleFacebookPost(postData) {
   const token = env('FACEBOOK_PAGE_ACCESS_TOKEN');
   const pageId = String(postData.facebook_page_id || env('FACEBOOK_PAGE_ID') || '').trim();
@@ -120,19 +145,19 @@ async function scheduleFacebookPost(postData) {
 
   const diffMs = scheduledMs - now();
   if (diffMs < FB_MIN_ADVANCE_MS || diffMs > FB_MAX_ADVANCE_MS) {
-    // Outside native scheduling window → defer to the cron for immediate publish.
-    return null;
+    return null; // outside native window → defer to cron
   }
 
+  const content = normalizeContent(postData.content);
   const body = {
-    message: String(postData.content || ''),
+    message: content.en || content.fr || content.es,
     published: false,
     scheduled_publish_time: toUnixSeconds(scheduledMs),
     access_token: token,
   };
-  if (postData.media_url) {
-    body.link = String(postData.media_url);
-  }
+  const ml = facebookMultiLanguage(content);
+  if (ml.length > 1) body.multi_language_data = ml;
+  if (postData.media_url) body.link = String(postData.media_url);
 
   const res = await fetch(`${GRAPH}/${pageId}/feed`, {
     method: 'POST',
@@ -146,19 +171,19 @@ async function scheduleFacebookPost(postData) {
   return { id: data.id };
 }
 
-/**
- * Publish a Facebook Page post immediately (used by the cron for deferred posts).
- */
 async function publishFacebookPost(postData) {
   const token = env('FACEBOOK_PAGE_ACCESS_TOKEN');
   const pageId = String(postData.facebook_page_id || env('FACEBOOK_PAGE_ID') || '').trim();
   if (!token || !pageId) throw new Error('Facebook Page credentials are not configured');
 
+  const content = normalizeContent(postData.content);
   const body = {
-    message: String(postData.content || ''),
+    message: content.en || content.fr || content.es,
     published: true,
     access_token: token,
   };
+  const ml = facebookMultiLanguage(content);
+  if (ml.length > 1) body.multi_language_data = ml;
   if (postData.media_url) body.link = String(postData.media_url);
 
   const res = await fetch(`${GRAPH}/${pageId}/feed`, {
@@ -174,9 +199,6 @@ async function publishFacebookPost(postData) {
 }
 
 // ---------------------------------------------------------------- Instagram
-/**
- * Two-step Instagram publish: create a media container, then publish it.
- */
 async function publishInstagramPost(postData) {
   const token = env('INSTAGRAM_ACCESS_TOKEN');
   const igUserId = String(
@@ -185,6 +207,9 @@ async function publishInstagramPost(postData) {
   if (!token || !igUserId) throw new Error('Instagram credentials are not configured');
   if (!postData.media_url) throw new Error('Instagram posts require a media_url');
 
+  const content = normalizeContent(postData.content);
+  const caption = instagramCaption(content);
+
   // Step A — create media container.
   const media = isVideoUrl(postData.media_url)
     ? { media_type: 'VIDEO', video_url: postData.media_url }
@@ -192,11 +217,7 @@ async function publishInstagramPost(postData) {
   const createRes = await fetch(`${GRAPH}/${igUserId}/media`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      ...media,
-      caption: String(postData.content || ''),
-      access_token: token,
-    }),
+    body: JSON.stringify({ ...media, caption, access_token: token }),
   });
   const createData = await createRes.json().catch(() => ({}));
   if (!createRes.ok || createData.error || !createData.id) {
@@ -228,7 +249,10 @@ function serializePost(doc) {
   return {
     id: doc.id,
     platform: d.platform,
-    content: d.content,
+    content:
+      typeof d.content === 'string'
+        ? { en: d.content, fr: '', es: '' }
+        : d.content || { en: '', fr: '', es: '' },
     media_url: d.media_url || null,
     scheduled_time: d.scheduled_time ? d.scheduled_time.toDate().toISOString() : null,
     status: d.status,
@@ -254,13 +278,14 @@ exports.schedulePost = onRequest(
 
       const body = parseBody(req);
       const platform = String(body.platform || '').trim();
-      const content = String(body.content || '').trim();
+      const content = normalizeContent(body.content);
       const scheduledTime = new Date(body.scheduled_time || body.scheduledTime || '');
       const mediaUrl = body.media_url || body.mediaUrl || null;
 
       if (!PLATFORMS.has(platform))
         return res.status(400).json({ error: 'platform must be facebook or instagram' });
-      if (!content) return res.status(400).json({ error: 'content is required' });
+      if (!content.en && !content.fr && !content.es)
+        return res.status(400).json({ error: 'content is required' });
       if (!Number.isFinite(scheduledTime.getTime()))
         return res.status(400).json({ error: 'scheduled_time is required' });
       if (platform === 'instagram' && !mediaUrl) {
@@ -330,14 +355,12 @@ exports.listScheduledPosts = onRequest(
     try {
       const decoded = await verifyIdToken(req);
       if (!decoded) return res.status(401).json({ error: 'Authentication required' });
-
       const snap = await db
         .collection(COLLECTION)
         .orderBy('scheduled_time', 'desc')
         .limit(200)
         .get();
-      const posts = snap.docs.map(serializePost);
-      res.status(200).json({ posts });
+      res.status(200).json({ posts: snap.docs.map(serializePost) });
     } catch (err) {
       res.status(500).json({ error: err && err.message ? err.message : 'List failed' });
     }
@@ -354,7 +377,6 @@ exports.cancelScheduledPost = onRequest(
     try {
       const decoded = await verifyIdToken(req);
       if (!decoded) return res.status(401).json({ error: 'Authentication required' });
-
       const id = String((parseBody(req).id || '').trim());
       if (!id) return res.status(400).json({ error: 'id is required' });
 
@@ -362,7 +384,6 @@ exports.cancelScheduledPost = onRequest(
       const snap = await ref.get();
       if (!snap.exists) return res.status(404).json({ error: 'Post not found' });
 
-      // If Facebook-native scheduled, delete the scheduled post from Graph too.
       const d = snap.data() || {};
       const scheduledId = d.publishResult && d.publishResult.id;
       if (d.platform === 'facebook' && scheduledId && d.status === 'pending') {
@@ -376,11 +397,63 @@ exports.cancelScheduledPost = onRequest(
           /* best-effort */
         }
       }
-
       await ref.delete();
       res.status(200).json({ ok: true, id });
     } catch (err) {
       res.status(500).json({ error: err && err.message ? err.message : 'Cancel failed' });
+    }
+  }
+);
+
+// ---------------------------------------------------------------- route: translate
+async function translateWithGemini(text, target) {
+  const key = env('GEMINI_API_KEY');
+  if (!key) throw new Error('Gemini API key not configured');
+  const langName = target === 'fr' ? 'French' : 'Spanish';
+  const res = await fetch(`${GEMINI}?key=${encodeURIComponent(key)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [
+        {
+          parts: [
+            {
+              text: `Translate the following marketing caption to ${langName}. Return ONLY the translation, no quotation marks or extra text:\n\n${text}`,
+            },
+          ],
+        },
+      ],
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`Gemini ${res.status}: ${JSON.stringify(data).slice(0, 200)}`);
+  return String(data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+}
+
+exports.translateCaptions = onRequest(
+  {
+    region: 'us-central1',
+    cors: false,
+    timeoutSeconds: 60,
+    memory: '256MiB',
+    secrets: [geminiApiKey],
+  },
+  async (req, res) => {
+    cors(res, req);
+    if (req.method === 'OPTIONS') return res.status(204).send('');
+    if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+    try {
+      const decoded = await verifyIdToken(req);
+      if (!decoded) return res.status(401).json({ error: 'Authentication required' });
+      const text = String(parseBody(req).text || '').trim();
+      if (!text) return res.status(400).json({ error: 'text is required' });
+      const [fr, es] = await Promise.all([
+        translateWithGemini(text, 'fr'),
+        translateWithGemini(text, 'es'),
+      ]);
+      res.status(200).json({ en: text, fr, es });
+    } catch (err) {
+      res.status(500).json({ error: err && err.message ? err.message : 'Translation failed' });
     }
   }
 );
@@ -409,13 +482,9 @@ exports.publishDueScheduledPosts = onSchedule(
       const d = doc.data() || {};
       try {
         let result;
-        if (d.platform === 'instagram') {
-          result = await publishInstagramPost(d);
-        } else if (d.platform === 'facebook') {
-          result = await publishFacebookPost(d);
-        } else {
-          continue;
-        }
+        if (d.platform === 'instagram') result = await publishInstagramPost(d);
+        else if (d.platform === 'facebook') result = await publishFacebookPost(d);
+        else continue;
         await doc.ref.update({
           status: 'published',
           publishedAt: Timestamp.fromDate(new Date()),

@@ -76,6 +76,11 @@ service cloud.firestore {
     allow read, write: if false;
   }
 
+  // Social scheduling — scheduled posts (authenticated users; publish via Cloud Functions Admin SDK)
+  match /scheduledPosts/{postId} {
+    allow read, write: if isSignedIn();
+  }
+
     // Deny all other client access (Admin SDK / Cloud Functions bypass rules)
     // Includes: system_*, videos, projects (BossMind harness registry), admin_settings, etc.
     match /{document=**} {

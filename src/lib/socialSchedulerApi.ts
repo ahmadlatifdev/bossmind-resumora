@@ -5,9 +5,15 @@ const FUNCTIONS_BASE = 'https://us-central1-resumora-live.cloudfunctions.net';
 export type Platform = 'facebook' | 'instagram';
 export type PostStatus = 'pending' | 'published' | 'failed';
 
+export interface LocalizedContent {
+  en: string;
+  fr: string;
+  es: string;
+}
+
 export interface SchedulePostInput {
   platform: Platform;
-  content: string;
+  content: LocalizedContent;
   media_url?: string | null;
   scheduled_time: string; // ISO-8601 (UTC)
   facebook_page_id?: string;
@@ -17,7 +23,7 @@ export interface SchedulePostInput {
 export interface ScheduledPost {
   id: string;
   platform: Platform;
-  content: string;
+  content: LocalizedContent;
   media_url: string | null;
   scheduled_time: string | null;
   status: PostStatus;
@@ -60,6 +66,10 @@ export async function schedulePost(input: SchedulePostInput): Promise<{
 
 export async function cancelScheduledPost(id: string): Promise<{ ok: boolean; id: string }> {
   return post('cancelScheduledPost', { id });
+}
+
+export async function translateCaptions(text: string): Promise<LocalizedContent> {
+  return post('translateCaptions', { text });
 }
 
 export async function listScheduledPosts(): Promise<ScheduledPost[]> {
