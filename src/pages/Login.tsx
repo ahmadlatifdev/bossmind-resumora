@@ -13,6 +13,23 @@ import { t } from '../lib/i18n.js';
 
 type AuthLang = 'en' | 'fr' | 'es';
 
+/** Map raw Firebase auth errors to friendly, user-facing copy. */
+function friendlyAuthError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : '';
+  const code = raw.match(/\(auth\/([a-z0-9-]+)\)/i)?.[1] || '';
+  const map: Record<string, string> = {
+    'invalid-credential': 'Invalid email or password. Please try again.',
+    'user-not-found': 'No account found with that email.',
+    'wrong-password': 'Incorrect password. Please try again.',
+    'invalid-email': 'Please enter a valid email address.',
+    'email-already-in-use': 'An account with that email already exists.',
+    'weak-password': 'Password must be at least 6 characters.',
+    'too-many-requests': 'Too many attempts. Please wait a moment and try again.',
+    'network-request-failed': 'Network error. Please check your connection and try again.',
+  };
+  return map[code] || raw || 'Sign-in failed. Please try again.';
+}
+
 /**
  * Password reset only sets Firebase Auth language for the email template.
  * Chrome (header, EN/FR/ES, footer) comes from AppLayout.
@@ -23,9 +40,7 @@ export default function LoginPage() {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const from =
-    searchParams.get('from') ||
-    (location.state as { from?: string } | null)?.from ||
-    '/video-library';
+    searchParams.get('from') || (location.state as { from?: string } | null)?.from || '/account';
 
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [showReset, setShowReset] = useState(false);
@@ -57,10 +72,7 @@ export default function LoginPage() {
       }
       finish();
     } catch (err) {
-      if (mode === 'login') {
-        setShowReset(true);
-      }
-      setError(err instanceof Error ? err.message : t(lang, 'auth.failed'));
+      setError(friendlyAuthError(err));
     } finally {
       setBusy(false);
     }
