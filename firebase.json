@@ -406,10 +406,6 @@
         "destination": "/index.html"
       },
       {
-        "source": "/guide",
-        "destination": "/index.html"
-      },
-      {
         "source": "/video-library",
         "destination": "/index.html"
       },

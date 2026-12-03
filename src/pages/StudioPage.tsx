@@ -260,16 +260,22 @@ export default function StudioPage() {
     const steps: Step[] = [
       {
         target: '.file-label',
-        title: '1. Upload',
-        content: 'Upload your resume here — PDF, DOCX, or TXT.',
+        title: 'Step 3: Upload',
+        content: 'Upload your existing resume. Our AI will do the rest.',
         placement: 'bottom',
       },
     ];
     if (parsed) {
       steps.push({
         target: '.parsed',
-        title: '2. Review AI Draft',
-        content: 'Check and edit the fields our AI structured for you.',
+        title: 'Step 4: Review',
+        content: 'Review the AI-generated draft and make any edits.',
+        placement: 'top',
+      });
+      steps.push({
+        target: '.parsed .primary',
+        title: 'Step 5: Download',
+        content: 'Download your final, ATS-optimized resume.',
         placement: 'top',
       });
     }
@@ -324,10 +330,6 @@ export default function StudioPage() {
       <h1>{t(lang, 'studio.title')}</h1>
       <p className="lead">{t(lang, 'studio.lead')}</p>
 
-      <div className="banner guide-banner" role="note">
-        <a href="/guide">New here? Read the Step-by-Step Guide →</a>
-      </div>
-
       <JourneyStepper activeStep={activeStep} />
 
       <Joyride
@@ -338,10 +340,6 @@ export default function StudioPage() {
         callback={handleTourCallback}
         styles={{ options: { zIndex: 10000 } }}
       />
-
-      <p className="muted">
-        <a href="/guide">How to create your resume →</a>
-      </p>
 
       {toast ? (
         <div className="banner ok" role="status">

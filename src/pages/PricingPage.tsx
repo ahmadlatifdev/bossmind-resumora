@@ -14,6 +14,7 @@ import { t, tFormat } from '../lib/i18n.js';
 import { useLangOptional } from '../i18n/LangContext';
 import { useAuth } from '../auth/AuthContext';
 import { setNextToast, consumeNextToast } from '../lib/toast.js';
+import { Joyride, STATUS, type Step } from 'react-joyride';
 
 function initialSelectedPlanId() {
   try {
@@ -173,6 +174,35 @@ function PricingInner() {
 
   useEffect(() => subscribePlans(setPlans), []);
 
+  const [pricingTourOpen, setPricingTourOpen] = useState(() => {
+    try {
+      return localStorage.getItem('resumora_tour_pricing_seen') !== '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const pricingSteps: Step[] = [
+    {
+      target: '.plans-grid',
+      title: 'Step 1: Choose your plan',
+      content: 'Choose the plan that fits your career goals.',
+      placement: 'top',
+    },
+  ];
+
+  function handlePricingTour(data: { status: string }) {
+    const { status } = data;
+    if (status === STATUS.FINISHED || status === STATUS.SKIPPED) {
+      setPricingTourOpen(false);
+      try {
+        localStorage.setItem('resumora_tour_pricing_seen', '1');
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+
   function handleSelect(planId) {
     // Selection only changes highlight + breakdown — never mutates SERVICE_PLANS prices/features.
     const plan = getPlanById(planId);
@@ -213,6 +243,16 @@ function PricingInner() {
           {toast}
         </div>
       ) : null}
+
+      <Joyride
+        steps={pricingSteps}
+        run={pricingTourOpen && !loading && Boolean(user) && !subscriptionActive}
+        continuous
+        showSkipButton
+        callback={handlePricingTour}
+        styles={{ options: { zIndex: 10000 } }}
+      />
+
       <header className="pricing-hero">
         <p className="pricing-kicker">{t(lang, 'pricing.kicker')}</p>
         <h1>{t(lang, 'pricing.title')}</h1>
