@@ -188,13 +188,20 @@ const PLANS = [
 async function main() {
   const now = new Date().toISOString();
   for (const plan of PLANS) {
+    const ref = db.collection('plans').doc(plan.planId);
+    const existing = await ref.get();
+    const prev = existing.exists ? existing.data() || {} : {};
     const doc = {
       ...plan,
-      stripePriceId: CANONICAL_PRICE_IDS[plan.planId] || '',
-      createdAt: now,
+      // Preserve existing Stripe IDs (owned by the syncPlansToStripe trigger) so a
+      // re-run does not reset an already-synced price back to a canonical ID.
+      stripePriceId: prev.stripePriceId || CANONICAL_PRICE_IDS[plan.planId] || '',
+      createdAt: prev.createdAt || now,
       updatedAt: now,
     };
-    await db.collection('plans').doc(plan.planId).set(doc, { merge: true });
+    if (prev.stripeProductId) doc.stripeProductId = prev.stripeProductId;
+    if (prev.stripePriceAmount) doc.stripePriceAmount = prev.stripePriceAmount;
+    await ref.set(doc, { merge: true });
     console.log(`✓ seeded plan "${plan.planId}" ($${plan.priceAmount / 100}, ${doc.stripePriceId})`);
   }
   console.log(`\nDone: ${PLANS.length} plans written to Firestore \`plans\`.`);
