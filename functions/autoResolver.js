@@ -30,6 +30,7 @@ const { getFirestore, FieldValue, Timestamp } = require('firebase-admin/firestor
 const db = getFirestore();
 const COLLECTION = 'systemQuestions';
 const geminiApiKey = defineSecret('GEMINI_API_KEY');
+const deepseekApiKey = defineSecret('DEEPSEEK_API_KEY');
 
 const MAX_ATTEMPTS = 3;
 const GEMINI_URL =
@@ -198,7 +199,7 @@ exports.autoResolveQuestion = onDocumentCreated(
     region: 'us-central1',
     timeoutSeconds: 120,
     memory: '256MiB',
-    secrets: [geminiApiKey],
+    secrets: [geminiApiKey, deepseekApiKey],
   },
   async (event) => {
     const docId = String(event.params.docId);

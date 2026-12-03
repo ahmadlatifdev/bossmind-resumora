@@ -34,6 +34,7 @@ const db = getFirestore();
 const TASKS = 'agentTasks';
 const BUDGET = 'agentBudget';
 const geminiApiKey = defineSecret('GEMINI_API_KEY');
+const deepseekApiKey = defineSecret('DEEPSEEK_API_KEY');
 
 const MAX_DEPTH = 5;
 const MAX_HOURLY = 100;
@@ -168,7 +169,7 @@ exports.orchestrateAgentTask = onDocumentCreated(
     region: 'us-central1',
     timeoutSeconds: 120,
     memory: '256MiB',
-    secrets: [geminiApiKey],
+    secrets: [geminiApiKey, deepseekApiKey],
   },
   async (event) => {
     const taskId = String(event.params.taskId);
