@@ -9,6 +9,7 @@ import { readSelectedPlan, getPlanById, localize } from '../lib/plans.js';
 import { recordClientServiceEvent } from '../lib/billingApi.js';
 import { setNextToast, consumeNextToast } from '../lib/toast.js';
 import JourneyStepper, { type StepperStep } from '../components/JourneyStepper';
+import { Joyride, STATUS, type Step } from 'react-joyride';
 import '../journey.css';
 
 const EMPTY_FORM = {
@@ -51,11 +52,11 @@ export default function StudioPage() {
   const [toast, setToast] = useState<string | null>(() => consumeNextToast());
   const [justParsed, setJustParsed] = useState(false);
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
-  const [tourDismissed, setTourDismissed] = useState(() => {
+  const [tourOpen, setTourOpen] = useState(() => {
     try {
-      return localStorage.getItem('resumora_studio_tour_seen') === '1';
+      return localStorage.getItem('resumora_studio_tour_seen') !== '1';
     } catch {
-      return true;
+      return false;
     }
   });
   const draftRef = useRef<HTMLDivElement>(null);
@@ -253,12 +254,35 @@ export default function StudioPage() {
     saveResumeDraft(completed);
   }
 
-  function dismissTour() {
-    setTourDismissed(true);
-    try {
-      localStorage.setItem('resumora_studio_tour_seen', '1');
-    } catch {
-      /* ignore */
+  const tourSteps: Step[] = useMemo(() => {
+    const steps: Step[] = [
+      {
+        target: '.file-label',
+        title: '1. Upload',
+        content: 'Upload your resume here — PDF, DOCX, or TXT.',
+        placement: 'bottom',
+      },
+    ];
+    if (parsed) {
+      steps.push({
+        target: '.parsed',
+        title: '2. Review AI Draft',
+        content: 'Check and edit the fields our AI structured for you.',
+        placement: 'top',
+      });
+    }
+    return steps;
+  }, [parsed]);
+
+  function handleTourCallback(data: { status: string }) {
+    const { status } = data;
+    if (status === STATUS.FINISHED || status === STATUS.SKIPPED) {
+      setTourOpen(false);
+      try {
+        localStorage.setItem('resumora_studio_tour_seen', '1');
+      } catch {
+        /* ignore */
+      }
     }
   }
 
@@ -297,28 +321,18 @@ export default function StudioPage() {
 
       <JourneyStepper activeStep={activeStep} />
 
-      {!tourDismissed ? (
-        <div className="panel journey-tour" role="dialog" aria-label="Quick tour">
-          <h2>Welcome to the Resume Studio</h2>
-          <ol>
-            <li>Upload your resume (PDF, DOCX, or TXT).</li>
-            <li>Review the AI-structured draft.</li>
-            <li>Download your final PDF.</li>
-          </ol>
-          <div className="journey-tour__actions">
-            <a className="primary" href="/guide">
-              How to create your resume
-            </a>
-            <button type="button" className="ghost" onClick={dismissTour}>
-              Skip tour
-            </button>
-          </div>
-        </div>
-      ) : (
-        <p className="muted">
-          <a href="/guide">How to create your resume →</a>
-        </p>
-      )}
+      <Joyride
+        steps={tourSteps}
+        run={tourOpen}
+        continuous
+        showSkipButton
+        callback={handleTourCallback}
+        styles={{ options: { zIndex: 10000 } }}
+      />
+
+      <p className="muted">
+        <a href="/guide">How to create your resume →</a>
+      </p>
 
       {toast ? (
         <div className="banner ok" role="status">
