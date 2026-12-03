@@ -319,6 +319,10 @@ async function dispatchStripeEvent(event, stripe) {
       return handleCheckoutSessionCompleted(event);
     case 'charge.refunded':
       return handleChargeRefunded(event);
+    case 'charge.refund.updated':
+      // Legacy refund-status event (card refunds). The object is the charge, so
+      // route through the same revocation path as charge.refunded.
+      return handleChargeRefunded(event);
     case 'charge.dispute.created':
       return handleDisputeCreated(event, stripe);
     case 'customer.subscription.updated':
