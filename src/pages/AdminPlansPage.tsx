@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { collection, onSnapshot } from 'firebase/firestore';
+import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { readAdminPassword, adminHeaders } from '../lib/adminApi';
 
@@ -70,6 +70,24 @@ export default function AdminPlansPage() {
   const [saving, setSaving] = useState<Record<string, boolean>>({});
   const [notice, setNotice] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
+  const [videosEnabled, setVideosEnabled] = useState<boolean>(true);
+  const [savingFlag, setSavingFlag] = useState(false);
+  const [flagNotice, setFlagNotice] = useState('');
+
+  useEffect(() => {
+    const unsub = onSnapshot(
+      doc(db, 'settings', 'features'),
+      (snap) => {
+        if (snap.exists()) {
+          setVideosEnabled((snap.data() || {}).videos_enabled !== false);
+        }
+      },
+      () => {
+        /* flag read failed — leave as-is */
+      }
+    );
+    return unsub;
+  }, []);
 
   useEffect(() => {
     const unsub = onSnapshot(
@@ -92,6 +110,31 @@ export default function AdminPlansPage() {
     );
     return unsub;
   }, []);
+
+  async function toggleVideos(next: boolean) {
+    const password = readAdminPassword();
+    if (!password) {
+      setError('Admin password not available. Unlock the console first.');
+      return;
+    }
+    setSavingFlag(true);
+    setFlagNotice('');
+    try {
+      const res = await fetch('/api/admin/feature-flag', {
+        method: 'POST',
+        headers: adminHeaders(password, true),
+        body: JSON.stringify({ key: 'videos_enabled', value: next }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error((data as { error?: string }).error || `HTTP ${res.status}`);
+      setVideosEnabled(next);
+      setFlagNotice(`Video Library ${next ? 'enabled' : 'disabled'}.`);
+    } catch (err) {
+      setFlagNotice(err instanceof Error ? err.message : 'Toggle failed');
+    } finally {
+      setSavingFlag(false);
+    }
+  }
 
   function updateDraft(planId: string, patch: Partial<Draft>) {
     setDrafts((prev) => ({ ...prev, [planId]: { ...prev[planId], ...patch } }));
@@ -168,6 +211,24 @@ export default function AdminPlansPage() {
 
   return (
     <div className="admin-plans">
+      <section className="admin-plans__flags">
+        <h3>Feature Flags</h3>
+        <label className="admin-plans__toggle">
+          <input
+            type="checkbox"
+            checked={videosEnabled}
+            disabled={savingFlag}
+            onChange={(e) => toggleVideos(e.target.checked)}
+          />
+          <span>Enable Video Library</span>
+        </label>
+        <p className="muted">
+          When off, the Video Library is hidden from navigation, its routes redirect home, and the
+          signed-URL endpoint refuses to serve files.
+        </p>
+        {flagNotice ? <p className="admin-plans__notice">{flagNotice}</p> : null}
+      </section>
+
       <h2>Plan Management</h2>
       <p className="muted">
         Edit prices, toggle visibility, and update EN/FR/ES copy. Saving updates Firestore and

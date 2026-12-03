@@ -214,6 +214,10 @@
         "function": "savePlan"
       },
       {
+        "source": "/api/admin/feature-flag",
+        "function": "setFeatureFlag"
+      },
+      {
         "source": "/api/admin/master-projects",
         "function": "getMasterProjects"
       },

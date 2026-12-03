@@ -723,6 +723,7 @@ Object.assign(exports, require('./socialScheduler'));
 Object.assign(exports, require('./autoResolver'));
 Object.assign(exports, require('./orchestrator'));
 Object.assign(exports, require('./plansSync'));
+Object.assign(exports, require('./featureFlags'));
 
 const { getAuth } = require('firebase-admin/auth');
 const { resolveChatReply } = require('./lib/chatAgent');
