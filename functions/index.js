@@ -96,6 +96,20 @@ function resolvePriceId(planId, bodyPriceId) {
   return '';
 }
 
+/**
+ * Firestore `plans` collection is the authoritative source for pricing
+ * (managed via /admin/plans + syncPlansToStripe). Falls back to canonical/env
+ * when the collection is empty or unseeded so checkout never breaks.
+ */
+async function getPlanFromFirestore(planId) {
+  try {
+    const snap = await db.collection('plans').doc(String(planId)).get();
+    return snap.exists ? snap.data() || {} : null;
+  } catch {
+    return null;
+  }
+}
+
 function cors(res, req) {
   const origin = String((req && req.get && req.get('origin')) || '');
   const allowed = new Set([
@@ -226,9 +240,16 @@ exports.createCheckoutSession = onRequest(
       return;
     }
 
+    // Firestore `plans` is authoritative for pricing (managed via /admin/plans).
+    // Fall back to canonical/env when the collection is unseeded so checkout never breaks.
+    let firestorePlan = null;
+    if (projectIdEarly === 'resumora') {
+      firestorePlan = await getPlanFromFirestore(planId);
+    }
+
     // Resumora keeps the canonical plan allow-list; ElegancyArt plans are env-mapped.
     if (projectIdEarly === 'resumora') {
-      if (!CANONICAL_PRICE_IDS[planId] && !PLAN_ENV_KEYS[planId]) {
+      if (!firestorePlan && !CANONICAL_PRICE_IDS[planId] && !PLAN_ENV_KEYS[planId]) {
         res.status(400).json({
           error: `Invalid planId. Expected one of: ${Object.keys(CANONICAL_PRICE_IDS).join(', ')}`,
         });
@@ -240,7 +261,12 @@ exports.createCheckoutSession = onRequest(
       project: projectIdEarly,
       planId,
       bodyPriceId: body.priceId,
-      resolveResumoraPriceId: resolvePriceId,
+      resolveResumoraPriceId: (p, bodyPriceId) => {
+        if (firestorePlan && firestorePlan.isActive !== false && firestorePlan.stripePriceId) {
+          return String(firestorePlan.stripePriceId);
+        }
+        return resolvePriceId(p, bodyPriceId);
+      },
       defaultSuccessUrl: 'https://resumora.net/pricing?checkout=success',
       defaultCancelUrl: 'https://resumora.net/pricing?checkout=canceled',
       bodySuccessUrl: body.successUrl,
@@ -257,7 +283,14 @@ exports.createCheckoutSession = onRequest(
 
     const { secret, priceId, successUrl, cancelUrl, projectId, source } = resolved;
     const expectedCents =
-      projectId === 'resumora' ? Number(body.expectedCents || EXPECTED_CENTS[planId] || 0) : 0;
+      projectId === 'resumora'
+        ? Number(
+            (firestorePlan && firestorePlan.priceAmount) ||
+              body.expectedCents ||
+              EXPECTED_CENTS[planId] ||
+              0
+          )
+        : 0;
 
     try {
       const Stripe = require('stripe');
@@ -674,6 +707,7 @@ Object.assign(exports, require('./socialBlast'));
 Object.assign(exports, require('./socialScheduler'));
 Object.assign(exports, require('./autoResolver'));
 Object.assign(exports, require('./orchestrator'));
+Object.assign(exports, require('./plansSync'));
 
 const { getAuth } = require('firebase-admin/auth');
 const { resolveChatReply } = require('./lib/chatAgent');

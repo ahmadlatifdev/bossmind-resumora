@@ -95,6 +95,12 @@ service cloud.firestore {
     allow update, delete: if false;
   }
 
+  // Dynamic plan management — plans (public read; write via Admin SDK / Cloud Functions)
+  match /plans/{planId} {
+    allow read: if true;
+    allow write: if false;
+  }
+
     // Deny all other client access (Admin SDK / Cloud Functions bypass rules)
     // Includes: system_*, videos, projects (BossMind harness registry), admin_settings, etc.
     match /{document=**} {

@@ -7,6 +7,9 @@
  * they resolve to the same amount on the server.
  */
 
+import { db } from './firebase';
+import { collection, getDocs } from 'firebase/firestore';
+
 export const PLAN_IDS = Object.freeze(['basic', 'balanced', 'professional', 'advanced']);
 
 /** Verified Stripe Price IDs (live mode) — amount-matched to UI labels. */
@@ -327,7 +330,65 @@ export function localize(field, lang = 'en') {
   return field[lang] || field.en || '';
 }
 
+// ---- Firestore-backed dynamic plans (single source of truth) ----
+
+let fetchedPlansCache = null;
+
+/** Map a Firestore `plans` doc → the shape PlanCard/ServiceBreakdown expect. */
+function mapPlanDoc(doc) {
+  const planId = String(doc.planId || doc.id || '');
+  const lc = doc.localizedContent || {};
+  const overlay = SERVICE_PLANS.find((p) => p.id === planId) || {};
+  const priceCents = Number(doc.priceAmount || 0);
+  const priceLabel = `$${priceCents % 100 === 0 ? priceCents / 100 : (priceCents / 100).toFixed(2)}`;
+  return {
+    id: planId,
+    name: { en: lc.en?.name, fr: lc.fr?.name, es: lc.es?.name },
+    blurb: { en: lc.en?.description, fr: lc.fr?.description, es: lc.es?.description },
+    features: { en: lc.en?.features, fr: lc.fr?.features, es: lc.es?.features },
+    priceLabel,
+    priceCents,
+    stripePriceId: String(doc.stripePriceId || ''),
+    currency: String(doc.currency || 'usd'),
+    isActive: doc.isActive !== false,
+    intervalLabel: overlay.intervalLabel || {
+      en: 'One-time',
+      fr: 'Paiement unique',
+      es: 'Pago único',
+    },
+    badge: overlay.badge || null,
+    highlighted: Boolean(overlay.highlighted),
+    cta: overlay.cta || null,
+    comingSoon: overlay.comingSoon || null,
+    servicesBreakdown: overlay.servicesBreakdown || {},
+  };
+}
+
+/** Read active plans from Firestore, falling back to the static catalog. */
+export async function fetchPlans() {
+  try {
+    const snap = await getDocs(collection(db, 'plans'));
+    const plans = snap.docs
+      .map((d) => mapPlanDoc({ id: d.id, ...d.data() }))
+      .filter((p) => p.isActive !== false && p.id && p.priceCents > 0);
+    if (plans.length > 0) {
+      fetchedPlansCache = plans;
+      return plans;
+    }
+  } catch (err) {
+    console.warn('[plans] Firestore read failed, using static fallback.', err);
+  }
+  fetchedPlansCache = null;
+  return SERVICE_PLANS;
+}
+
+export function getFetchedPlans() {
+  return fetchedPlansCache || SERVICE_PLANS;
+}
+
 export function getStripePriceIdForPlan(planId) {
+  const fetched = fetchedPlansCache?.find((p) => p.id === planId);
+  if (fetched && fetched.stripePriceId) return fetched.stripePriceId;
   const plan = SERVICE_PLANS.find((p) => p.id === planId);
   if (!plan) return '';
   // Prefer canonical verified Price ID so UI $29/$49/$79/$110 always match Checkout.
@@ -354,6 +415,8 @@ export function getStripePaymentLinkForPlan(planId) {
 }
 
 export function getExpectedCentsForPlan(planId) {
+  const fetched = fetchedPlansCache?.find((p) => p.id === planId);
+  if (fetched && fetched.priceCents) return fetched.priceCents;
   const plan = SERVICE_PLANS.find((p) => p.id === planId);
   return plan ? plan.priceCents : 0;
 }
@@ -388,6 +451,8 @@ export function isStripeTestMode() {
 
 export function getPlanById(planId) {
   if (!planId) return null;
+  const fetched = fetchedPlansCache?.find((p) => p.id === planId || p.stripePriceId === planId);
+  if (fetched) return fetched;
   const alias = PRICE_ALIASES[planId];
   if (alias) return SERVICE_PLANS.find((p) => p.id === alias) || null;
   return (

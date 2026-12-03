@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Elements } from '@stripe/react-stripe-js';
 import { getStripe, startStripeCheckoutForPlan } from '../lib/stripeCheckout.js';
 import {
   SERVICE_PLANS,
+  fetchPlans,
   localize,
   rememberSelectedPlan,
   getPlanById,
@@ -151,10 +152,25 @@ function PricingInner() {
   const [selectedPlanId, setSelectedPlanId] = useState(initialSelectedPlanId);
   const [busyPlanId, setBusyPlanId] = useState(null);
   const [error, setError] = useState('');
+  const [plans, setPlans] = useState(SERVICE_PLANS);
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
   const checkoutState = params.get('checkout');
-  const selectedPlan = useMemo(() => getPlanById(selectedPlanId), [selectedPlanId]);
+  const selectedPlan = useMemo(() => getPlanById(selectedPlanId), [selectedPlanId, plans]);
   const selectedStripePriceId = selectedPlan?.stripePriceId || '';
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchPlans()
+      .then((fetched) => {
+        if (!cancelled) setPlans(fetched);
+      })
+      .catch(() => {
+        /* keep static fallback */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   function handleSelect(planId) {
     // Selection only changes highlight + breakdown — never mutates SERVICE_PLANS prices/features.
@@ -221,7 +237,7 @@ function PricingInner() {
       ) : null}
 
       <section className="plans-grid plans-grid--4" aria-label={t(lang, 'pricing.title')}>
-        {SERVICE_PLANS.map((plan) => (
+        {plans.map((plan) => (
           <PlanCard
             key={plan.id}
             plan={plan}

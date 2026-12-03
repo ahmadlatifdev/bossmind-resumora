@@ -17,6 +17,7 @@ const LINKS = [
   { to: '/admin/videos', key: 'master.nav.videos' },
   { to: '/admin/scheduler', key: 'master.nav.scheduler' },
   { to: '/admin/agent-swarm', key: 'master.nav.agentSwarm' },
+  { to: '/admin/plans', key: 'master.nav.plans' },
   { to: '/admin/master#hermes-chat', key: 'master.nav.hermesChat' },
   { to: '/admin/master#tasks', key: 'master.nav.tasks' },
   { to: '/admin/financials', key: 'master.nav.financials' },

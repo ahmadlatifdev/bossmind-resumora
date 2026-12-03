@@ -210,6 +210,10 @@
         "function": "getMasterDashboard"
       },
       {
+        "source": "/api/admin/plans",
+        "function": "savePlan"
+      },
+      {
         "source": "/api/admin/master-projects",
         "function": "getMasterProjects"
       },
