@@ -176,27 +176,37 @@ function PricingInner() {
 
   const [pricingTourOpen, setPricingTourOpen] = useState(() => {
     try {
-      return localStorage.getItem('resumora_tour_pricing_seen') !== '1';
+      return localStorage.getItem('resumora_tour_v2_pricing') !== '1';
     } catch {
       return false;
     }
   });
 
-  const pricingSteps: Step[] = [
-    {
+  const pricingSteps: Step[] = useMemo(() => {
+    const steps: Step[] = [];
+    if (!loading && !user) {
+      steps.push({
+        target: '.nav-login',
+        title: 'Log in first',
+        content: 'Log in or sign up to get started.',
+        placement: 'bottom',
+      });
+    }
+    steps.push({
       target: '.plans-grid',
       title: 'Step 1: Choose your plan',
       content: 'Choose the plan that fits your career goals.',
       placement: 'top',
-    },
-  ];
+    });
+    return steps;
+  }, [loading, user]);
 
   function handlePricingTour(data: { status: string }) {
     const { status } = data;
     if (status === STATUS.FINISHED || status === STATUS.SKIPPED) {
       setPricingTourOpen(false);
       try {
-        localStorage.setItem('resumora_tour_pricing_seen', '1');
+        localStorage.setItem('resumora_tour_v2_pricing', '1');
       } catch {
         /* ignore */
       }
@@ -246,7 +256,7 @@ function PricingInner() {
 
       <Joyride
         steps={pricingSteps}
-        run={pricingTourOpen && !loading && Boolean(user) && !subscriptionActive}
+        run={pricingTourOpen && !loading}
         continuous
         showSkipButton
         callback={handlePricingTour}
@@ -296,21 +306,25 @@ function PricingInner() {
         ))}
       </section>
 
-      <ServiceBreakdown
-        key={selectedPlanId}
-        plan={selectedPlan}
-        lang={lang}
-        onCheckout={handleChoose}
-        busy={Boolean(busyPlanId)}
-      />
       {selectedPlan ? (
-        <p
-          className="pricing-selected-hint muted small"
-          data-plan={selectedPlan.id}
-          data-stripe-price-id={selectedStripePriceId}
-        >
-          {localize(selectedPlan.name, lang)} · {selectedPlan.priceLabel}
-        </p>
+        <div className="pricing-sticky-bar" role="region" aria-label={t(lang, 'pricing.title')}>
+          <div className="pricing-sticky-bar__info">
+            <strong>{localize(selectedPlan.name, lang)}</strong>
+            <span>{selectedPlan.priceLabel}</span>
+          </div>
+          <button
+            type="button"
+            className="pricing-sticky-bar__cta"
+            disabled={Boolean(busyPlanId) || Boolean(selectedPlan.comingSoon)}
+            onClick={() => handleChoose(selectedPlan.id)}
+          >
+            {busyPlanId
+              ? t(lang, 'pricing.redirecting')
+              : selectedPlan.comingSoon
+                ? localize(selectedPlan.comingSoon, lang)
+                : t(lang, 'pricing.proceedCheckout')}
+          </button>
+        </div>
       ) : null}
 
       <p className="pricing-foot">

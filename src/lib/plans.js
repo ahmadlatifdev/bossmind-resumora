@@ -306,7 +306,8 @@ export async function fetchPlans() {
     const snap = await getDocs(collection(db, 'plans'));
     const plans = snap.docs
       .map((d) => mapPlanDoc({ id: d.id, ...d.data() }))
-      .filter((p) => p.isActive !== false && p.id && p.priceCents > 0);
+      .filter((p) => p.isActive !== false && p.id && p.priceCents > 0)
+      .sort((a, b) => (a.priceCents || 0) - (b.priceCents || 0));
     if (plans.length > 0) {
       fetchedPlansCache = plans;
       return plans;
@@ -335,7 +336,8 @@ export function subscribePlans(callback) {
       (snap) => {
         const plans = snap.docs
           .map((d) => mapPlanDoc({ id: d.id, ...d.data() }))
-          .filter((p) => p.isActive !== false && p.id && p.priceCents > 0);
+          .filter((p) => p.isActive !== false && p.id && p.priceCents > 0)
+          .sort((a, b) => (a.priceCents || 0) - (b.priceCents || 0));
         if (plans.length > 0) {
           fetchedPlansCache = plans;
           callback(plans);

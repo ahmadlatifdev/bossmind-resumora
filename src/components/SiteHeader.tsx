@@ -113,7 +113,7 @@ export default function SiteHeader({
                     {t(lang || 'en', 'nav.dashboard')}
                   </a>
                   <button type="button" role="menuitem" onClick={handleSignOut}>
-                    {t(lang || 'en', 'nav.signOut')}
+                    {t(lang || 'en', 'nav.logOut')}
                   </button>
                 </div>
               ) : null}
@@ -123,11 +123,11 @@ export default function SiteHeader({
 
         {!loading && !user ? (
           <>
-            <a href="/login" className="nav-login-text">
+            <a href="/login" className="nav-login">
               {t(lang || 'en', 'nav.logIn')}
             </a>
-            <a href="/studio" className="nav-login">
-              {t(lang || 'en', 'nav.createResume')}
+            <a href="/login" className="nav-login nav-login--ghost">
+              {t(lang || 'en', 'nav.signUp')}
             </a>
           </>
         ) : null}
