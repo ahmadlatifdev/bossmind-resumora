@@ -2,8 +2,8 @@
  * weeklySocialBlast — scheduled (cron) social posting.
  *
  * Fires every Monday 09:00 America/New_York. Posts the Resumora value prop to
- * Twitter/X, LinkedIn, and Facebook. Reads credentials from process.env
- * (set via Firebase Secret Manager / Cloud Run env at deploy time).
+ * Twitter/X, LinkedIn, Facebook, TikTok, and YouTube. Reads credentials from
+ * process.env (set via Firebase Secret Manager / Cloud Run env at deploy time).
  *
  * Failure handling: a channel failure logs structured context (feeds GCP Cloud
  * Logging / Error Reporting) and continues to the next channel — never throws.
@@ -46,27 +46,76 @@ async function postLinkedIn(text) {
     log('linkedin', false, 'missing credentials');
     return null;
   }
-  const res = await fetch('https://api.linkedin.com/v2/ugcPosts', {
+  const res = await fetch('https://api.linkedin.com/rest/posts', {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
       'X-Restli-Protocol-Version': '2.0.0',
+      'LinkedIn-Version': '202401',
     },
     body: JSON.stringify({
       author: `urn:li:organization:${orgId}`,
-      lifecycleState: 'PUBLISHED',
-      specificContent: {
-        'com.linkedin.ugc.ShareContent': {
-          shareCommentary: { text },
-          shareMediaCategory: 'NONE',
-        },
+      commentary: text,
+      visibility: 'PUBLIC',
+      distribution: {
+        feedDistribution: 'MAIN_FEED',
+        targetEntities: [],
+        thirdPartyDistributionChannels: [],
       },
-      visibility: { 'com.linkedin.ugc.MemberNetworkVisibility': 'PUBLIC' },
+      lifecycleState: 'PUBLISHED',
+      isReshareDisabledByAuthor: false,
     }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(`LinkedIn ${res.status}: ${JSON.stringify(data).slice(0, 300)}`);
+  return data.id || null;
+}
+
+// YouTube posts require a video asset + an OAuth access token. The token is
+// stored in Secret Manager (YOUTUBE_ACCESS_TOKEN); posting needs a hosted video
+// (YOUTUBE_VIDEO_URL) since YouTube has no text-only posts. The localized caption
+// becomes the video title (first line) + description.
+async function postYouTube(text) {
+  const accessToken = env('YOUTUBE_ACCESS_TOKEN');
+  const videoUrl = env('YOUTUBE_VIDEO_URL');
+  if (!accessToken || !videoUrl) {
+    log('youtube', false, 'missing access token or video url');
+    return null;
+  }
+  const videoRes = await fetch(videoUrl);
+  if (!videoRes.ok) throw new Error(`YouTube video download failed (${videoRes.status})`);
+  const videoBuffer = Buffer.from(await videoRes.arrayBuffer());
+  const title = text.split('\n')[0].slice(0, 100);
+  const boundary = 'resumora_' + Date.now().toString(36);
+  const metadata = JSON.stringify({
+    snippet: {
+      title,
+      description: text.slice(0, 5000),
+      categoryId: '22',
+    },
+    status: { privacyStatus: 'public' },
+  });
+  const body = Buffer.concat([
+    Buffer.from(
+      `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n--${boundary}\r\nContent-Type: video/*\r\n\r\n`
+    ),
+    videoBuffer,
+    Buffer.from(`\r\n--${boundary}--\r\n`),
+  ]);
+  const res = await fetch(
+    'https://www.googleapis.com/upload/youtube/v3/videos?part=snippet,status',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': `multipart/related; boundary=${boundary}`,
+      },
+      body,
+    }
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`YouTube ${res.status}: ${JSON.stringify(data).slice(0, 300)}`);
   return data.id || null;
 }
 
@@ -159,6 +208,17 @@ const MESSAGES = {
       'Supera el ATS & triunfa en entrevistas con Resumora \u2728\nCV IA + videos de entrevista, pago \u00fanico.\n#cv #entrevista #empleo ' +
       BRAND_URL,
   },
+  youtube: {
+    en:
+      'Beat the ATS & ace the interview with Resumora\n\nAI-optimized resume + cover letter, EN/FR interview training videos, and luxury executive PDFs \u2014 one simple payment, no subscription.\n\nStart now at ' +
+      BRAND_URL,
+    fr:
+      'Bat l\u2019ATS et r\u00e9ussis l\u2019entretien avec Resumora\n\nCV + lettre optimis\u00e9s IA, vid\u00e9os d\u2019entretien EN/FR et mod\u00e8les PDF ex\u00e9cutifs premium \u2014 un seul paiement, sans abonnement.\n\nCommencez sur ' +
+      BRAND_URL,
+    es:
+      'Supera el ATS y triunfa en la entrevista con Resumora\n\nCV + carta optimizados con IA, videos de entrevista EN/FR y plantillas PDF ejecutivas premium \u2014 un solo pago, sin suscripci\u00f3n.\n\nEmpieza en ' +
+      BRAND_URL,
+  },
 };
 
 exports.weeklySocialBlast = onSchedule(
@@ -176,6 +236,7 @@ exports.weeklySocialBlast = onSchedule(
       ['linkedin', postLinkedIn],
       ['facebook', postFacebook],
       ['tiktok', postTikTok],
+      ['youtube', postYouTube],
     ];
     const results = {};
     for (const [channel, fn] of CHANNELS) {

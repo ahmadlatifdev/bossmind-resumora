@@ -9,6 +9,9 @@ import {
 interface PlatformState {
   facebook: boolean;
   instagram: boolean;
+  linkedin: boolean;
+  x: boolean;
+  youtube: boolean;
 }
 
 /**
@@ -20,7 +23,13 @@ export default function SchedulePostForm() {
   const [content, setContent] = useState<LocalizedContent>({ en: '', fr: '', es: '' });
   const [mediaUrl, setMediaUrl] = useState('');
   const [mediaFile, setMediaFile] = useState<File | null>(null);
-  const [platforms, setPlatforms] = useState<PlatformState>({ facebook: true, instagram: false });
+  const [platforms, setPlatforms] = useState<PlatformState>({
+    facebook: true,
+    instagram: false,
+    linkedin: false,
+    x: false,
+    youtube: false,
+  });
   const [scheduledAt, setScheduledAt] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [translating, setTranslating] = useState(false);
@@ -62,7 +71,9 @@ export default function SchedulePostForm() {
     setError(null);
     setResult(null);
 
-    const selected = (['facebook', 'instagram'] as Platform[]).filter((p) => platforms[p]);
+    const selected = (['facebook', 'instagram', 'linkedin', 'x', 'youtube'] as Platform[]).filter(
+      (p) => platforms[p]
+    );
     if (selected.length === 0) return setError('Select at least one platform.');
     if (!content.en.trim() && !content.fr.trim() && !content.es.trim())
       return setError('Caption is required.');
@@ -76,8 +87,8 @@ export default function SchedulePostForm() {
     try {
       const notes: string[] = [];
       for (const platform of selected) {
-        if (platform === 'instagram' && !media) {
-          notes.push('instagram: skipped (media required)');
+        if ((platform === 'instagram' || platform === 'youtube') && !media) {
+          notes.push(`${platform}: skipped (media required)`);
           continue;
         }
         const r = await schedulePost({
@@ -178,6 +189,26 @@ export default function SchedulePostForm() {
             onChange={() => togglePlatform('instagram')}
           />
           Instagram Business
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={platforms.linkedin}
+            onChange={() => togglePlatform('linkedin')}
+          />
+          LinkedIn
+        </label>
+        <label>
+          <input type="checkbox" checked={platforms.x} onChange={() => togglePlatform('x')} />X
+          (Twitter)
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={platforms.youtube}
+            onChange={() => togglePlatform('youtube')}
+          />
+          YouTube
         </label>
       </fieldset>
 

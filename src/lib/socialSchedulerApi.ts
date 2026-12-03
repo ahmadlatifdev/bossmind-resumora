@@ -4,7 +4,7 @@ const FUNCTIONS_BASE = String(
   import.meta.env.VITE_FUNCTIONS_URL || 'https://us-central1-resumora-live.cloudfunctions.net'
 ).replace(/\/$/, '');
 
-export type Platform = 'facebook' | 'instagram';
+export type Platform = 'facebook' | 'instagram' | 'linkedin' | 'x' | 'youtube';
 export type PostStatus = 'pending' | 'published' | 'failed';
 
 export interface LocalizedContent {
@@ -20,6 +20,7 @@ export interface SchedulePostInput {
   scheduled_time: string; // ISO-8601 (UTC)
   facebook_page_id?: string;
   instagram_business_id?: string;
+  linkedin_org_id?: string;
 }
 
 export interface ScheduledPost {
@@ -31,6 +32,7 @@ export interface ScheduledPost {
   status: PostStatus;
   facebook_page_id: string;
   instagram_business_id: string;
+  linkedin_org_id: string;
   publishedAt: string | null;
   publishResult: { id?: string; url?: string; scheduled?: boolean } | null;
   error: string | null;
