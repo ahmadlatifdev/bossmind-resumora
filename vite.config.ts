@@ -172,6 +172,11 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           secure: true,
         },
+        '/api/resume': {
+          target: 'https://resumora.net',
+          changeOrigin: true,
+          secure: true,
+        },
       },
     },
     build: {

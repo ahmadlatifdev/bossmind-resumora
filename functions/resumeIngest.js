@@ -1,0 +1,286 @@
+/**
+ * Universal Document Ingestion Pipeline — Resume Studio.
+ *
+ * Accepts a resume file (base64) of any common type, routes text extraction by
+ * MIME type + extension (strategy pattern), structures the text into a JSON
+ * schema via Gemini, validates/sanitizes with Zod, and returns the structured
+ * draft (or a specific 422 for unreadable files).
+ *
+ * Supported: PDF (pdf-parse), DOCX (mammoth), DOC (word-extractor), TXT/RTF/MD (buffer).
+ * Images (JPG/PNG OCR) are reserved as a bonus — not wired yet.
+ */
+'use strict';
+
+const { onRequest } = require('firebase-functions/v2/https');
+const { defineSecret } = require('firebase-functions/params');
+const { z } = require('zod');
+
+const geminiApiKey = defineSecret('GEMINI_API_KEY');
+
+const GEMINI_URL =
+  'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
+
+function env(name) {
+  return String(process.env[name] || '').trim();
+}
+
+function cors(res, req) {
+  const origin = String((req && req.get && req.get('origin')) || '');
+  const allowed = new Set([
+    'https://resumora.net',
+    'https://www.resumora.net',
+    'https://client-resumora-live.web.app',
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+  ]);
+  const allow = allowed.has(origin) ? origin : 'https://resumora.net';
+  res.set('Access-Control-Allow-Origin', allow);
+  res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.set('Access-Control-Allow-Headers', 'Content-Type');
+  res.set('Vary', 'Origin');
+}
+
+function parseBody(req) {
+  let body = req.body;
+  if (typeof body === 'string') {
+    try {
+      body = JSON.parse(body);
+    } catch {
+      body = {};
+    }
+  }
+  return body || {};
+}
+
+// ---------------------------------------------------------------- Text extraction (strategy pattern)
+
+async function extractPdf(buffer) {
+  const pdf = require('pdf-parse');
+  const data = await pdf(buffer);
+  return String(data && data.text ? data.text : '').trim();
+}
+
+async function extractDocx(buffer) {
+  const mammoth = require('mammoth');
+  const result = await mammoth.extractRawText({ buffer });
+  return String(result && result.value ? result.value : '').trim();
+}
+
+async function extractDoc(buffer) {
+  const WordExtractor = require('word-extractor');
+  const extractor = new WordExtractor();
+  const doc = await extractor.extract(buffer);
+  return String(doc && doc.getBody ? doc.getBody() : '').trim();
+}
+
+function extractText(buffer) {
+  return buffer.toString('utf8').trim();
+}
+
+const MIME_EXTRACTORS = {
+  'application/pdf': extractPdf,
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': extractDocx,
+  'application/msword': extractDoc,
+  'text/plain': extractText,
+  'text/rtf': extractText,
+  'application/rtf': extractText,
+  'text/markdown': extractText,
+  'text/csv': extractText,
+};
+
+const EXT_EXTRACTORS = {
+  '.pdf': extractPdf,
+  '.docx': extractDocx,
+  '.doc': extractDoc,
+  '.txt': extractText,
+  '.rtf': extractText,
+  '.md': extractText,
+  '.csv': extractText,
+};
+
+function resolveExtractor(mimeType, fileName) {
+  const mime = String(mimeType || '')
+    .toLowerCase()
+    .trim();
+  if (MIME_EXTRACTORS[mime]) return MIME_EXTRACTORS[mime];
+  const ext = String(fileName || '').toLowerCase();
+  const lastDot = ext.lastIndexOf('.');
+  if (lastDot >= 0) {
+    const key = ext.slice(lastDot);
+    if (EXT_EXTRACTORS[key]) return EXT_EXTRACTORS[key];
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- AI structuring
+
+async function askGemini(question) {
+  const key = env('GEMINI_API_KEY');
+  if (!key) throw new Error('GEMINI_API_KEY not configured');
+  const res = await fetch(`${GEMINI_URL}?key=${encodeURIComponent(key)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: question }] }],
+      generationConfig: { temperature: 0.1, maxOutputTokens: 2048 },
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`Gemini ${res.status}: ${JSON.stringify(data).slice(0, 200)}`);
+  return String(
+    data && data.candidates && data.candidates[0] && data.candidates[0].content
+      ? data.candidates[0].content.parts && data.candidates[0].content.parts[0]
+        ? data.candidates[0].content.parts[0].text
+        : ''
+      : ''
+  ).trim();
+}
+
+/** Pull a JSON object out of a model response (handles ``` fences + surrounding text). */
+function extractJson(text) {
+  const str = String(text || '').trim();
+  if (!str) return null;
+  const fenced = str.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenced) {
+    try {
+      return JSON.parse(fenced[1].trim());
+    } catch {
+      /* fall through */
+    }
+  }
+  try {
+    return JSON.parse(str);
+  } catch {
+    /* fall through */
+  }
+  const start = str.indexOf('{');
+  const end = str.lastIndexOf('}');
+  if (start >= 0 && end > start) {
+    try {
+      return JSON.parse(str.slice(start, end + 1));
+    } catch {
+      /* fall through */
+    }
+  }
+  return null;
+}
+
+// Lenient schema — missing/wrong fields fall back to empty strings / arrays.
+const resumeSchema = z.object({
+  name: z.string().catch(''),
+  email: z.string().catch(''),
+  phone: z.string().catch(''),
+  summary: z.string().catch(''),
+  experience: z.array(z.string().catch('')).catch([]),
+  education: z.array(z.string().catch('')).catch([]),
+  skills: z.array(z.string().catch('')).catch([]),
+});
+
+const EMPTY_RESUME = {
+  name: '',
+  email: '',
+  phone: '',
+  summary: '',
+  experience: [],
+  education: [],
+  skills: [],
+};
+
+const UNREADABLE_MESSAGE =
+  "We couldn't read this file. Please ensure it is not password-protected and try uploading a PDF or DOCX.";
+
+// ---------------------------------------------------------------- Endpoint
+
+exports.parseResumeUpload = onRequest(
+  {
+    region: 'us-central1',
+    cors: false,
+    timeoutSeconds: 60,
+    memory: '512MiB',
+    secrets: [geminiApiKey],
+  },
+  async (req, res) => {
+    cors(res, req);
+    if (req.method === 'OPTIONS') {
+      res.status(204).send('');
+      return;
+    }
+    if (req.method !== 'POST') {
+      res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+
+    const body = parseBody(req);
+    const fileName = String(body.fileName || '').trim();
+    const mimeType = String(body.mimeType || body.type || '').trim();
+    const data = String(body.data || body.base64 || '').trim();
+
+    if (!data) {
+      res.status(400).json({ error: 'No file data provided.' });
+      return;
+    }
+
+    let buffer;
+    try {
+      const clean = data.replace(/^data:[^;]+;base64,/, '');
+      buffer = Buffer.from(clean, 'base64');
+      if (!buffer.length) throw new Error('empty buffer');
+    } catch {
+      res.status(422).json({ error: UNREADABLE_MESSAGE });
+      return;
+    }
+
+    const extractor = resolveExtractor(mimeType, fileName);
+    if (!extractor) {
+      res.status(422).json({
+        error: 'Unsupported file type. Please upload a PDF, DOCX, DOC, TXT, or RTF file.',
+      });
+      return;
+    }
+
+    let text = '';
+    try {
+      text = await extractor(buffer);
+    } catch (err) {
+      console.error('[resumeIngest] extraction failed:', err && err.message);
+      res.status(422).json({ error: UNREADABLE_MESSAGE });
+      return;
+    }
+
+    if (!text || text.length < 2) {
+      res.status(422).json({
+        error:
+          "We couldn't extract any text from this file. It may be a scanned image or empty — please try a text-based PDF or DOCX.",
+      });
+      return;
+    }
+
+    let structured = EMPTY_RESUME;
+    try {
+      const prompt =
+        'Extract the following resume text into a JSON object with these fields: ' +
+        'name, email, phone, summary, experience (array), education (array), skills (array). ' +
+        'Return ONLY valid JSON.\n\nResume text:\n' +
+        text.slice(0, 12000);
+      const answer = await askGemini(prompt);
+      const json = extractJson(answer);
+      if (json && typeof json === 'object') {
+        structured = resumeSchema.parse(json);
+      }
+    } catch (err) {
+      console.warn(
+        '[resumeIngest] AI structuring failed, returning raw text fallback:',
+        err && err.message
+      );
+      structured = { ...EMPTY_RESUME, summary: text.slice(0, 300) };
+    }
+
+    res.status(200).json({
+      ok: true,
+      fileName,
+      mimeType,
+      parsed: structured,
+      rawText: text.slice(0, 12000),
+    });
+  }
+);

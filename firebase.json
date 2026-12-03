@@ -218,6 +218,10 @@
         "function": "setFeatureFlag"
       },
       {
+        "source": "/api/resume/parse",
+        "function": "parseResumeUpload"
+      },
+      {
         "source": "/api/admin/master-projects",
         "function": "getMasterProjects"
       },
