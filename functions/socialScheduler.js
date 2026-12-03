@@ -40,7 +40,7 @@ const db = getFirestore();
 const COLLECTION = 'scheduledPosts';
 const GRAPH = 'https://graph.facebook.com/v21.0';
 const GEMINI =
-  'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
+  'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
 
 const PLATFORMS = new Set(['facebook', 'instagram']);
 const STATUSES = new Set(['pending', 'published', 'failed']);

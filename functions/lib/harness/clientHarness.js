@@ -30,7 +30,7 @@ async function callGemini(message) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return { reply: 'AI key not configured.', toolCalls: [], needs_human: true };
   const url =
-    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' +
+    'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' +
     key;
   const prompt =
     'You are BossMind Client Support. READ-ONLY tools only: ' +
