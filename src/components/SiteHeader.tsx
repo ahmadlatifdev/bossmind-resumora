@@ -16,7 +16,6 @@ export default function SiteHeader({
   extraLinks = null,
 }) {
   const [open, setOpen] = useState(false);
-  const [accountOpen, setAccountOpen] = useState(false);
   const { user, loading, signOut } = useAuth();
   const alwaysLinks = [
     { href: '/', key: 'nav.home', match: ['/'] },
@@ -31,7 +30,6 @@ export default function SiteHeader({
   }
 
   async function handleSignOut() {
-    setAccountOpen(false);
     await signOut();
     window.location.href = '/';
   }
@@ -94,30 +92,12 @@ export default function SiteHeader({
                 {t(lang || 'en', link.key)}
               </a>
             ))}
-            <div className="account-menu">
-              <button
-                type="button"
-                className="account-menu__trigger"
-                aria-expanded={accountOpen}
-                aria-haspopup="true"
-                onClick={() => setAccountOpen((v) => !v)}
-              >
-                {t(lang || 'en', 'nav.account')}
-                <span className="account-menu__caret" aria-hidden="true">
-                  ▾
-                </span>
-              </button>
-              {accountOpen ? (
-                <div className="account-menu__dropdown" role="menu">
-                  <a href="/account" role="menuitem" onClick={() => setAccountOpen(false)}>
-                    {t(lang || 'en', 'nav.dashboard')}
-                  </a>
-                  <button type="button" role="menuitem" onClick={handleSignOut}>
-                    {t(lang || 'en', 'nav.logOut')}
-                  </button>
-                </div>
-              ) : null}
-            </div>
+            <a href="/account" className="nav-login nav-login--ghost">
+              {t(lang || 'en', 'nav.dashboard')}
+            </a>
+            <button type="button" className="nav-logout" onClick={handleSignOut}>
+              {t(lang || 'en', 'nav.logOut')}
+            </button>
           </>
         ) : null}
 
