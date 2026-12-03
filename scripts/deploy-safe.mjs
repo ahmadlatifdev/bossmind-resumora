@@ -54,11 +54,13 @@ function main() {
   // 2. Backup current state (always).
   node('scripts/backup-state.mjs');
 
-  // 3. Sync secrets from the vault (skip gracefully if not present yet).
-  if (existsSync(path.join(ROOT, '.env.production.vault'))) {
+  // 3. Sync secrets from .env (single source of truth) — push only missing ones
+  //    to avoid version-churning existing secrets like STRIPE_SECRET_KEY.
+  if (existsSync(path.join(ROOT, '.env'))) {
+    process.env.SYNC_ONLY_MISSING = '1';
     node('scripts/sync-secrets.mjs');
   } else {
-    console.log('\n── Step: sync-secrets (skipped — no .env.production.vault) ──');
+    console.log('\n── Step: sync-secrets (skipped — no .env) ──');
   }
 
   // 4. Deploy.

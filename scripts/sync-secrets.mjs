@@ -21,6 +21,9 @@ const VAULT = process.env.VAULT
   : path.join(ROOT, '.env');
 const PROJECT = process.env.GCLOUD_PROJECT || process.env.FIREBASE_PROJECT_ID || 'resumora-live';
 const SHELL = process.platform === 'win32';
+// When set, skip secrets that already exist in Secret Manager (only push missing
+// ones) — avoids re-pinning/version-churning existing secrets like STRIPE_SECRET_KEY.
+const ONLY_MISSING = /^(1|true|yes)$/i.test(process.env.SYNC_ONLY_MISSING || '');
 
 function parseVault(file) {
   const raw = readFileSync(file, 'utf8');
@@ -114,7 +117,12 @@ function main() {
       console.log(`  - ${key} (skipped — non-secret)`);
       continue;
     }
-    const r = pushSecret(key, value, existing.has(key));
+    const exists = existing.has(key);
+    if (ONLY_MISSING && exists) {
+      console.log(`  - ${key} (skip — already in Secret Manager)`);
+      continue;
+    }
+    const r = pushSecret(key, value, exists);
     if (r.ok) {
       ok += 1;
       console.log(`  ✓ ${key} (${r.action})`);
