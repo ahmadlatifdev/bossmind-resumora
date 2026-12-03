@@ -75,7 +75,9 @@ export default function StudioPage() {
       window.location.replace('/login?from=/resume-studio');
       return;
     }
-    if (!subscriptionActive && !sessionId) {
+    // HALT all redirects while a payment is being confirmed — the poll below decides.
+    if (sessionId) return;
+    if (!subscriptionActive) {
       setNextToast('Please select a plan to unlock the Resume Studio.');
       window.location.replace('/pricing');
     }
@@ -286,6 +288,19 @@ export default function StudioPage() {
     }
   }
 
+  // A fresh session_id means the user just paid: show ONE static full-screen state
+  // (before the auth/loading checks) until the poll confirms the webhook landed.
+  if (sessionId && !paymentConfirmed) {
+    return (
+      <div className="app-main page-content">
+        <div className="panel parsing" role="status" aria-live="polite">
+          <span className="spinner" aria-hidden="true" />
+          <p>Processing your payment… Please wait.</p>
+        </div>
+      </div>
+    );
+  }
+
   if (loading || !user) {
     return (
       <div className="app-main page-content">
@@ -294,17 +309,7 @@ export default function StudioPage() {
     );
   }
 
-  if (!subscriptionActive && !paymentConfirmed) {
-    if (sessionId) {
-      return (
-        <div className="app-main page-content">
-          <div className="panel parsing" role="status" aria-live="polite">
-            <span className="spinner" aria-hidden="true" />
-            <p>Processing your payment… Please wait.</p>
-          </div>
-        </div>
-      );
-    }
+  if (!subscriptionActive) {
     return null; // redirecting to /pricing
   }
 
@@ -318,6 +323,10 @@ export default function StudioPage() {
     <div className="app-main page-content">
       <h1>{t(lang, 'studio.title')}</h1>
       <p className="lead">{t(lang, 'studio.lead')}</p>
+
+      <div className="banner guide-banner" role="note">
+        <a href="/guide">New here? Read the Step-by-Step Guide →</a>
+      </div>
 
       <JourneyStepper activeStep={activeStep} />
 
