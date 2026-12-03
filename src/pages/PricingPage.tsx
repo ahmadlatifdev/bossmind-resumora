@@ -137,11 +137,6 @@ function ServiceBreakdown({ plan, lang, onCheckout, busy }) {
         <a className="plan-secondary-link" href="/studio">
           {t(lang, 'pricing.continueStudio')}
         </a>
-        {plan.id === 'advanced' ? (
-          <a className="plan-secondary-link" href="/video-library">
-            {t(lang, 'pricing.openVideos')}
-          </a>
-        ) : null}
       </div>
     </section>
   );

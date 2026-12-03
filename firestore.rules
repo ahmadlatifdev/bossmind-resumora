@@ -101,6 +101,12 @@ service cloud.firestore {
     allow write: if false;
   }
 
+  // Global feature flags — public read, Admin SDK write only.
+  match /settings/features {
+    allow read: if true;
+    allow write: if false;
+  }
+
     // Deny all other client access (Admin SDK / Cloud Functions bypass rules)
     // Includes: system_*, videos, projects (BossMind harness registry), admin_settings, etc.
     match /{document=**} {

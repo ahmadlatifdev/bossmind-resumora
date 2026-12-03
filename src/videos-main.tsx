@@ -8,6 +8,7 @@ import './styles/tokens.css';
 import './pricing.css';
 import './app-shell.css';
 import { trackPageView } from './lib/analytics.js';
+import { isVideosEnabled } from './lib/features';
 
 trackPageView();
 
@@ -15,6 +16,17 @@ const el = document.getElementById('videos-root');
 
 async function mountWhenAllowed() {
   if (!el) return;
+
+  // Global kill switch — redirect home while the video library is disabled.
+  try {
+    const videosEnabled = await isVideosEnabled();
+    if (!videosEnabled) {
+      window.location.replace('/');
+      return;
+    }
+  } catch {
+    /* proceed (flag read failed) */
+  }
 
   onAuthStateChanged(auth, (user) => {
     if (!user) {

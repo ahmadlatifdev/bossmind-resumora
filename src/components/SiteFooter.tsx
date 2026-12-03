@@ -79,7 +79,6 @@ export default function SiteFooter({ lang = 'en' }: SiteFooterProps) {
         </a>
         <nav className="site-footer__nav" aria-label={t(lang, 'footer.navAria')}>
           <a href="/pricing">{t(lang, 'nav.pricing')}</a>
-          <a href="/video-library">{t(lang, 'nav.videos')}</a>
           <a href="/studio">{t(lang, 'nav.studio')}</a>
           <a href="/account">{t(lang, 'nav.account')}</a>
           <a href="/privacy">{t(lang, 'footer.privacy')}</a>

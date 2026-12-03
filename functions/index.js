@@ -110,6 +110,17 @@ async function getPlanFromFirestore(planId) {
   }
 }
 
+/** Global video-library kill switch (settings/features → videos_enabled). */
+async function videosEnabled() {
+  try {
+    const snap = await db.collection('settings').doc('features').get();
+    if (!snap.exists) return true;
+    return (snap.data() || {}).videos_enabled !== false;
+  } catch {
+    return true;
+  }
+}
+
 function cors(res, req) {
   const origin = String((req && req.get && req.get('origin')) || '');
   const allowed = new Set([
@@ -472,6 +483,10 @@ exports.videoSignedUrl = onRequest(
     }
     if (req.method !== 'POST') {
       res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+    if (!(await videosEnabled())) {
+      res.status(404).json({ error: 'Video library is temporarily unavailable' });
       return;
     }
     try {

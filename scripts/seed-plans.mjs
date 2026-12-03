@@ -75,26 +75,18 @@ const PLANS = [
     localizedContent: {
       en: {
         name: 'Pro',
-        description: 'Everything in Basic, plus 5 downloads and Luxury PDF templates.',
-        features: ['Everything in Basic', '5 video downloads', 'Luxury PDF templates & career guides'],
+        description: 'Everything in Basic, plus Luxury PDF templates and career guides.',
+        features: ['Everything in Basic', 'Luxury PDF templates & career guides'],
       },
       fr: {
         name: 'Pro',
-        description: 'Tout le plan Basic, plus 5 téléchargements et modèles PDF premium.',
-        features: [
-          'Tout le plan Basic',
-          '5 téléchargements vidéo',
-          'Modèles PDF premium et guides carrière',
-        ],
+        description: 'Tout le plan Basic, plus modèles PDF premium et guides carrière.',
+        features: ['Tout le plan Basic', 'Modèles PDF premium et guides carrière'],
       },
       es: {
         name: 'Pro',
-        description: 'Todo el plan Básico, más 5 descargas y plantillas PDF premium.',
-        features: [
-          'Todo el plan Básico',
-          '5 descargas de video',
-          'Plantillas PDF premium y guías de carrera',
-        ],
+        description: 'Todo el plan Básico, más plantillas PDF premium y guías de carrera.',
+        features: ['Todo el plan Básico', 'Plantillas PDF premium y guías de carrera'],
       },
     },
   },
@@ -106,30 +98,18 @@ const PLANS = [
     localizedContent: {
       en: {
         name: 'Business',
-        description: 'Everything in Pro, plus unlimited downloads.',
-        features: [
-          'Everything in Pro',
-          'Unlimited video downloads',
-          'Luxury PDF templates & career guides',
-        ],
+        description: 'Everything in Pro, plus Luxury PDF templates and career guides.',
+        features: ['Everything in Pro', 'Luxury PDF templates & career guides'],
       },
       fr: {
         name: 'Business',
-        description: 'Tout le plan Pro, plus des téléchargements illimités.',
-        features: [
-          'Tout le plan Pro',
-          'Téléchargements vidéo illimités',
-          'Modèles PDF premium et guides carrière',
-        ],
+        description: 'Tout le plan Pro, plus modèles PDF premium et guides carrière.',
+        features: ['Tout le plan Pro', 'Modèles PDF premium et guides carrière'],
       },
       es: {
         name: 'Negocio',
-        description: 'Todo el plan Pro, más descargas ilimitadas.',
-        features: [
-          'Todo el plan Pro',
-          'Descargas de video ilimitadas',
-          'Plantillas PDF premium y guías de carrera',
-        ],
+        description: 'Todo el plan Pro, más plantillas PDF premium y guías de carrera.',
+        features: ['Todo el plan Pro', 'Plantillas PDF premium y guías de carrera'],
       },
     },
   },
@@ -141,13 +121,10 @@ const PLANS = [
     localizedContent: {
       en: {
         name: 'Enterprise',
-        description:
-          'Cinematic 3D AI avatar interviews (EN/FR/ES), role-play simulations, and a downloadable tip library.',
+        description: 'Interactive role-play simulations and a downloadable career tip library.',
         features: [
-          'Cinematic 3D AI avatar interviews (EN/FR/ES)',
           'Interactive role-play simulations',
           'Downloadable tip library',
-          '5-video library access',
           'Covers 8 common jobs',
           'One-time payment',
         ],
@@ -155,25 +132,20 @@ const PLANS = [
       fr: {
         name: 'Enterprise',
         description:
-          'Entretiens avatar IA 3D cinématiques (EN/FR/ES), simulations de mise en situation et bibliothèque téléchargeable.',
+          'Simulations interactives de mise en situation et bibliothèque de conseils téléchargeable.',
         features: [
-          'Entretiens avatar IA 3D cinématiques (EN/FR/ES)',
           'Simulations interactives de mise en situation',
           'Bibliothèque de conseils téléchargeable',
-          'Accès bibliothèque (5 téléchargements)',
           'Couvre 8 métiers courants',
           'Paiement unique',
         ],
       },
       es: {
         name: 'Empresa',
-        description:
-          'Entrevistas avatar IA 3D cinematográficas (EN/FR/ES), simulaciones de rol y biblioteca de consejos descargable.',
+        description: 'Simulaciones interactivas de rol y biblioteca de consejos descargable.',
         features: [
-          'Entrevistas avatar IA 3D cinematográficas (EN/FR/ES)',
           'Simulaciones interactivas de rol',
           'Biblioteca de consejos descargable',
-          'Acceso a biblioteca (5 descargas)',
           'Cubre 8 empleos comunes',
           'Pago único',
         ],

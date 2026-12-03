@@ -23,9 +23,8 @@ export default function SiteHeader({
     { href: '/pricing', key: 'nav.pricing', match: ['/pricing'] },
     { href: '/studio', key: 'nav.studio', match: ['/studio', '/resume-studio'] },
   ];
-  const memberLinks = [
-    { href: '/video-library', key: 'nav.videos', match: ['/video-library', '/videos'] },
-  ];
+  // Video Library temporarily disabled (global kill switch — videos not ready yet).
+  const memberLinks = [];
 
   function isCurrent(match: string[]) {
     return match.some((m) => currentPath === m || (m !== '/' && currentPath.startsWith(m)));

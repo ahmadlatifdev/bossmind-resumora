@@ -46,29 +46,18 @@ export const SERVICE_PLANS = Object.freeze([
     stripePaymentLink: CANONICAL_STRIPE_PAYMENT_LINKS.basic,
     intervalLabel: { en: 'One-time', fr: 'Paiement unique', es: 'Pago único' },
     blurb: {
-      en: 'Resume Studio, Video Library (4 masterclasses), and 3 video downloads.',
-      fr: 'Studio CV, bibliothèque vidéo (4 masterclass) et 3 téléchargements vidéo.',
-      es: 'Estudio de CV, biblioteca de videos (4 masterclass) y 3 descargas de video.',
+      en: 'Resume Studio (4 masterclasses).',
+      fr: 'Studio CV (4 masterclass).',
+      es: 'Estudio de CV (4 masterclass).',
     },
     badge: null,
     highlighted: false,
     features: {
-      en: [
-        'Resume Studio — structured resume draft',
-        'Video Library — 4 interview masterclasses',
-        '3 video downloads',
-        'EN / FR / ES delivery',
-      ],
-      fr: [
-        'Studio CV — brouillon de CV structuré',
-        'Bibliothèque vidéo — 4 masterclass entretien',
-        '3 téléchargements vidéo',
-        'Livraison EN / FR / ES',
-      ],
+      en: ['Resume Studio — structured resume draft', 'ATS optimization', 'EN / FR / ES delivery'],
+      fr: ['Studio CV — brouillon de CV structuré', 'Optimisation ATS', 'Livraison EN / FR / ES'],
       es: [
         'Estudio de CV — borrador de CV estructurado',
-        'Biblioteca de videos — 4 masterclass de entrevista',
-        '3 descargas de video',
+        'Optimización ATS',
         'Entrega EN / FR / ES',
       ],
     },
@@ -78,24 +67,18 @@ export const SERVICE_PLANS = Object.freeze([
           title: 'Resume Studio',
           detail: 'Upload or paste your resume to get a structured draft.',
         },
-        { title: 'Video Library', detail: '4 interview-series masterclasses in EN / FR / ES.' },
-        { title: 'Downloads', detail: '3 video downloads.' },
       ],
       fr: [
         {
           title: 'Studio CV',
           detail: 'Téléversez ou collez votre CV pour obtenir un brouillon structuré.',
         },
-        { title: 'Bibliothèque vidéo', detail: '4 masterclass entretien en EN / FR / ES.' },
-        { title: 'Téléchargements', detail: '3 téléchargements vidéo.' },
       ],
       es: [
         {
           title: 'Estudio de CV',
           detail: 'Sube o pega tu CV para obtener un borrador estructurado.',
         },
-        { title: 'Biblioteca de videos', detail: '4 masterclass de entrevista en EN / FR / ES.' },
-        { title: 'Descargas', detail: '3 descargas de video.' },
       ],
     },
     cta: { en: 'Start Building', fr: 'Commencer maintenant', es: 'Empezar ahora' },
@@ -115,48 +98,37 @@ export const SERVICE_PLANS = Object.freeze([
     stripePaymentLink: CANONICAL_STRIPE_PAYMENT_LINKS.balanced,
     intervalLabel: { en: 'One-time', fr: 'Paiement unique', es: 'Pago único' },
     blurb: {
-      en: 'Everything in Basic, plus 5 downloads and Luxury PDF templates.',
-      fr: 'Tout le plan Basic, plus 5 téléchargements et modèles PDF premium.',
-      es: 'Todo el plan Básico, más 5 descargas y plantillas PDF premium.',
+      en: 'Everything in Basic, plus Luxury PDF templates and career guides.',
+      fr: 'Tout le plan Basic, plus modèles PDF premium et guides carrière.',
+      es: 'Todo el plan Básico, más plantillas PDF premium y guías de carrera.',
     },
     badge: { en: 'Most Popular', fr: 'Le plus populaire', es: 'Más popular' },
     highlighted: true,
     features: {
-      en: ['Everything in Basic', '5 video downloads', 'Luxury PDF templates & career guides'],
-      fr: [
-        'Tout le plan Basic',
-        '5 téléchargements vidéo',
-        'Modèles PDF premium et guides carrière',
-      ],
-      es: [
-        'Todo el plan Básico',
-        '5 descargas de video',
-        'Plantillas PDF premium y guías de carrera',
-      ],
+      en: ['Everything in Basic', 'Luxury PDF templates & career guides'],
+      fr: ['Tout le plan Basic', 'Modèles PDF premium et guides carrière'],
+      es: ['Todo el plan Básico', 'Plantillas PDF premium y guías de carrera'],
     },
     servicesBreakdown: {
       en: [
         {
           title: 'Everything in Basic',
-          detail: 'Resume Studio + Video Library (4 masterclasses).',
+          detail: 'Resume Studio plus premium PDF templates.',
         },
-        { title: 'Downloads', detail: '5 video downloads.' },
         { title: 'Luxury PDFs', detail: 'Premium templates and career guides.' },
       ],
       fr: [
         {
           title: 'Tout le plan Basic',
-          detail: 'Studio CV + bibliothèque vidéo (4 masterclass).',
+          detail: 'Studio CV plus modèles PDF premium.',
         },
-        { title: 'Téléchargements', detail: '5 téléchargements vidéo.' },
         { title: 'PDF premium', detail: 'Modèles premium et guides carrière.' },
       ],
       es: [
         {
           title: 'Todo el plan Básico',
-          detail: 'Estudio de CV + biblioteca de videos (4 masterclass).',
+          detail: 'Estudio de CV más plantillas PDF premium.',
         },
-        { title: 'Descargas', detail: '5 descargas de video.' },
         { title: 'PDF premium', detail: 'Plantillas premium y guías de carrera.' },
       ],
     },
@@ -176,50 +148,35 @@ export const SERVICE_PLANS = Object.freeze([
     stripePaymentLink: CANONICAL_STRIPE_PAYMENT_LINKS.professional,
     intervalLabel: { en: 'One-time', fr: 'Paiement unique', es: 'Pago único' },
     blurb: {
-      en: 'Everything in Pro, plus unlimited downloads.',
-      fr: 'Tout le plan Pro, plus des téléchargements illimités.',
-      es: 'Todo el plan Pro, más descargas ilimitadas.',
+      en: 'Everything in Pro, plus Luxury PDF templates and career guides.',
+      fr: 'Tout le plan Pro, plus modèles PDF premium et guides carrière.',
+      es: 'Todo el plan Pro, más plantillas PDF premium y guías de carrera.',
     },
     badge: null,
     highlighted: false,
     features: {
-      en: [
-        'Everything in Pro',
-        'Unlimited video downloads',
-        'Luxury PDF templates & career guides',
-      ],
-      fr: [
-        'Tout le plan Pro',
-        'Téléchargements vidéo illimités',
-        'Modèles PDF premium et guides carrière',
-      ],
-      es: [
-        'Todo el plan Pro',
-        'Descargas de video ilimitadas',
-        'Plantillas PDF premium y guías de carrera',
-      ],
+      en: ['Everything in Pro', 'Luxury PDF templates & career guides'],
+      fr: ['Tout le plan Pro', 'Modèles PDF premium et guides carrière'],
+      es: ['Todo el plan Pro', 'Plantillas PDF premium y guías de carrera'],
     },
     servicesBreakdown: {
       en: [
         {
           title: 'Everything in Pro',
-          detail: 'Resume Studio + Video Library (4 masterclasses) + Luxury PDFs.',
+          detail: 'Resume Studio plus Luxury PDFs.',
         },
-        { title: 'Downloads', detail: 'Unlimited video downloads.' },
       ],
       fr: [
         {
           title: 'Tout le plan Pro',
-          detail: 'Studio CV + bibliothèque vidéo (4 masterclass) + PDF premium.',
+          detail: 'Studio CV plus PDF premium.',
         },
-        { title: 'Téléchargements', detail: 'Téléchargements vidéo illimités.' },
       ],
       es: [
         {
           title: 'Todo el plan Pro',
-          detail: 'Estudio de CV + biblioteca de videos (4 masterclass) + PDF premium.',
+          detail: 'Estudio de CV más PDF premium.',
         },
-        { title: 'Descargas', detail: 'Descargas de video ilimitadas.' },
       ],
     },
     cta: {
@@ -244,66 +201,45 @@ export const SERVICE_PLANS = Object.freeze([
     stripePaymentLink: CANONICAL_STRIPE_PAYMENT_LINKS.advanced,
     intervalLabel: { en: 'One-time', fr: 'Paiement unique', es: 'Pago único' },
     blurb: {
-      en: 'Cinematic 3D AI avatar interviews (EN/FR/ES), role-play simulations, and a downloadable tip library.',
-      fr: 'Entretiens avatar IA 3D cinématiques (EN/FR/ES), simulations de mise en situation et bibliothèque téléchargeable.',
-      es: 'Entrevistas avatar IA 3D cinematográficas (EN/FR/ES), simulaciones de rol y biblioteca de consejos descargable.',
+      en: 'Interactive role-play simulations and a downloadable career tip library.',
+      fr: 'Simulations interactives de mise en situation et bibliothèque de conseils téléchargeable.',
+      es: 'Simulaciones interactivas de rol y biblioteca de consejos descargable.',
     },
-    badge: { en: 'Videos & tips', fr: 'Vidéos & conseils', es: 'Videos y consejos' },
+    badge: null,
     comingSoon: { en: 'Coming Soon', fr: 'Bientôt disponible', es: 'Próximamente' },
     highlighted: false,
     features: {
       en: [
-        'Cinematic 3D AI avatar interviews (EN/FR/ES)',
         'Interactive role-play simulations',
         'Downloadable tip library',
-        '5-video library access',
         'Covers 8 common jobs',
         'One-time payment',
       ],
       fr: [
-        'Entretiens avatar IA 3D cinématiques (EN/FR/ES)',
         'Simulations interactives de mise en situation',
         'Bibliothèque de conseils téléchargeable',
-        'Accès bibliothèque (5 téléchargements)',
         'Couvre 8 métiers courants',
         'Paiement unique',
       ],
       es: [
-        'Entrevistas avatar IA 3D cinematográficas (EN/FR/ES)',
         'Simulaciones interactivas de rol',
         'Biblioteca de consejos descargable',
-        'Acceso a biblioteca (5 descargas)',
         'Cubre 8 empleos comunes',
         'Pago único',
       ],
     },
     servicesBreakdown: {
       en: [
-        {
-          title: '3D avatar interviews',
-          detail: 'Cinematic 3D AI avatar interview training in EN / FR / ES.',
-        },
         { title: 'Simulations', detail: 'Interactive role-play paths covering 8 common jobs.' },
-        { title: 'Tip library', detail: 'Downloadable tip library with MP4 downloads.' },
-        { title: 'Library access', detail: 'Up to 5 video downloads from the Video Library.' },
+        { title: 'Tip library', detail: 'Downloadable career tip library.' },
       ],
       fr: [
-        {
-          title: 'Entretiens 3D',
-          detail: 'Formation entretien avatar IA 3D cinématique en EN / FR / ES.',
-        },
         { title: 'Simulations', detail: 'Parcours interactifs couvrant 8 métiers courants.' },
-        { title: 'Conseils', detail: 'Bibliothèque téléchargeable avec MP4.' },
-        { title: 'Accès', detail: 'Jusqu’à 5 téléchargements dans la bibliothèque vidéo.' },
+        { title: 'Conseils', detail: 'Bibliothèque de conseils téléchargeable.' },
       ],
       es: [
-        {
-          title: 'Entrevistas 3D',
-          detail: 'Formación de entrevistas avatar IA 3D cinematográfica en EN / FR / ES.',
-        },
         { title: 'Simulaciones', detail: 'Rutas interactivas que cubren 8 empleos comunes.' },
-        { title: 'Consejos', detail: 'Biblioteca descargable con MP4.' },
-        { title: 'Acceso', detail: 'Hasta 5 descargas en la biblioteca de videos.' },
+        { title: 'Consejos', detail: 'Biblioteca de consejos descargable.' },
       ],
     },
     cta: { en: 'Get Enterprise', fr: 'Obtenir Enterprise', es: 'Obtener Empresa' },

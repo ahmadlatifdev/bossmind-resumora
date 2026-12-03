@@ -9,6 +9,7 @@ import ClientHarnessWidget from './components/ClientHarness/ClientHarnessWidget'
 import LoginPage from './pages/Login';
 import VideosPage from './pages/VideosPage';
 import VideoDemoPage from './pages/VideoDemoPage';
+import { useVideosEnabled } from './lib/features';
 import AccountPage from './pages/AccountPage';
 import InterviewSeriesPage from './pages/InterviewSeriesPage';
 import BlogPage from './pages/BlogPage';
@@ -26,6 +27,16 @@ import {
 import './styles/tokens.css';
 import './v6-luxury.css';
 import './app-shell.css';
+
+/**
+ * Gate for /video-library — when the global `videos_enabled` flag is false,
+ * redirect home instead of rendering the library.
+ */
+function VideosGate() {
+  const enabled = useVideosEnabled();
+  if (enabled === null) return null;
+  return enabled ? <VideosPage /> : <Navigate to="/" replace />;
+}
 
 /** Prefer Firebase Hosting rewrite → Cloud Run; then regional Cloud Functions URL. */
 const CHECKOUT_ENDPOINTS = [
@@ -251,7 +262,7 @@ function AppRoutes() {
             path="/video-library"
             element={
               <ProtectedRoute>
-                <VideosPage />
+                <VideosGate />
               </ProtectedRoute>
             }
           />
