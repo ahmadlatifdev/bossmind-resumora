@@ -574,6 +574,18 @@ exports.publishDueScheduledPosts = onSchedule(
     let failed = 0;
     for (const doc of snap.docs) {
       const d = doc.data() || {};
+      // Facebook posts already scheduled natively on Meta's side (published=false
+      // + scheduled_publish_time) must NOT be re-posted by the cron. Mark them
+      // as published (tracked) without pushing a duplicate.
+      if (d.platform === 'facebook' && d.publishResult && d.publishResult.scheduled) {
+        await doc.ref.update({
+          status: 'published',
+          publishedAt: Timestamp.fromDate(new Date()),
+          error: null,
+        });
+        published += 1;
+        continue;
+      }
       try {
         let result;
         if (d.platform === 'instagram') result = await publishInstagramPost(d);
