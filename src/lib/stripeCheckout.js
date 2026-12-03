@@ -74,7 +74,7 @@ export async function startStripeCheckoutForPlan(planId) {
           priceId,
           expectedCents,
           firebaseUid,
-          successUrl: `${origin}/pricing?checkout=success&plan=${encodeURIComponent(planId)}`,
+          successUrl: `${origin}/resume-studio?session_id={CHECKOUT_SESSION_ID}`,
           cancelUrl: `${origin}/pricing?checkout=canceled&plan=${encodeURIComponent(planId)}`,
         }),
       });

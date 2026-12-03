@@ -11,6 +11,7 @@ import VideosPage from './pages/VideosPage';
 import VideoDemoPage from './pages/VideoDemoPage';
 import { useVideosEnabled } from './lib/features';
 import AccountPage from './pages/AccountPage';
+import GuidePage from './pages/GuidePage';
 import InterviewSeriesPage from './pages/InterviewSeriesPage';
 import BlogPage from './pages/BlogPage';
 import BlogPostPage from './pages/BlogPostPage';
@@ -250,6 +251,7 @@ function AppRoutes() {
           <Route path="/blog/:slug" element={<BlogPostPage />} />
           <Route path="/privacy" element={<PrivacyPolicy />} />
           <Route path="/terms" element={<TermsOfService />} />
+          <Route path="/guide" element={<GuidePage />} />
           <Route
             path="/account"
             element={

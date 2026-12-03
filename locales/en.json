@@ -452,6 +452,8 @@
   "studio.structuring": "Structuring…",
   "studio.tryAgain": "Try again",
   "studio.experiencePlaceholder": "One role per line",
+  "guide.title": "How to use Resumora",
+  "guide.lead": "A short, plain-language guide to choosing a plan, uploading your resume, and downloading your final PDF.",
   "home.proceedPaymentWithPrice": "Proceed to Payment ({price})",
   "auth.passwordReset": "Reset your password",
   "refund.status.pending": "Pending",

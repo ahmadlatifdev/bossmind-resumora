@@ -278,7 +278,7 @@ exports.createCheckoutSession = onRequest(
         }
         return resolvePriceId(p, bodyPriceId);
       },
-      defaultSuccessUrl: 'https://resumora.net/pricing?checkout=success',
+      defaultSuccessUrl: 'https://resumora.net/resume-studio?session_id={CHECKOUT_SESSION_ID}',
       defaultCancelUrl: 'https://resumora.net/pricing?checkout=canceled',
       bodySuccessUrl: body.successUrl,
       bodyCancelUrl: body.cancelUrl,

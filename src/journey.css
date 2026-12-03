@@ -85,3 +85,16 @@
     box-shadow: 0 0 0 0 rgba(232, 196, 86, 0);
   }
 }
+
+/* Onboarding tour banner */
+.journey-tour ol {
+  margin: 0.5rem 0 1rem 1.25rem;
+  padding: 0;
+}
+
+.journey-tour__actions {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  flex-wrap: wrap;
+}

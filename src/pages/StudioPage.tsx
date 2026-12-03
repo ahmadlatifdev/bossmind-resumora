@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../lib/i18n.js';
 import { useLangOptional } from '../i18n/LangContext';
 import { useAuth } from '../auth/AuthContext';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '../lib/firebase';
 import { saveResumeDraft, loadResumeDraft, downloadTextFile } from '../lib/userAccess.js';
 import { readSelectedPlan, getPlanById, localize } from '../lib/plans.js';
 import { recordClientServiceEvent } from '../lib/billingApi.js';
@@ -48,21 +50,74 @@ export default function StudioPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [toast, setToast] = useState<string | null>(() => consumeNextToast());
   const [justParsed, setJustParsed] = useState(false);
+  const [paymentConfirmed, setPaymentConfirmed] = useState(false);
+  const [tourDismissed, setTourDismissed] = useState(() => {
+    try {
+      return localStorage.getItem('resumora_studio_tour_seen') === '1';
+    } catch {
+      return true;
+    }
+  });
   const draftRef = useRef<HTMLDivElement>(null);
   const selectedPlan = useMemo(() => getPlanById(readSelectedPlan()), []);
+  const sessionId = useMemo(
+    () => new URLSearchParams(window.location.search).get('session_id'),
+    []
+  );
 
   // Smart route guard — no active plan → back to pricing with a toast.
+  // Exception: a fresh `session_id` means the user just paid and the webhook may
+  // not have written `paid:true` to Firestore yet — let the poll confirm first.
   useEffect(() => {
     if (loading) return;
     if (!user) {
       window.location.replace('/login?from=/resume-studio');
       return;
     }
-    if (!subscriptionActive) {
+    if (!subscriptionActive && !sessionId) {
       setNextToast('Please select a plan to unlock the Resume Studio.');
       window.location.replace('/pricing');
     }
-  }, [loading, user, subscriptionActive]);
+  }, [loading, user, subscriptionActive, sessionId]);
+
+  // Poll the user's Firestore doc until the webhook confirms payment (async fulfillment).
+  useEffect(() => {
+    if (!sessionId || !user) return;
+    if (subscriptionActive) {
+      setPaymentConfirmed(true);
+      return;
+    }
+    let cancelled = false;
+    let attempts = 0;
+    const poll = async () => {
+      if (cancelled) return;
+      attempts += 1;
+      try {
+        const snap = await getDoc(doc(db, 'users', user.uid));
+        const data = snap.exists() ? snap.data() : {};
+        if (
+          data.paid === true ||
+          data.subscriptionStatus === 'active' ||
+          data.hasActiveSubscription === true
+        ) {
+          setPaymentConfirmed(true);
+          return;
+        }
+      } catch {
+        /* retry */
+      }
+      if (!cancelled && attempts < 30) {
+        window.setTimeout(poll, 2000);
+      } else if (!cancelled) {
+        // Give up after ~60s to avoid an infinite spinner; user can refresh.
+        setPaymentConfirmed(true);
+      }
+    };
+    poll();
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId, user, subscriptionActive]);
 
   // Dismiss the cross-page toast after a few seconds.
   useEffect(() => {
@@ -198,12 +253,35 @@ export default function StudioPage() {
     saveResumeDraft(completed);
   }
 
-  if (loading || !user || !subscriptionActive) {
+  function dismissTour() {
+    setTourDismissed(true);
+    try {
+      localStorage.setItem('resumora_studio_tour_seen', '1');
+    } catch {
+      /* ignore */
+    }
+  }
+
+  if (loading || !user) {
     return (
       <div className="app-main page-content">
         <p className="muted">{t(lang, 'auth.checkingAccess')}</p>
       </div>
     );
+  }
+
+  if (!subscriptionActive && !paymentConfirmed) {
+    if (sessionId) {
+      return (
+        <div className="app-main page-content">
+          <div className="panel parsing" role="status" aria-live="polite">
+            <span className="spinner" aria-hidden="true" />
+            <p>Processing your payment… Please wait.</p>
+          </div>
+        </div>
+      );
+    }
+    return null; // redirecting to /pricing
   }
 
   const activeStep: StepperStep = parsed?.completed
@@ -218,6 +296,29 @@ export default function StudioPage() {
       <p className="lead">{t(lang, 'studio.lead')}</p>
 
       <JourneyStepper activeStep={activeStep} />
+
+      {!tourDismissed ? (
+        <div className="panel journey-tour" role="dialog" aria-label="Quick tour">
+          <h2>Welcome to the Resume Studio</h2>
+          <ol>
+            <li>Upload your resume (PDF, DOCX, or TXT).</li>
+            <li>Review the AI-structured draft.</li>
+            <li>Download your final PDF.</li>
+          </ol>
+          <div className="journey-tour__actions">
+            <a className="primary" href="/guide">
+              How to create your resume
+            </a>
+            <button type="button" className="ghost" onClick={dismissTour}>
+              Skip tour
+            </button>
+          </div>
+        </div>
+      ) : (
+        <p className="muted">
+          <a href="/guide">How to create your resume →</a>
+        </p>
+      )}
 
       {toast ? (
         <div className="banner ok" role="status">
