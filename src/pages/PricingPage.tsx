@@ -12,6 +12,8 @@ import {
 } from '../lib/plans.js';
 import { t, tFormat } from '../lib/i18n.js';
 import { useLangOptional } from '../i18n/LangContext';
+import { useAuth } from '../auth/AuthContext';
+import { setNextToast, consumeNextToast } from '../lib/toast.js';
 
 function initialSelectedPlanId() {
   try {
@@ -144,6 +146,8 @@ function ServiceBreakdown({ plan, lang, onCheckout, busy }) {
 
 function PricingInner() {
   const { lang } = useLangOptional();
+  const { user, loading, subscriptionActive } = useAuth();
+  const [toast, setToast] = useState<string | null>(() => consumeNextToast());
   const [selectedPlanId, setSelectedPlanId] = useState(initialSelectedPlanId);
   const [busyPlanId, setBusyPlanId] = useState(null);
   const [error, setError] = useState('');
@@ -152,6 +156,20 @@ function PricingInner() {
   const checkoutState = params.get('checkout');
   const selectedPlan = useMemo(() => getPlanById(selectedPlanId), [selectedPlanId, plans]);
   const selectedStripePriceId = selectedPlan?.stripePriceId || '';
+
+  // Smart route guard — already has a plan → straight to the studio.
+  useEffect(() => {
+    if (!loading && user && subscriptionActive) {
+      setNextToast("You're all set! Let's build your resume.");
+      window.location.replace('/resume-studio');
+    }
+  }, [loading, user, subscriptionActive]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(null), 5000);
+    return () => window.clearTimeout(id);
+  }, [toast]);
 
   useEffect(() => subscribePlans(setPlans), []);
 
@@ -190,6 +208,11 @@ function PricingInner() {
 
   return (
     <div className="pricing-page page-content">
+      {toast ? (
+        <div className="pricing-banner pricing-banner--ok" role="status">
+          {toast}
+        </div>
+      ) : null}
       <header className="pricing-hero">
         <p className="pricing-kicker">{t(lang, 'pricing.kicker')}</p>
         <h1>{t(lang, 'pricing.title')}</h1>

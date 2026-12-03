@@ -1,9 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../lib/i18n.js';
 import { useLangOptional } from '../i18n/LangContext';
+import { useAuth } from '../auth/AuthContext';
 import { saveResumeDraft, loadResumeDraft, downloadTextFile } from '../lib/userAccess.js';
 import { readSelectedPlan, getPlanById, localize } from '../lib/plans.js';
 import { recordClientServiceEvent } from '../lib/billingApi.js';
+import { setNextToast, consumeNextToast } from '../lib/toast.js';
+import JourneyStepper, { type StepperStep } from '../components/JourneyStepper';
+import '../journey.css';
 
 const EMPTY_FORM = {
   name: '',
@@ -33,6 +37,7 @@ function splitLines(text) {
 
 export default function StudioPage() {
   const { lang } = useLangOptional();
+  const { user, loading, subscriptionActive } = useAuth();
   const [mode, setMode] = useState('upload');
   const [fileName, setFileName] = useState('');
   const [rawText, setRawText] = useState('');
@@ -41,12 +46,44 @@ export default function StudioPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [toast, setToast] = useState<string | null>(() => consumeNextToast());
+  const [justParsed, setJustParsed] = useState(false);
+  const draftRef = useRef<HTMLDivElement>(null);
   const selectedPlan = useMemo(() => getPlanById(readSelectedPlan()), []);
+
+  // Smart route guard — no active plan → back to pricing with a toast.
+  useEffect(() => {
+    if (loading) return;
+    if (!user) {
+      window.location.replace('/login?from=/resume-studio');
+      return;
+    }
+    if (!subscriptionActive) {
+      setNextToast('Please select a plan to unlock the Resume Studio.');
+      window.location.replace('/pricing');
+    }
+  }, [loading, user, subscriptionActive]);
+
+  // Dismiss the cross-page toast after a few seconds.
+  useEffect(() => {
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(null), 5000);
+    return () => window.clearTimeout(id);
+  }, [toast]);
+
+  // Auto-scroll + highlight the structured draft after a fresh parse.
+  useEffect(() => {
+    if (!justParsed) return;
+    const id = window.setTimeout(() => {
+      draftRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
+    return () => window.clearTimeout(id);
+  }, [justParsed]);
 
   function applyParsed(p) {
     const draft = {
       source: 'upload_parsed',
-      originalFile: fileName,
+      originalFile: fileName || 'scratch',
       name: p.name || '',
       email: p.email || '',
       phone: p.phone || '',
@@ -66,6 +103,8 @@ export default function StudioPage() {
       education: (p.education || []).join('\n'),
       skills: (p.skills || []).join('\n'),
     });
+    setJustParsed(true);
+    window.setTimeout(() => setJustParsed(false), 1600);
   }
 
   async function onUpload(event) {
@@ -103,7 +142,6 @@ export default function StudioPage() {
 
   function onParseScratch() {
     setError('');
-    // Keep the local scratch path: send raw text to the same AI structuring endpoint.
     setBusy(true);
     fetch('/api/resume/parse', {
       method: 'POST',
@@ -155,12 +193,37 @@ export default function StudioPage() {
       skills: splitLines(form.skills),
     };
     downloadTextFile('resumora-resume-draft.json', JSON.stringify(draft, null, 2));
+    const completed = { ...(parsed || {}), completed: true };
+    setParsed(completed);
+    saveResumeDraft(completed);
   }
+
+  if (loading || !user || !subscriptionActive) {
+    return (
+      <div className="app-main page-content">
+        <p className="muted">{t(lang, 'auth.checkingAccess')}</p>
+      </div>
+    );
+  }
+
+  const activeStep: StepperStep = parsed?.completed
+    ? 'download'
+    : parsed && (parsed.name || parsed.summary)
+      ? 'review'
+      : 'upload';
 
   return (
     <div className="app-main page-content">
       <h1>{t(lang, 'studio.title')}</h1>
       <p className="lead">{t(lang, 'studio.lead')}</p>
+
+      <JourneyStepper activeStep={activeStep} />
+
+      {toast ? (
+        <div className="banner ok" role="status">
+          {toast}
+        </div>
+      ) : null}
 
       {selectedPlan ? (
         <p className="plan-chip">
@@ -169,11 +232,7 @@ export default function StudioPage() {
             {localize(selectedPlan.name, lang)} ({selectedPlan.priceLabel})
           </strong>
         </p>
-      ) : (
-        <p className="plan-chip warn">
-          {t(lang, 'studio.noPlan')} <a href="/pricing">{t(lang, 'studio.choosePlan')}</a>
-        </p>
-      )}
+      ) : null}
 
       <div className="mode-tabs" role="tablist">
         <button type="button" data-active={mode === 'upload'} onClick={() => setMode('upload')}>
@@ -211,18 +270,25 @@ export default function StudioPage() {
         </section>
       )}
 
+      {busy ? (
+        <div className="panel parsing" role="status" aria-live="polite">
+          <span className="spinner" aria-hidden="true" />
+          <p>Our AI is reading your resume… this takes ~5 seconds.</p>
+        </div>
+      ) : null}
+
       {error ? (
         <div className="banner err" role="alert">
           <strong>{error}</strong>
           <button type="button" className="ghost" onClick={() => setError('')}>
-            {t(lang, 'studio.tryAgain')}
+            Try again
           </button>
         </div>
       ) : null}
       {message ? <p className="banner ok">{message}</p> : null}
 
       {parsed ? (
-        <section className="panel parsed">
+        <div ref={draftRef} className={justParsed ? 'panel parsed highlight' : 'panel parsed'}>
           <h2>{t(lang, 'studio.parsed')}</h2>
           <div className="form-grid">
             <label>
@@ -272,9 +338,9 @@ export default function StudioPage() {
             </label>
           </div>
           <button type="button" className="primary" onClick={onDownloadDraft}>
-            {t(lang, 'studio.downloadDraft')}
+            Review &amp; Generate PDF
           </button>
-        </section>
+        </div>
       ) : null}
     </div>
   );

@@ -8,6 +8,7 @@ import { readSelectedPlan, getPlanById, localize, getTierLimits } from '../lib/p
 import { requestEmailVerification } from '../lib/authActions';
 import { fetchLuxuryPdfUrl, LUXURY_PDFS } from '../lib/luxuryPdf.js';
 import { auth } from '../lib/firebase';
+import { useUserJourney } from '../lib/useUserJourney';
 import './account.css';
 
 function StatusBadge({ status, lang }) {
@@ -127,6 +128,7 @@ function RefundModal({ open, onClose, loading, error, onConfirm, lang }) {
 export default function AccountPage() {
   const { lang } = useLangOptional();
   const { user, loading: authLoading, subscriptionActive, planId } = useAuth();
+  const journey = useUserJourney();
   const [modalOpen, setModalOpen] = useState(false);
   const [preview, setPreview] = useState(null);
   const [previewError, setPreviewError] = useState('');
@@ -310,6 +312,21 @@ export default function AccountPage() {
 
   return (
     <div className="account-page">
+      {journey.state === 'READY_TO_UPLOAD' ? (
+        <section className="account-card journey-empty">
+          <h2>Build your resume</h2>
+          <p className="muted">
+            Upload your existing resume and let our AI structure it into a polished draft.
+          </p>
+          <a
+            className="btn-primary"
+            href={journey.nextAction.route}
+            style={{ display: 'inline-block' }}
+          >
+            {journey.nextAction.label}
+          </a>
+        </section>
+      ) : null}
       {!emailVerified ? (
         <div
           role="status"
