@@ -8,7 +8,7 @@
  */
 
 import { db } from './firebase';
-import { collection, getDocs } from 'firebase/firestore';
+import { collection, getDocs, onSnapshot } from 'firebase/firestore';
 
 export const PLAN_IDS = Object.freeze(['basic', 'balanced', 'professional', 'advanced']);
 
@@ -384,6 +384,43 @@ export async function fetchPlans() {
 
 export function getFetchedPlans() {
   return fetchedPlansCache || SERVICE_PLANS;
+}
+
+/**
+ * Live-subscribe to the `plans` collection. Calls `callback` with the active,
+ * mapped plans on every change (so the pricing page updates instantly when the
+ * admin edits a plan). Falls back to the static catalog when empty/unreadable.
+ * Returns an unsubscribe function.
+ */
+export function subscribePlans(callback) {
+  try {
+    const unsub = onSnapshot(
+      collection(db, 'plans'),
+      (snap) => {
+        const plans = snap.docs
+          .map((d) => mapPlanDoc({ id: d.id, ...d.data() }))
+          .filter((p) => p.isActive !== false && p.id && p.priceCents > 0);
+        if (plans.length > 0) {
+          fetchedPlansCache = plans;
+          callback(plans);
+        } else {
+          fetchedPlansCache = null;
+          callback(SERVICE_PLANS);
+        }
+      },
+      (err) => {
+        console.warn('[plans] Firestore subscribe failed, using static fallback.', err);
+        fetchedPlansCache = null;
+        callback(SERVICE_PLANS);
+      }
+    );
+    return unsub;
+  } catch (err) {
+    console.warn('[plans] subscribe error', err);
+    fetchedPlansCache = null;
+    callback(SERVICE_PLANS);
+    return () => {};
+  }
 }
 
 export function getStripePriceIdForPlan(planId) {

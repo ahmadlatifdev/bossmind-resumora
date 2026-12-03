@@ -3,7 +3,7 @@ import { Elements } from '@stripe/react-stripe-js';
 import { getStripe, startStripeCheckoutForPlan } from '../lib/stripeCheckout.js';
 import {
   SERVICE_PLANS,
-  fetchPlans,
+  subscribePlans,
   localize,
   rememberSelectedPlan,
   getPlanById,
@@ -158,19 +158,7 @@ function PricingInner() {
   const selectedPlan = useMemo(() => getPlanById(selectedPlanId), [selectedPlanId, plans]);
   const selectedStripePriceId = selectedPlan?.stripePriceId || '';
 
-  useEffect(() => {
-    let cancelled = false;
-    fetchPlans()
-      .then((fetched) => {
-        if (!cancelled) setPlans(fetched);
-      })
-      .catch(() => {
-        /* keep static fallback */
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  useEffect(() => subscribePlans(setPlans), []);
 
   function handleSelect(planId) {
     // Selection only changes highlight + breakdown — never mutates SERVICE_PLANS prices/features.
