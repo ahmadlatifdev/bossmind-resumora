@@ -40,31 +40,28 @@ const PLANS = [
     localizedContent: {
       en: {
         name: 'Basic',
-        description: 'Resume Studio, Video Library (4 masterclasses), and 3 video downloads.',
+        description: 'Resume Studio (4 masterclasses).',
         features: [
           'Resume Studio — structured resume draft',
-          'Video Library — 4 interview masterclasses',
-          '3 video downloads',
+          'ATS optimization',
           'EN / FR / ES delivery',
         ],
       },
       fr: {
         name: 'Basic',
-        description: 'Studio CV, bibliothèque vidéo (4 masterclass) et 3 téléchargements vidéo.',
+        description: 'Studio CV (4 masterclass).',
         features: [
           'Studio CV — brouillon de CV structuré',
-          'Bibliothèque vidéo — 4 masterclass entretien',
-          '3 téléchargements vidéo',
+          'Optimisation ATS',
           'Livraison EN / FR / ES',
         ],
       },
       es: {
         name: 'Básico',
-        description: 'Estudio de CV, biblioteca de videos (4 masterclass) y 3 descargas de video.',
+        description: 'Estudio de CV (4 masterclass).',
         features: [
           'Estudio de CV — borrador de CV estructurado',
-          'Biblioteca de videos — 4 masterclass de entrevista',
-          '3 descargas de video',
+          'Optimización ATS',
           'Entrega EN / FR / ES',
         ],
       },
