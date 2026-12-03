@@ -14,12 +14,10 @@ const LOCALE_CURRENCY = {
 };
 
 function resolveCurrency({ locale, country, fallback = 'usd' }) {
-  if (country === 'GB') return 'gbp';
-  if (country === 'CA') return 'cad';
-  if (['DE', 'FR', 'ES', 'IT', 'NL', 'IE', 'BE', 'AT', 'PT'].includes(String(country || '')))
-    return 'eur';
-  if (locale && LOCALE_CURRENCY[locale]) return LOCALE_CURRENCY[locale];
-  return fallback;
+  // Prices are USD-only: syncPlansToStripe provisions a single 'usd' price per plan.
+  // Forcing USD globally prevents a Stripe currency-mismatch error for non-US buyers
+  // (locale/country heuristics are reserved until multi-currency prices exist).
+  return 'usd';
 }
 
 /**
