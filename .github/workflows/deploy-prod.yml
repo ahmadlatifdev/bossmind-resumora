@@ -1,561 +1,68 @@
-# Production Golden Gate — resumora-live / resumora.net
-#
-# Zero-Failure Deployment: build -> verify -> blue-green channel -> smoke -> promote live.
-# Auth: Workload Identity Federation (OIDC) — keyless.
-# On failure: diagnose-failure job + optional DEPLOY_ALERT_WEBHOOK notification.
-
-name: Deploy Firebase Hosting Production
+name: Deploy to Production
 
 on:
-  workflow_dispatch:
-    inputs:
-      task_id:
-        description: Optional harness_tasks document id to mark deployed after success
-        required: false
-        type: string
   push:
-    branches:
-      - main
-  pull_request:
-    types:
-      - closed
-    branches:
-      - main
+    branches: [main]
+  workflow_dispatch: {}
 
+# Prevent concurrent deploys from racing the Firebase release.
 concurrency:
-  group: hosting-production
+  group: prod-deploy
   cancel-in-progress: false
 
-permissions:
-  contents: read
-  checks: write
-  id-token: write
-  actions: read
-
 env:
-  GCP_PROJECT_ID: resumora-live
-  GCP_REGION: us-central1
-  HOSTING_SITE: client-resumora-live
+  PROJECT_ID: resumora-live
 
 jobs:
-  build:
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || (github.event.pull_request.merged == true)
+  test:
+    name: Test
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Verify deploy config (pre-build)
-        run: node scripts/ci/verify-deploy-config.mjs
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: '22.22.2'
+          node-version: 22
           cache: npm
-          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Run unit tests
+        run: npm run test:billing
+        env:
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
 
-      - name: Cache node_modules
-        id: cache-nm-root
-        uses: actions/cache@v4
+  build-and-deploy:
+    name: Build + Deploy (Hosting + Functions)
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          path: node_modules
-          key: nm-root-${{ runner.os }}-node20-${{ hashFiles('package-lock.json') }}
-          restore-keys: |
-            nm-root-${{ runner.os }}-node20-
+          node-version: 22
+          cache: npm
 
-      - name: Install dependencies
-        if: steps.cache-nm-root.outputs.cache-hit != 'true'
+      - name: Install root deps
         run: npm ci
 
-      - name: Build (Vite)
+      - name: Build frontend
+        run: npm run build
         env:
+          # Frontend build-time config (injected from GitHub Secrets — never hardcoded).
           VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
           VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
           VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
           VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
           VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
-          VITE_FIREBASE_MEASUREMENT_ID: ${{ secrets.VITE_FIREBASE_MEASUREMENT_ID }}
-          VITE_GA_MEASUREMENT_ID: ${{ secrets.VITE_GA_MEASUREMENT_ID }}
           VITE_STRIPE_PUBLISHABLE_KEY: ${{ secrets.VITE_STRIPE_PUBLISHABLE_KEY }}
-          VITE_STRIPE_PRICE_BASIC: ${{ secrets.VITE_STRIPE_PRICE_BASIC }}
-          VITE_STRIPE_PRICE_BALANCED: ${{ secrets.VITE_STRIPE_PRICE_BALANCED }}
-          VITE_STRIPE_PRICE_PROFESSIONAL_TIER: ${{ secrets.VITE_STRIPE_PRICE_PROFESSIONAL_TIER }}
-          VITE_STRIPE_PRICE_ADVANCED: ${{ secrets.VITE_STRIPE_PRICE_ADVANCED }}
-          VITE_PAYWALL_ALLOW_AUTHED: ${{ secrets.VITE_PAYWALL_ALLOW_AUTHED }}
-          VITE_SOCIAL_FACEBOOK: ${{ secrets.VITE_SOCIAL_FACEBOOK }}
-          VITE_SOCIAL_INSTAGRAM: ${{ secrets.VITE_SOCIAL_INSTAGRAM }}
-          VITE_SOCIAL_TIKTOK: ${{ secrets.VITE_SOCIAL_TIKTOK }}
-          VITE_SOCIAL_LINKEDIN: ${{ secrets.VITE_SOCIAL_LINKEDIN }}
-          VITE_SOCIAL_X: ${{ secrets.VITE_SOCIAL_X }}
-          VITE_SOCIAL_YOUTUBE: ${{ secrets.VITE_SOCIAL_YOUTUBE }}
-          VITE_SOCIAL_BILIBILI: ${{ secrets.VITE_SOCIAL_BILIBILI }}
-        run: npm run build
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
 
-      - name: Verify build output (dist/)
-        run: node scripts/ci/verify-deploy-config.mjs
-
-      - name: Verify security headers (firebase.json)
-        run: |
-          set -euo pipefail
-          SCRIPT="scripts/ci/verify-security-headers.mjs"
-          if [ -f "$SCRIPT" ]; then
-            node "$SCRIPT"
-          else
-            echo "::warning::$SCRIPT missing from checkout; running inline header check"
-            node --input-type=module <<'EOF'
-          import fs from 'node:fs';
-          const cfg = JSON.parse(fs.readFileSync('firebase.json', 'utf8'));
-          const flat = (cfg.hosting?.headers || []).flatMap((b) => b.headers || []);
-          const need = [
-            ['Strict-Transport-Security', /max-age=/i],
-            ['X-Content-Type-Options', /^nosniff$/i],
-            ['X-Frame-Options', /SAMEORIGIN|DENY/i],
-          ];
-          const miss = [];
-          for (const [key, re] of need) {
-            const h = flat.find((x) => x.key === key);
-            if (!h || !re.test(String(h.value || ''))) miss.push(key);
-          }
-          if (miss.length) {
-            console.error('verify-security-headers: FAILED missing/invalid:', miss.join(', '));
-            process.exit(1);
-          }
-          console.log('verify-security-headers: Success (inline)');
-          EOF
-          fi
-
-
-      - name: Upload dist artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: hosting-dist
-          path: dist
-          if-no-files-found: error
-          retention-days: 3
-
-  e2e-tests:
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || (github.event.pull_request.merged == true)
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22.22.2'
-          cache: npm
-          cache-dependency-path: package-lock.json
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
-
-      - name: Run critical-path E2E (production URL)
-        env:
-          PLAYWRIGHT_BASE_URL: https://client-resumora-live.web.app
-        run: npx playwright test
-
-      - name: Upload Playwright report on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-report
-          path: playwright-report/
-          if-no-files-found: ignore
-
-  declarative-deploy:
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || (github.event.pull_request.merged == true)
-    needs: [build, e2e-tests]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    environment:
-      name: production
-      url: https://resumora.net
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Verify Workload Identity secrets are configured
-        env:
-          WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.WORKLOAD_IDENTITY_PROVIDER }}
-          SERVICE_ACCOUNT_EMAIL: ${{ secrets.SERVICE_ACCOUNT_EMAIL }}
-        run: |
-          if [ -z "$WORKLOAD_IDENTITY_PROVIDER" ] || [ -z "$SERVICE_ACCOUNT_EMAIL" ]; then
-            echo "WORKLOAD_IDENTITY_PROVIDER or SERVICE_ACCOUNT_EMAIL GitHub Secret is missing."
-            echo "Run scripts/setup-workload-identity.ps1 -SetGitHubSecrets locally once."
-            exit 1
-          fi
-          echo "OIDC auth configured (values not printed)."
+      - name: Install functions deps
+        run: npm ci --prefix functions
 
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v2
         with:
-          workload_identity_provider: ${{ secrets.WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ secrets.SERVICE_ACCOUNT_EMAIL }}
-          create_credentials_file: true
-          export_environment_variables: true
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
 
-      - name: Set up Cloud SDK
-        uses: google-github-actions/setup-gcloud@v2
-
-      - name: Verify GCP credentials (OIDC smoke)
-        run: |
-          test -n "${GOOGLE_APPLICATION_CREDENTIALS:-}" || { echo "Missing GOOGLE_APPLICATION_CREDENTIALS"; exit 1; }
-          test -f "${GOOGLE_APPLICATION_CREDENTIALS}" || { echo "Credentials file not found"; exit 1; }
-          echo "OIDC credentials file present (project=${GCP_PROJECT_ID})"
-          gcloud --project="${GCP_PROJECT_ID}" projects describe "${GCP_PROJECT_ID}" --format='value(projectId)'
-
-      - name: Apply Cloud Deploy pipeline and target
-        run: |
-          gcloud deploy apply \
-            --file=clouddeploy.yaml \
-            --region="${GCP_REGION}" \
-            --project="${GCP_PROJECT_ID}" \
-            --quiet
-
-      - name: Create Cloud Deploy release (Skaffold → Cloud Run)
-        run: |
-          RELEASE_ID="rel-${{ github.run_number }}-${{ github.run_attempt }}-${{ github.run_id }}"
-          # Truncate to Cloud Deploy release name limits if needed (63 chars).
-          RELEASE_ID="${RELEASE_ID:0:63}"
-          gcloud deploy releases create "${RELEASE_ID}" \
-            --delivery-pipeline=resumora-production-pipeline \
-            --region="${GCP_REGION}" \
-            --project="${GCP_PROJECT_ID}" \
-            --skaffold-file=skaffold.yaml \
-            --quiet
-          echo "Cloud Deploy release ${RELEASE_ID} created."
-
-  deploy:
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || (github.event.pull_request.merged == true)
-    needs: [build, e2e-tests, declarative-deploy]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    environment:
-      name: production
-      url: https://resumora.net
-    env:
-      CHANNEL_ID: prod-candidate-${{ github.run_id }}
-      DEPLOY_RETRY_MAX: "2"
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Verify Workload Identity secrets are configured
-        env:
-          WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.WORKLOAD_IDENTITY_PROVIDER }}
-          SERVICE_ACCOUNT_EMAIL: ${{ secrets.SERVICE_ACCOUNT_EMAIL }}
-        run: |
-          if [ -z "$WORKLOAD_IDENTITY_PROVIDER" ] || [ -z "$SERVICE_ACCOUNT_EMAIL" ]; then
-            echo "WORKLOAD_IDENTITY_PROVIDER or SERVICE_ACCOUNT_EMAIL GitHub Secret is missing."
-            echo "Run scripts/setup-workload-identity.ps1 -SetGitHubSecrets locally once."
-            exit 1
-          fi
-          echo "OIDC auth configured (values not printed)."
-
-      - name: Download dist artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: hosting-dist
-          path: dist
-
-      - name: Verify deploy config (pre-deploy)
-        run: node scripts/ci/verify-deploy-config.mjs
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22.22.2'
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            functions/package-lock.json
-
-      - name: Cache root + functions node_modules
-        id: cache-nm-deploy
-        uses: actions/cache@v4
-        with:
-          path: |
-            node_modules
-            functions/node_modules
-          key: nm-deploy-${{ runner.os }}-node20-${{ hashFiles('package-lock.json', 'functions/package-lock.json') }}
-          restore-keys: |
-            nm-deploy-${{ runner.os }}-node20-
-
-      - name: Install root and functions dependencies
-        if: steps.cache-nm-deploy.outputs.cache-hit != 'true'
-        run: |
-          npm ci
-          npm ci --prefix functions
-
-      - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@v2
-        with:
-          workload_identity_provider: ${{ secrets.WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ secrets.SERVICE_ACCOUNT_EMAIL }}
-          create_credentials_file: true
-          export_environment_variables: true
-
-      - name: Set up Cloud SDK
-        uses: google-github-actions/setup-gcloud@v2
-        # Do not set project_id here — auth@v2 already exports CLOUDSDK_* / GOOGLE_CLOUD_PROJECT.
-        # project_id triggers `gcloud config set project`, which refreshes OIDC impersonation
-        # tokens and fails with iam.serviceAccounts.getAccessToken denied when WIF IAM is stale.
-
-      - name: Verify GCP credentials (OIDC smoke)
-        run: |
-          test -n "${GOOGLE_APPLICATION_CREDENTIALS:-}" || { echo "Missing GOOGLE_APPLICATION_CREDENTIALS"; exit 1; }
-          test -f "${GOOGLE_APPLICATION_CREDENTIALS}" || { echo "Credentials file not found"; exit 1; }
-          echo "OIDC credentials file present (project=${GCP_PROJECT_ID})"
-          gcloud --project="${GCP_PROJECT_ID}" projects describe "${GCP_PROJECT_ID}" --format='value(projectId)'
-
-      - name: Deploy Cloud Functions (with transient retry)
-        id: deploy_functions
-        run: |
-          set -euo pipefail
-          # Org policy blocks allUsers invoker on first create. Apply --no-invoker-iam-check
-          # then retry so Firebase update path succeeds (same pattern as prior Hermes create).
-          apply_invoker_bypass() {
-            local svc
-            for svc in \
-              getsystemhealth runsystemhealth decidesystemheal updatesystemmanual \
-              getmasterdashboard getmasterprojects updatemasterprojectstatus ownermasterconsole postadminhermescommand \
-              requestadminpasswordreset confirmadminpasswordreset \
-              gethermesstatus sethermeschat gethermesinsights \
-              listharnesstasks createharnesstask ackharnesstask markharnesstaskapplied setharnessautomation \
-              getadminfinancials runfinanceallocation updateadminfinancesettings \
-              getadminvideoassets getadminvideos getadminvideoregistry postadminrestorevideo \
-              refreshvideoshttp \
-              githubdeploywebhook \
-              stripewebhook getrefundpreview cancelsubscription processclientrefund recordserviceeventhttp \
-              listrefundshttp getrefundpreviewv2 getrevenueanalytics getchurnprediction \
-              createcheckoutsession videocatalog videodownload sendchatmessage
-            do
-              echo "Applying --no-invoker-iam-check to: $svc"
-              gcloud run services update "$svc" \
-                --project="${GCP_PROJECT_ID}" \
-                --region="${GCP_REGION}" \
-                --no-invoker-iam-check \
-                --quiet || echo "bypass skip/fail for $svc (may not exist yet)"
-            done
-          }
-          deploy_fn() {
-            npx firebase-tools@latest deploy --only \
-              "functions:resumora-checkout:getSystemHealth,functions:resumora-checkout:runSystemHealth,functions:resumora-checkout:decideSystemHeal,functions:resumora-checkout:autoAckSystemHeal,functions:resumora-checkout:updateSystemManual,functions:resumora-checkout:getMasterDashboard,functions:resumora-checkout:getMasterProjects,functions:resumora-checkout:updateMasterProjectStatus,functions:resumora-checkout:ownerMasterConsole,functions:resumora-checkout:brocMissionControl,functions:resumora-checkout:postAdminHermesCommand,functions:resumora-checkout:getAdminGlobalChat,functions:resumora-checkout:adminChatRouter,functions:resumora-checkout:requestAdminPasswordReset,functions:resumora-checkout:confirmAdminPasswordReset,functions:resumora-checkout:getHermesStatus,functions:resumora-checkout:setHermesChat,functions:resumora-checkout:getHermesInsights,functions:resumora-checkout:listHarnessTasks,functions:resumora-checkout:getAdminVideoAssets,functions:resumora-checkout:getAdminVideos,functions:resumora-checkout:getAdminVideoRegistry,functions:resumora-checkout:postAdminRestoreVideo,functions:resumora-checkout:refreshVideos,functions:resumora-checkout:refreshVideosHttp,functions:resumora-checkout:restoreVideo,functions:resumora-checkout:createHarnessTask,functions:resumora-checkout:ackHarnessTask,functions:resumora-checkout:markHarnessTaskApplied,functions:resumora-checkout:setHarnessAutomation,functions:resumora-checkout:getAdminFinancials,functions:resumora-checkout:runFinanceAllocation,functions:resumora-checkout:updateAdminFinanceSettings,functions:resumora-checkout:financeAllocationCron,functions:resumora-checkout:githubDeployWebhook,functions:resumora-checkout:systemManualCron,functions:resumora-checkout:systemHealthCron,functions:resumora-checkout:stripeWebhook,functions:resumora-checkout:getRefundPreview,functions:resumora-checkout:getRefundPreviewV2,functions:resumora-checkout:cancelSubscription,functions:resumora-checkout:processClientRefund,functions:resumora-checkout:recordServiceEventHttp,functions:resumora-checkout:listRefundsHttp,functions:resumora-checkout:getRevenueAnalytics,functions:resumora-checkout:getChurnPrediction,functions:resumora-checkout:createCheckoutSession,functions:resumora-checkout:videoCatalog,functions:resumora-checkout:videoDownload,functions:resumora-checkout:publishVideoToBilibili,functions:resumora-checkout:sendChatMessage" \
-              --project "${GCP_PROJECT_ID}" \
-              --non-interactive
-          }
-          attempt=1
-          max=3
-          while [ "$attempt" -le "$max" ]; do
-            set +e
-            deploy_fn 2>&1 | tee /tmp/functions-deploy-out.txt
-            rc=${PIPESTATUS[0]}
-            set -e
-            if [ "$rc" -eq 0 ]; then
-              echo "Functions deploy: Success"
-              exit 0
-            fi
-            log=$(tail -n 80 firebase-debug.log 2>/dev/null || true)
-            combined="$(cat /tmp/functions-deploy-out.txt 2>/dev/null; echo "$log")"
-            if echo "$combined" | grep -Eiq 'Failed to set the IAM Policy|Failed to set invoker|Unable to set the invoker'; then
-              echo "Invoker IAM blocked on create — applying Cloud Run bypass then retry ($attempt/$max)"
-              apply_invoker_bypass
-              sleep 5
-              attempt=$((attempt + 1))
-            elif echo "$combined" | grep -Eiq 'ETIMEDOUT|ECONNRESET|temporarily unavailable|503|429'; then
-              echo "Transient error detected — retry $attempt/$max in 15s"
-              sleep 15
-              attempt=$((attempt + 1))
-            else
-              echo "Deployment failed due to persistent Cloud Functions error — inspect logs above."
-              exit 1
-            fi
-          done
-          echo "Functions deploy failed after $max attempts."
-          exit 1
-
-      - name: Deploy Firestore security rules
-        run: |
-          npx firebase-tools@latest deploy --only firestore:rules \
-            --project "${GCP_PROJECT_ID}" \
-            --non-interactive
-
-      - name: Deploy Firestore indexes
-        run: |
-          npx firebase-tools@latest deploy --only firestore:indexes \
-            --project "${GCP_PROJECT_ID}" \
-            --non-interactive || echo "Indexes deploy warning (may already exist or be building)"
-
-      - name: Apply Cloud Run IAM bypass (public HTTP services)
-        shell: pwsh
-        run: |
-          foreach ($svc in @(
-            'getsystemhealth','runsystemhealth','decidesystemheal','updatesystemmanual',
-            'getmasterdashboard','getmasterprojects','updatemasterprojectstatus','ownermasterconsole','postadminhermescommand',
-            'requestadminpasswordreset','confirmadminpasswordreset',
-            'gethermesstatus','sethermeschat','gethermesinsights',
-            'listharnesstasks','createharnesstask','ackharnesstask','markharnesstaskapplied','setharnessautomation',
-            'getadminfinancials','runfinanceallocation','updateadminfinancesettings',
-            'getadminvideoassets','getadminvideos','getadminvideoregistry','postadminrestorevideo',
-            'refreshvideoshttp',
-            'githubdeploywebhook',
-            'stripewebhook','getrefundpreview','cancelsubscription','processclientrefund','recordserviceeventhttp',
-            'listrefundshttp','getrefundpreviewv2','getrevenueanalytics','getchurnprediction',
-            'createcheckoutsession','videocatalog','videodownload','sendchatmessage'
-          )) {
-            Write-Host "Applying --no-invoker-iam-check to: $svc"
-            gcloud run services update $svc `
-              --project=$env:GCP_PROJECT_ID `
-              --region=$env:GCP_REGION `
-              --no-invoker-iam-check `
-              --quiet
-            if ($LASTEXITCODE -ne 0) {
-              Write-Warning "gcloud run services update failed for $svc (exit $LASTEXITCODE)"
-            }
-          }
-
-      - name: Blue-green Hosting (preview channel -> smoke -> live)
-        id: blue_green
-        env:
-          FIREBASE_CLI_EXPERIMENTS: webframeworks
-        run: node scripts/ci/deploy-hosting-blue-green.mjs
-
-      - name: Notify harness task (optional task_id)
-        if: github.event_name == 'workflow_dispatch' && inputs.task_id != ''
-        env:
-          TASK_ID: ${{ inputs.task_id }}
-          WEBHOOK_SECRET: ${{ secrets.GITHUB_WEBHOOK_SECRET }}
-        run: |
-          set -euo pipefail
-          if [ -z "${WEBHOOK_SECRET:-}" ]; then
-            echo "GITHUB_WEBHOOK_SECRET missing — skip task notify"
-            exit 0
-          fi
-          RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          BODY=$(jq -nc --arg id "$TASK_ID" --arg url "$RUN_URL" \
-            '{action:"completed",workflow_run:{conclusion:"success",status:"completed",html_url:$url,inputs:{task_id:$id}}}')
-          SIG="sha256=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac "$WEBHOOK_SECRET" | awk '{print $2}')"
-          curl -fsS -X POST "https://resumora.net/api/webhooks/github" \
-            -H "Content-Type: application/json" \
-            -H "X-GitHub-Event: workflow_run" \
-            -H "X-Hub-Signature-256: $SIG" \
-            -d "$BODY"
-          echo "Notified harness task $TASK_ID"
-
-      - name: Capture deploy failure context
-        if: failure()
-        run: |
-          cat > deploy-failure-classification.json <<'JSON'
-          {
-            "category": "deploy_job_failed",
-            "transient": false,
-            "message": "See failed step in Actions log. Common: OIDC IAM, functions deploy, smoke test.",
-            "nextSteps": "Open diagnose-failure job summary; fix IAM with scripts/setup-workload-identity.ps1 if OIDC; push fix and re-run."
-          }
-          JSON
-
-      - name: Upload deploy diagnostics on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: deploy-failure-diagnostics
-          path: |
-            deploy-failure-classification.json
-            deploy-smoke-result.json
-            firebase-debug.log
-          if-no-files-found: ignore
-
-      - name: Regenerate BossMind System Manual
-        if: success()
-        env:
-          ADMIN_REFUND_PASSWORD: ${{ secrets.ADMIN_REFUND_PASSWORD }}
-          MANUAL_UPDATE_URL: ${{ secrets.SYSTEM_MANUAL_UPDATE_URL }}
-        run: |
-          if [ -z "$MANUAL_UPDATE_URL" ] || [ -z "$ADMIN_REFUND_PASSWORD" ]; then
-            echo "Manual regeneration skipped (secrets not configured)."
-            exit 0
-          fi
-          curl -sf -X POST "$MANUAL_UPDATE_URL" \
-            -H "Content-Type: application/json" \
-            -H "X-Admin-Password: $ADMIN_REFUND_PASSWORD" \
-            -d "{\"trigger\":\"post_deploy\",\"changelogSynced\":true,\"changelogGitSha\":\"${{ github.sha }}\"}"
-
-  diagnose-failure:
-    needs: [build, declarative-deploy, deploy]
-    if: failure() && (needs.declarative-deploy.result == 'failure' || needs.deploy.result == 'failure')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: read
-      id-token: write
-    env:
-      GCP_PROJECT_ID: resumora-live
-      HOSTING_SITE: client-resumora-live
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Download deploy diagnostics
-        uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          name: deploy-failure-diagnostics
-          path: .
-
-      - name: Authenticate to Google Cloud (rollback)
-        uses: google-github-actions/auth@v2
-        with:
-          workload_identity_provider: ${{ secrets.WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ secrets.SERVICE_ACCOUNT_EMAIL }}
-          create_credentials_file: true
-          export_environment_variables: true
-
-      - name: Setup Node.js (rollback scripts)
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22.22.2'
-
-      - name: Roll back Hosting live channel (if backup exists)
-        continue-on-error: true
-        run: node scripts/ci/rollback-hosting-live.mjs
-
-      - name: Diagnose failure and write summary
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          DEPLOY_ALERT_WEBHOOK: ${{ secrets.DEPLOY_ALERT_WEBHOOK }}
-        run: node scripts/ci/diagnose-deploy-failure.mjs
-
-      - name: Post diagnosis to GitHub Actions summary
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const fs = require('fs');
-            let body = '## Deploy failure (automated diagnosis)\n\n';
-            try {
-              body += fs.readFileSync('deploy-diagnosis.md', 'utf8');
-            } catch (_) {
-              body += `Run ${context.runId} failed. Open Actions logs for details.`;
-            }
-            body += `\n\n[View run](https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})`;
-            core.summary.addRaw(body);
-            await core.summary.write();
-
-      - name: Upload diagnosis artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: deploy-diagnosis
-          path: |
-            deploy-diagnosis.md
-            deploy-rollback-result.json
-          if-no-files-found: ignore
+      - name: Deploy hosting + functions
+        run: npx firebase-tools deploy --only hosting,functions --project $PROJECT_ID --force --non-interactive

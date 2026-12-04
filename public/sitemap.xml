@@ -23,11 +23,19 @@
     <loc>https://resumora.net/studio</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://resumora.net/studio?lang=en" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://resumora.net/studio?lang=fr" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://resumora.net/studio?lang=es" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://resumora.net/studio" />
   </url>
   <url>
     <loc>https://resumora.net/video-library</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://resumora.net/video-library?lang=en" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://resumora.net/video-library?lang=fr" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://resumora.net/video-library?lang=es" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://resumora.net/video-library" />
   </url>
   <url>
     <loc>https://resumora.net/login</loc>

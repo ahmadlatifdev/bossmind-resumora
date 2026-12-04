@@ -722,6 +722,7 @@ const { registerBillingEndpoints } = require('./billingEndpoints');
 registerBillingEndpoints(exports);
 
 Object.assign(exports, require('./socialBlast'));
+Object.assign(exports, require('./marketingBlast'));
 Object.assign(exports, require('./socialScheduler'));
 Object.assign(exports, require('./autoResolver'));
 Object.assign(exports, require('./orchestrator'));
