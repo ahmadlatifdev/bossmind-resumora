@@ -422,6 +422,54 @@
         "destination": "/reset-password.html"
       },
       {
+        "source": "/fr/pricing",
+        "destination": "/pricing.html"
+      },
+      {
+        "source": "/fr/pricing/**",
+        "destination": "/pricing.html"
+      },
+      {
+        "source": "/fr/studio",
+        "destination": "/studio.html"
+      },
+      {
+        "source": "/fr/resume-studio",
+        "destination": "/studio.html"
+      },
+      {
+        "source": "/fr",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/fr/**",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/es/pricing",
+        "destination": "/pricing.html"
+      },
+      {
+        "source": "/es/pricing/**",
+        "destination": "/pricing.html"
+      },
+      {
+        "source": "/es/studio",
+        "destination": "/studio.html"
+      },
+      {
+        "source": "/es/resume-studio",
+        "destination": "/studio.html"
+      },
+      {
+        "source": "/es",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/es/**",
+        "destination": "/index.html"
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }
