@@ -2,6 +2,11 @@
 
 Newest entries at the top. AI reads only the last 5 on session start.
 
+## 2026-12-04 - Photo Runner: unique caption code prevents false-match recovery
+
+- Captions now carry a unique, stable recovery code `rc{cycle}{lang}` (e.g. "…resumora.net rc2en") so recovery can verify a post belongs to THIS upload attempt; an unrelated post reusing only the base ad text can no longer false-match.
+- captionMatches now does an exact (full-caption) match. test-recovery.mjs gains T6 (original missing + unrelated same-base-caption post → stays uncertain + zero uploads). All 25 checks pass.
+
 ## 2026-12-04 - Photo Runner: interrupted-upload recovery (intent + Facebook-search reconcile)
 
 - Runner now records the upload intent (cycle/lang/pageId/intentId/intentAt) atomically BEFORE sending, so a crash after Facebook accepts the upload is recoverable even without the post ID.

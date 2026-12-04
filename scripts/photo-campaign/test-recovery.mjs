@@ -3,12 +3,13 @@
 import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { runCampaign, CAPTIONS } from './runner.mjs';
+import { runCampaign, fullCaption, CAPTIONS } from './runner.mjs';
 
 const PAGE_ID = 'TEST_PAGE';
 const TOKEN = 'TEST_TOKEN';
 const NOW = Date.parse('2026-12-18T09:00:00-05:00'); // cycle 2 due
-const EN = CAPTIONS.en;
+const EN = CAPTIONS.en;          // base approved caption (no recovery code)
+const EN_FULL = fullCaption(2, 'en'); // caption WITH the unique recovery code
 
 function makeGraph() {
   return {
@@ -32,7 +33,6 @@ function makeGraph() {
   };
 }
 
-// Seed state: FR/ES already published (only EN is exercised) + dummy image.
 function seed(dir, enEntry) {
   const ledger = { campaign002_fr: { status: 'published' }, campaign002_es: { status: 'published' } };
   if (enEntry) ledger.campaign002_en = enEntry;
@@ -41,11 +41,16 @@ function seed(dir, enEntry) {
 }
 function readLedger(dir) { return JSON.parse(readFileSync(path.join(dir, 'photo-ledger.json'), 'utf8')); }
 
-async function runCase({ enEntry, preUploads = 0, searchError = null }) {
+async function runCase({ enEntry, preUploads = 0, unrelated = 0, searchError = null }) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'resumora-photo-'));
   const graph = makeGraph();
   graph.searchError = searchError;
-  for (let i = 0; i < preUploads; i++) await graph.upload(PAGE_ID, TOKEN, Buffer.from('x'), 'campaign-002.png', EN);
+  // Simulate the runner's own prior uploads (these use the FULL caption with the code).
+  for (let i = 0; i < preUploads; i++) await graph.upload(PAGE_ID, TOKEN, Buffer.from('x'), 'campaign-002.png', EN_FULL);
+  // Simulate unrelated posts that only reuse the base ad text (no recovery code).
+  for (let i = 0; i < unrelated; i++) graph.posts.push({
+    id: `unrelated_${i}`, message: EN, permalink_url: `https://facebook.com/unrelated_${i}`, created_time: new Date(NOW).toISOString(),
+  });
   seed(dir, enEntry);
   await runCampaign({
     graph, now: () => NOW, dryRun: false,
@@ -64,7 +69,7 @@ function check(label, got, want) {
 
 const INTENT = { status: 'intent', intentId: 'campaign002_en', pageId: PAGE_ID, intentAt: new Date(NOW).toISOString() };
 
-// Test 1 — crash after upload: restart recovers the original post, no re-upload.
+// T1 — crash after upload: restart recovers the original post, no re-upload.
 {
   const { ledger, graph } = await runCase({ enEntry: INTENT, preUploads: 1 });
   check('T1 recovered EN → published', ledger.campaign002_en?.status, 'published');
@@ -72,7 +77,7 @@ const INTENT = { status: 'intent', intentId: 'campaign002_en', pageId: PAGE_ID, 
   check('T1 exactly one upload (no re-upload)', graph.uploadCount, 1);
 }
 
-// Test 2 — delayed visibility (0 matches) → uncertain, no upload.
+// T2 — delayed visibility (0 matches) → uncertain, no upload.
 {
   const { ledger, graph } = await runCase({ enEntry: INTENT, preUploads: 0 });
   check('T2 EN → uncertain', ledger.campaign002_en?.status, 'uncertain');
@@ -80,7 +85,7 @@ const INTENT = { status: 'intent', intentId: 'campaign002_en', pageId: PAGE_ID, 
   check('T2 no upload sent', graph.uploadCount, 0);
 }
 
-// Test 3 — ambiguous (2 matches) → uncertain, no upload.
+// T3 — ambiguous (2 matches) → uncertain, no upload.
 {
   const { ledger, graph } = await runCase({ enEntry: { ...INTENT, status: 'uncertain', postId: 'mock_post_1' }, preUploads: 2 });
   check('T3 EN → uncertain', ledger.campaign002_en?.status, 'uncertain');
@@ -88,7 +93,7 @@ const INTENT = { status: 'intent', intentId: 'campaign002_en', pageId: PAGE_ID, 
   check('T3 no NEW upload (2 pre-existing only)', graph.uploadCount, 2);
 }
 
-// Test 4 — search unavailable → uncertain, no upload.
+// T4 — search unavailable → uncertain, no upload.
 {
   const { ledger, graph } = await runCase({ enEntry: INTENT, preUploads: 0, searchError: 'network down' });
   check('T4 EN → uncertain', ledger.campaign002_en?.status, 'uncertain');
@@ -96,11 +101,20 @@ const INTENT = { status: 'intent', intentId: 'campaign002_en', pageId: PAGE_ID, 
   check('T4 no upload sent', graph.uploadCount, 0);
 }
 
-// Test 5 — clean first upload (no prior record) still publishes.
+// T5 — clean first upload (no prior record) still publishes.
 {
   const { ledger, graph } = await runCase({ enEntry: null, preUploads: 0 });
   check('T5 EN → published', ledger.campaign002_en?.status, 'published');
   check('T5 one upload sent', graph.uploadCount, 1);
+}
+
+// T6 (NEW) — original photo missing from read-back, but an UNRELATED post reuses the
+// same base ad text within the recovery window. Must stay uncertain + zero uploads.
+{
+  const { ledger, graph } = await runCase({ enEntry: INTENT, preUploads: 0, unrelated: 1 });
+  check('T6 EN → uncertain (not falsely matched)', ledger.campaign002_en?.status, 'uncertain');
+  check('T6 reason not_found_yet', ledger.campaign002_en?.reason, 'not_found_yet');
+  check('T6 zero uploads (no repost of the unrelated post)', graph.uploadCount, 0);
 }
 
 console.log(`\n${failures === 0 ? 'ALL RECOVERY TESTS PASSED' : `${failures} RECOVERY TEST(S) FAILED`}`);

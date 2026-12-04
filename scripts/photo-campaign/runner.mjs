@@ -73,7 +73,14 @@ function activeCycle(ledger, due) { for (let c = due; c >= 2; c--) if (!allPubli
 
 /** Normalize whitespace for caption comparison. */
 function norm(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
-function captionMatches(postMsg, caption) { return norm(postMsg).includes(norm(caption).slice(0, 40)); }
+/**
+ * Exact caption match. Captions carry a unique, stable campaign-code suffix
+ * (`rc{cycle}{lang}`), so an unrelated post sharing only the base ad text can
+ * never false-match this upload attempt.
+ */
+function captionMatches(postMsg, caption) { return norm(postMsg).includes(norm(caption)); }
+/** Caption with the unique recovery code appended (searchable correlation token). */
+function fullCaption(cycle, lang) { return `${CAPTIONS[lang]}  rc${cycle}${lang}`; }
 
 // ---------------------------------------------------------------- real Facebook API
 const realGraph = {
@@ -178,7 +185,7 @@ async function runCampaign(deps) {
 
     for (const lang of LANGS) {
       const key = cycleKey(active, lang);
-      const caption = CAPTIONS[lang];
+      const caption = fullCaption(active, lang);
       let rec = ledger[key];
 
       if (rec && rec.status === 'published') { log(`${key}: already published — skip`); continue; }
@@ -261,6 +268,6 @@ if (import.meta.url === `file://${process.argv[1]?.replace(/\\/g, '/')}` || proc
 
 export {
   dueCycleFor, ANCHOR_MS, TWO_WEEKS_MS, cycleKey, imgName, isPublished, allPublished,
-  activeCycle, captionMatches, reconcileIntent, runCampaign, realGraph,
+  activeCycle, captionMatches, fullCaption, reconcileIntent, runCampaign, realGraph,
   LANGS, CAPTIONS,
 };
