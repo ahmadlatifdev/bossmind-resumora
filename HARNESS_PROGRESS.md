@@ -2,6 +2,12 @@
 
 Newest entries at the top. AI reads only the last 5 on session start.
 
+## 2026-12-04 - Photo Campaign Runner HARDENED (2-week schedule + atomic receipts + verify)
+
+- Replaced weekly-Monday/13-day-guard with genuine 2-week schedule anchored to Dec 4: task = every 2 weeks Friday 09:00 (WeeksInterval=2, DaysOfWeek=Friday, StartBoundary 2026-12-18). Next runs Dec 18, Jan 1, Jan 15.
+- Runner hardened: anchor-based due-cycle math; atomic per-language ledger writes; overlap lock; resume incomplete cycles (reuse image, skip published); reconcile uncertain via read-back; verify (HTTP + account + caption + permalink) before marking published; absolute paths (C:\Python313\python.exe, C:\Program Files\nodejs\node.exe).
+- Unit tests (scripts/photo-campaign/test-runner.mjs) all pass; scheduler-context dry run clean (exit 0). HF_HOME user-persistent.
+
 ## 2026-12-04 - Photo Campaign: Generator Installed + First Campaign Published + Scheduler ACTIVE
 
 - Generator: diffusers 0.43 + transformers 5.26 + accelerate on existing CPU torch 2.15 (no C++ toolchain, so Python route instead of stable-diffusion.cpp). Model SD 1.4 (CompVis/stable-diffusion-v1-4, CreativeML Open RAIL-M commercial). Verified: test + campaign image generated on CPU (~15 min/512px).
