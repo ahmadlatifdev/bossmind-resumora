@@ -2,6 +2,13 @@
 
 Newest entries at the top. AI reads only the last 5 on session start.
 
+## 2026-12-04 - Business Suite Verified (FB + IG); Create Post Blocked by Passkey
+
+- Business Suite (business.facebook.com) confirms "Resumora" account with BOTH Facebook Page (3 followers) and Instagram (21 followers). Instagram is NOT blocked — corrected.
+- "Create post" (organic) triggers Meta "Authenticity Verification" (passkey) modal → requires owner fingerprint/face scan/screen lock. Cannot proceed without owner action.
+- Facebook generic-ad text posts already published last turn (EN/FR/ES live: /posts/122131213845043960, /posts/122131213863043960, /posts/122131213881043960).
+- TikTok: @resumora page open in browser but a login (phone-or-email) tab is active → session needs re-auth; client key/secret present but access token missing (client_key error not yet root-caused).
+
 ## 2026-12-04 - Generic Ad Text Posts Published (Facebook); Videos Deferred
 
 - Published generic Resumora ad (text, EN/FR/ES) to Facebook Page 1029999840194518 as organic posts:
