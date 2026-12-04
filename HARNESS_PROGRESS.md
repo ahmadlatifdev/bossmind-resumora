@@ -2,6 +2,14 @@
 
 Newest entries at the top. AI reads only the last 5 on session start.
 
+## 2026-12-04 - Generic Ad Text Posts Published (Facebook); Videos Deferred
+
+- Published generic Resumora ad (text, EN/FR/ES) to Facebook Page 1029999840194518 as organic posts:
+  - EN: https://www.facebook.com/122131213857043960/posts/122131213845043960
+  - FR: https://www.facebook.com/122131213857043960/posts/122131213863043960
+  - ES: https://www.facebook.com/122131213857043960/posts/122131213881043960
+- Videos deferred per instruction. Other platforms (Instagram/LinkedIn/X/TikTok/YouTube) blocked on OAuth consent (no tokens).
+
 ## 2026-12-04 - Social Media Connections: Facebook Verified + Published; Others Blocked
 
 - Facebook: verified identity (Ahmed Ibrahim Abd EL Latif, uid 1193931343302964), page "Resumora" (1029999840194518), page token valid type=PAGE non-expiring with scopes pages_show_list/pages_read_engagement/pages_manage_posts.
