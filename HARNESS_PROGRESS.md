@@ -2,6 +2,13 @@
 
 Newest entries at the top. AI reads only the last 5 on session start.
 
+## 2026-12-04 - Photo Runner: interrupted-upload recovery (intent + Facebook-search reconcile)
+
+- Runner now records the upload intent (cycle/lang/pageId/intentId/intentAt) atomically BEFORE sending, so a crash after Facebook accepts the upload is recoverable even without the post ID.
+- On restart, intent/uncertain entries are reconciled by searching Facebook (caption + 30-min window); 1 match → published (recover), 0 → uncertain (delayed read-back), 2+ → uncertain (ambiguous), search error → uncertain. Never auto-reposts an uncertain attempt.
+- Facebook API + clock + generator made injectable (runCampaign deps) for mock testing.
+- test-recovery.mjs (14 checks) + test-runner.mjs (10 checks) all pass; no public posts created.
+
 ## 2026-12-04 - Photo Campaign Runner HARDENED (2-week schedule + atomic receipts + verify)
 
 - Replaced weekly-Monday/13-day-guard with genuine 2-week schedule anchored to Dec 4: task = every 2 weeks Friday 09:00 (WeeksInterval=2, DaysOfWeek=Friday, StartBoundary 2026-12-18). Next runs Dec 18, Jan 1, Jan 15.
