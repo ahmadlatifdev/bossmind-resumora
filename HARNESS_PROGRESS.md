@@ -2,6 +2,17 @@
 
 Newest entries at the top. AI reads only the last 5 on session start.
 
+## 2026-12-04 - Photo Campaign: Generator Installed + First Campaign Published + Scheduler ACTIVE
+
+- Generator: diffusers 0.43 + transformers 5.26 + accelerate on existing CPU torch 2.15 (no C++ toolchain, so Python route instead of stable-diffusion.cpp). Model SD 1.4 (CompVis/stable-diffusion-v1-4, CreativeML Open RAIL-M commercial). Verified: test + campaign image generated on CPU (~15 min/512px).
+- First campaign: campaign-001.png (professional workplace scene + Resumora logo overlay) published to Facebook EN/FR/ES:
+  - EN https://www.facebook.com/122131213857043960/posts/122131222485043960
+  - FR https://www.facebook.com/122131213857043960/posts/122131222563043960
+  - ES https://www.facebook.com/122131213857043960/posts/122131222689043960
+- Runner: scripts/photo-campaign/{runner.mjs, gen-photo.py, run.bat}; ledger artifacts/photo-campaign/photo-ledger.json + cycle.txt; 13-day cadence guard.
+- Scheduler: Windows Task Scheduler task "ResumoraPhotoCampaign" (weekly Monday 09:00 Eastern/Toronto, Run As user), runner enforces 14-day posting cadence. Next run 12/7, next post ~12/21.
+- Cover source saved to artifacts/photo-campaign/source-cover.jpg (not republished). Instagram/other platforms still blocked (passkey MFA / no tokens).
+
 ## 2026-12-04 - Business Suite Verified (FB + IG); Create Post Blocked by Passkey
 
 - Business Suite (business.facebook.com) confirms "Resumora" account with BOTH Facebook Page (3 followers) and Instagram (21 followers). Instagram is NOT blocked — corrected.
