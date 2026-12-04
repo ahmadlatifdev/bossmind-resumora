@@ -35,6 +35,9 @@ const { onRequest } = require('firebase-functions/v2/https');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { getFirestore, Timestamp } = require('firebase-admin/firestore');
 const { getAuth } = require('firebase-admin/auth');
+const { defineSecret } = require('firebase-functions/params');
+
+const facebookPageAccessToken = defineSecret('FACEBOOK_PAGE_ACCESS_TOKEN');
 
 const db = getFirestore();
 const COLLECTION = 'scheduledPosts';
@@ -358,7 +361,13 @@ function serializePost(doc) {
 
 // ---------------------------------------------------------------- route: schedule
 exports.schedulePost = onRequest(
-  { region: 'us-central1', cors: false, timeoutSeconds: 60, memory: '256MiB' },
+  {
+    region: 'us-central1',
+    cors: false,
+    timeoutSeconds: 60,
+    memory: '256MiB',
+    secrets: [facebookPageAccessToken],
+  },
   async (req, res) => {
     cors(res, req);
     if (req.method === 'OPTIONS') return res.status(204).send('');
@@ -464,7 +473,13 @@ exports.listScheduledPosts = onRequest(
 
 // ---------------------------------------------------------------- route: cancel
 exports.cancelScheduledPost = onRequest(
-  { region: 'us-central1', cors: false, timeoutSeconds: 30, memory: '256MiB' },
+  {
+    region: 'us-central1',
+    cors: false,
+    timeoutSeconds: 30,
+    memory: '256MiB',
+    secrets: [facebookPageAccessToken],
+  },
   async (req, res) => {
     cors(res, req);
     if (req.method === 'OPTIONS') return res.status(204).send('');
@@ -560,6 +575,7 @@ exports.publishDueScheduledPosts = onSchedule(
     region: 'us-central1',
     timeoutSeconds: 300,
     memory: '256MiB',
+    secrets: [facebookPageAccessToken],
   },
   async () => {
     const due = Timestamp.fromDate(new Date(now()));

@@ -11,6 +11,9 @@
 'use strict';
 
 const { onSchedule } = require('firebase-functions/v2/scheduler');
+const { defineSecret } = require('firebase-functions/params');
+
+const facebookPageAccessToken = defineSecret('FACEBOOK_PAGE_ACCESS_TOKEN');
 
 const BRAND_URL = 'https://resumora.net';
 
@@ -228,6 +231,7 @@ exports.weeklySocialBlast = onSchedule(
     timeoutSeconds: 120,
     memory: '256MiB',
     region: 'us-central1',
+    secrets: [facebookPageAccessToken],
   },
   async (event) => {
     const LANGS = ['en', 'fr', 'es'];
