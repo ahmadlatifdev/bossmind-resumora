@@ -2,10 +2,18 @@
 
 Newest entries at the top. AI reads only the last 5 on session start.
 
+## 2026-12-04 - Social Media Connections: Facebook Verified + Published; Others Blocked
+
+- Facebook: verified identity (Ahmed Ibrahim Abd EL Latif, uid 1193931343302964), page "Resumora" (1029999840194518), page token valid type=PAGE non-expiring with scopes pages_show_list/pages_read_engagement/pages_manage_posts.
+- Facebook: wired FACEBOOK_PAGE_ACCESS_TOKEN into scheduler (defineSecret) + Cloud Run services (schedulepost/cancelscheduledpost/publishduescheduledposts/weeklysocialblast) via gcloud (Firebase CLI auth expired).
+- Facebook: PUBLISHED 3 luxury promo videos (EN/FR/ES) as Reels — EN 1686748206446804, FR 2889279481453624, ES 1935340144514763 (15s each, live). Ledger: artifacts/tiktok-ads/publish-ledger.json.
+- Blocked (need owner action): Instagram (no IG Business token), TikTok (client key/secret present but OAuth access token missing; target @resumora.com), YouTube (no Google OAuth), LinkedIn (no token), X (no API creds).
+- Note: Firebase CLI auth expired mid-session; re-auth needed (firebase login --reauth) for future firebase deploy. Social tokens (Instagram/LinkedIn/X/YouTube/TikTok-access) still missing from .env.
+
 ## 2026-11-27 - Monetization Live + AI/Agent Optimization + CI/Vertex Unblocked
 
 - Monetization: Stripe checkout live (sign-in gated), social links wired, tier differentiation (Basic 3 dl / Pro 5 dl + PDFs / Business unlimited + PDFs)
-- _*14 VITE_* GitHub CI secrets set_* via gh CLI (unblocks CI build: publishable key, Firebase, social) — previously the CI was missing them
+- _\*14 VITE_* GitHub CI secrets set_* via gh CLI (unblocks CI build: publishable key, Firebase, social) — previously the CI was missing them
 - **Vertex AI: aiplatform.googleapis.com enabled** (project now has 81 enabled services)
 - AI/agent optimization (commit 3c67c0b): Gemini 2.5-flash upgrade, harness reply-field fix, self-heal loop fix, legacy HeyGen/Veed removed (-637 lines)
 - Score band labels aligned (commit 9584c14)
