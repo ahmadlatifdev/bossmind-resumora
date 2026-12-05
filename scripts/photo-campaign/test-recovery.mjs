@@ -1,121 +1,79 @@
 #!/usr/bin/env node
-/** Regression tests for interrupted-upload recovery (mock Facebook API, no real posts). */
-import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
+/**
+ * Legacy-ledger compatibility tests against the actual runner/store adapters.
+ * Replaces the previous graph.upload/search test API. No provider calls.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { runCampaign, fullCaption, CAPTIONS } from './runner.mjs';
+import { runCampaign, createFileStore, CAPTIONS, EXPECTED_PAGE_ID } from './runner.mjs';
 
-const PAGE_ID = 'TEST_PAGE';
-const TOKEN = 'TEST_TOKEN';
-const NOW = Date.parse('2026-12-18T09:00:00-05:00'); // cycle 2 due
-const EN = CAPTIONS.en;          // base approved caption (no recovery code)
-const EN_FULL = fullCaption(2, 'en'); // caption WITH the unique recovery code
-
-function makeGraph() {
-  return {
-    uploadCount: 0,
-    posts: [],
-    searchError: null,
-    async upload(pageId, token, imgBuf, filename, caption) {
-      this.uploadCount += 1;
-      const id = `mock_post_${this.uploadCount}`;
-      this.posts.push({ id, message: caption, permalink_url: `https://facebook.com/${id}`, created_time: new Date(NOW).toISOString() });
-      return { ok: true, postId: id };
-    },
-    async readBack(pageId, token, postId) {
-      const p = this.posts.find((x) => x.id === postId);
-      return p ? { ok: true, id: p.id, permalink_url: p.permalink_url, message: p.message, fromId: pageId } : { ok: false, error: 'not found' };
-    },
-    async search(pageId, token, caption, sinceMs) {
-      if (this.searchError) return { ok: false, error: this.searchError };
-      return { ok: true, posts: this.posts.filter((p) => Date.parse(p.created_time) >= sinceMs) };
-    },
+function fixture(t, record) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'photo-legacy-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const store = createFileStore(dir);
+  store.save({
+    ...(record ? { campaign002_en: record } : {}),
+    campaign002_fr: { status: 'published', postId: 'kept-fr' },
+    campaign002_es: { status: 'published', postId: 'kept-es' },
+  });
+  writeFileSync(store.imagePath(2), 'existing-image');
+  const calls = { publish: [], verify: [], search: 0 };
+  const publisher = {
+    publish: async (args) => { calls.publish.push(args); return { outcome: 'accepted', postId: 'new-en' }; },
+    verify: async (args) => { calls.verify.push(args); return { ok: true, url: 'https://facebook.example/' + args.postId }; },
+    search: async () => { calls.search++; throw new Error('Unknown-ID automatic search is intentionally unsupported'); },
   };
-}
-
-function seed(dir, enEntry) {
-  const ledger = { campaign002_fr: { status: 'published' }, campaign002_es: { status: 'published' } };
-  if (enEntry) ledger.campaign002_en = enEntry;
-  writeFileSync(path.join(dir, 'photo-ledger.json'), JSON.stringify(ledger, null, 2));
-  writeFileSync(path.join(dir, 'campaign-002.png'), Buffer.from('fake'));
-}
-function readLedger(dir) { return JSON.parse(readFileSync(path.join(dir, 'photo-ledger.json'), 'utf8')); }
-
-async function runCase({ enEntry, preUploads = 0, unrelated = 0, searchError = null }) {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'resumora-photo-'));
-  const graph = makeGraph();
-  graph.searchError = searchError;
-  // Simulate the runner's own prior uploads (these use the FULL caption with the code).
-  for (let i = 0; i < preUploads; i++) await graph.upload(PAGE_ID, TOKEN, Buffer.from('x'), 'campaign-002.png', EN_FULL);
-  // Simulate unrelated posts that only reuse the base ad text (no recovery code).
-  for (let i = 0; i < unrelated; i++) graph.posts.push({
-    id: `unrelated_${i}`, message: EN, permalink_url: `https://facebook.com/unrelated_${i}`, created_time: new Date(NOW).toISOString(),
+  const run = () => runCampaign({
+    store, publisher, now: () => Date.parse('2026-12-18T09:00:00-05:00'),
+    getCredentials: async () => ({ pageId: EXPECTED_PAGE_ID, token: 'test-only' }),
+    generate: async () => { throw new Error('Existing image must be reused'); },
+    log: () => {},
   });
-  seed(dir, enEntry);
-  await runCampaign({
-    graph, now: () => NOW, dryRun: false,
-    generate: async (p) => writeFileSync(p, Buffer.from('fake')),
-    campaignDir: dir, token: TOKEN, pageId: PAGE_ID, log: () => {},
-  });
-  return { ledger: readLedger(dir), graph, dir };
+  return { store, publisher, calls, run };
 }
 
-let failures = 0;
-function check(label, got, want) {
-  const ok = got === want;
-  if (!ok) failures += 1;
-  console.log(`${ok ? 'PASS' : 'FAIL'} ${label}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
-}
+test('legacy intent without ID stays uncertain without searching or resubmitting', async (t) => {
+  const f = fixture(t, { status: 'intent', intentId: 'campaign002_en', intentAt: '2026-12-18T14:00:00Z' });
+  await f.run(); await f.run();
+  const rec = f.store.read().campaign002_en;
+  assert.equal(rec.status, 'uncertain');
+  assert.equal(rec.caption, CAPTIONS.en + '  rc2en');
+  assert.equal(f.calls.publish.length, 0);
+  assert.equal(f.calls.verify.length, 0);
+  assert.equal(f.calls.search, 0);
+});
 
-const INTENT = { status: 'intent', intentId: 'campaign002_en', pageId: PAGE_ID, intentAt: new Date(NOW).toISOString() };
+test('known legacy ID with intent metadata verifies its original suffixed caption', async (t) => {
+  const f = fixture(t, { status: 'uncertain', intentId: 'campaign002_en', intentAt: '2026-12-18T14:00:00Z', postId: 'legacy-en' });
+  await f.run();
+  assert.equal(f.calls.verify[0].caption, CAPTIONS.en + '  rc2en');
+  assert.equal(f.calls.verify[0].postId, 'legacy-en');
+  assert.equal(f.calls.publish.length, 0);
+  assert.equal(f.store.read().campaign002_en.status, 'published');
+});
 
-// T1 — crash after upload: restart recovers the original post, no re-upload.
-{
-  const { ledger, graph } = await runCase({ enEntry: INTENT, preUploads: 1 });
-  check('T1 recovered EN → published', ledger.campaign002_en?.status, 'published');
-  check('T1 recovered original post id', ledger.campaign002_en?.postId, 'mock_post_1');
-  check('T1 exactly one upload (no re-upload)', graph.uploadCount, 1);
-}
+test('explicit saved caption wins; pre-intent legacy receipts use the base caption', async (t) => {
+  const originalCaption = 'Original saved caption  rc2en';
+  const explicit = fixture(t, { status: 'uncertain', postId: 'saved-en', intentId: 'campaign002_en', caption: originalCaption });
+  await explicit.run();
+  assert.equal(explicit.calls.verify[0].caption, originalCaption);
+  const old = fixture(t, { status: 'uncertain', postId: 'pre-intent-en' });
+  await old.run();
+  assert.equal(old.calls.verify[0].caption, CAPTIONS.en);
+  assert.equal(explicit.calls.publish.length + old.calls.publish.length, 0);
+});
 
-// T2 — delayed visibility (0 matches) → uncertain, no upload.
-{
-  const { ledger, graph } = await runCase({ enEntry: INTENT, preUploads: 0 });
-  check('T2 EN → uncertain', ledger.campaign002_en?.status, 'uncertain');
-  check('T2 reason not_found_yet', ledger.campaign002_en?.reason, 'not_found_yet');
-  check('T2 no upload sent', graph.uploadCount, 0);
-}
-
-// T3 — ambiguous (2 matches) → uncertain, no upload.
-{
-  const { ledger, graph } = await runCase({ enEntry: { ...INTENT, status: 'uncertain', postId: 'mock_post_1' }, preUploads: 2 });
-  check('T3 EN → uncertain', ledger.campaign002_en?.status, 'uncertain');
-  check('T3 reason ambiguous', ledger.campaign002_en?.reason, 'ambiguous');
-  check('T3 no NEW upload (2 pre-existing only)', graph.uploadCount, 2);
-}
-
-// T4 — search unavailable → uncertain, no upload.
-{
-  const { ledger, graph } = await runCase({ enEntry: INTENT, preUploads: 0, searchError: 'network down' });
-  check('T4 EN → uncertain', ledger.campaign002_en?.status, 'uncertain');
-  check('T4 reason search_unavailable', ledger.campaign002_en?.reason, 'search_unavailable');
-  check('T4 no upload sent', graph.uploadCount, 0);
-}
-
-// T5 — clean first upload (no prior record) still publishes.
-{
-  const { ledger, graph } = await runCase({ enEntry: null, preUploads: 0 });
-  check('T5 EN → published', ledger.campaign002_en?.status, 'published');
-  check('T5 one upload sent', graph.uploadCount, 1);
-}
-
-// T6 (NEW) — original photo missing from read-back, but an UNRELATED post reuses the
-// same base ad text within the recovery window. Must stay uncertain + zero uploads.
-{
-  const { ledger, graph } = await runCase({ enEntry: INTENT, preUploads: 0, unrelated: 1 });
-  check('T6 EN → uncertain (not falsely matched)', ledger.campaign002_en?.status, 'uncertain');
-  check('T6 reason not_found_yet', ledger.campaign002_en?.reason, 'not_found_yet');
-  check('T6 zero uploads (no repost of the unrelated post)', graph.uploadCount, 0);
-}
-
-console.log(`\n${failures === 0 ? 'ALL RECOVERY TESTS PASSED' : `${failures} RECOVERY TEST(S) FAILED`}`);
-process.exit(failures === 0 ? 0 : 1);
+test('new posts save and publish only approved base captions without public markers', async (t) => {
+  const f = fixture(t);
+  await f.run();
+  assert.equal(f.calls.publish.length, 1);
+  assert.equal(f.calls.publish[0].caption, CAPTIONS.en);
+  assert.equal(f.calls.verify[0].caption, CAPTIONS.en);
+  assert.equal(f.store.read().campaign002_en.caption, CAPTIONS.en);
+  assert.equal(f.store.read().campaign002_en.status, 'published');
+  assert.equal(f.store.read().campaign002_fr.postId, 'kept-fr');
+  assert.equal(f.store.read().campaign002_es.postId, 'kept-es');
+});
