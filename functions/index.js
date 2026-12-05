@@ -62,54 +62,6 @@ const PLAN_ENV_KEYS = {
   ],
 };
 
-/** Amount-verified Price IDs (must match UI $29 / $49 / $79 / $110). */
-const CANONICAL_PRICE_IDS = {
-  basic: 'price_1UWzcnKDmqaZUHNogqJyfWrH',
-  balanced: 'price_1UWzcoKDmqaZUHNo9rXhTedQ',
-  professional: 'price_1UWzcpKDmqaZUHNov1LULtQi',
-  advanced: 'price_1UWzcpKDmqaZUHNoVE1Jm46M',
-};
-
-const EXPECTED_CENTS = {
-  basic: 2900,
-  balanced: 4900,
-  professional: 7900,
-  advanced: 11000,
-};
-
-function firstEnv(keys) {
-  for (const key of keys) {
-    const v = process.env[key];
-    if (v && String(v).trim()) return String(v).trim();
-  }
-  return '';
-}
-
-function resolvePriceId(planId, bodyPriceId) {
-  const canonical = CANONICAL_PRICE_IDS[planId] || '';
-  const mapped = firstEnv(PLAN_ENV_KEYS[planId] || []);
-  // Prefer body priceId only when it matches canonical for this plan.
-  if (bodyPriceId && canonical && String(bodyPriceId) === canonical) return canonical;
-  if (canonical) return canonical;
-  if (mapped) return mapped;
-  if (bodyPriceId && /^price_/.test(String(bodyPriceId))) return String(bodyPriceId);
-  return '';
-}
-
-/**
- * Firestore `plans` collection is the authoritative source for pricing
- * (managed via /admin/plans + syncPlansToStripe). Falls back to canonical/env
- * when the collection is empty or unseeded so checkout never breaks.
- */
-async function getPlanFromFirestore(planId) {
-  try {
-    const snap = await db.collection('plans').doc(String(planId)).get();
-    return snap.exists ? snap.data() || {} : null;
-  } catch {
-    return null;
-  }
-}
-
 /** Global video-library kill switch (settings/features → videos_enabled). */
 async function videosEnabled() {
   try {
@@ -139,6 +91,7 @@ const videoCatalog = require('./videoCatalog');
 const bilibiliPublish = require('./bilibiliPublish');
 const { stripeApiSecrets, getStripeClient } = require('./lib/stripeSecrets');
 const { resolveProjectCheckout, normalizeProject } = require('./lib/projectCheckout');
+const { resolveApprovedPrice, verifyPriceMatchesApproved } = require('./lib/checkoutPricing');
 
 async function verifyIdToken(req) {
   const header = String(req.get('authorization') || req.get('Authorization') || '');
@@ -251,19 +204,19 @@ exports.createCheckoutSession = onRequest(
       return;
     }
 
-    // Firestore `plans` is authoritative for pricing (managed via /admin/plans).
-    // Fall back to canonical/env when the collection is unseeded so checkout never breaks.
-    let firestorePlan = null;
+    // The server's approved plan configuration is authoritative for Price ID,
+    // currency, and amount. Client `priceId` / `expectedCents` are display or
+    // compatibility inputs only and are never trusted for the charged amount.
+    // An unknown plan (missing record) fails here before any Stripe call.
+    let approved = null;
     if (projectIdEarly === 'resumora') {
-      firestorePlan = await getPlanFromFirestore(planId);
-    }
-
-    // Resumora keeps the canonical plan allow-list; ElegancyArt plans are env-mapped.
-    if (projectIdEarly === 'resumora') {
-      if (!firestorePlan && !CANONICAL_PRICE_IDS[planId] && !PLAN_ENV_KEYS[planId]) {
-        res.status(400).json({
-          error: `Invalid planId. Expected one of: ${Object.keys(CANONICAL_PRICE_IDS).join(', ')}`,
+      try {
+        approved = resolveApprovedPrice(planId, {
+          clientPriceId: body.priceId,
+          clientExpectedCents: body.expectedCents,
         });
+      } catch (err) {
+        res.status(400).json({ error: err.message, code: err.code || 'INVALID_PLAN' });
         return;
       }
     }
@@ -272,12 +225,7 @@ exports.createCheckoutSession = onRequest(
       project: projectIdEarly,
       planId,
       bodyPriceId: body.priceId,
-      resolveResumoraPriceId: (p, bodyPriceId) => {
-        if (firestorePlan && firestorePlan.isActive !== false && firestorePlan.stripePriceId) {
-          return String(firestorePlan.stripePriceId);
-        }
-        return resolvePriceId(p, bodyPriceId);
-      },
+      resolveResumoraPriceId: () => (approved ? approved.priceId : ''),
       defaultSuccessUrl: 'https://resumora.net/resume-studio?session_id={CHECKOUT_SESSION_ID}',
       defaultCancelUrl: 'https://resumora.net/pricing?checkout=canceled',
       bodySuccessUrl: body.successUrl,
@@ -293,31 +241,37 @@ exports.createCheckoutSession = onRequest(
     }
 
     const { secret, priceId, successUrl, cancelUrl, projectId, source } = resolved;
-    const expectedCents =
-      projectId === 'resumora'
-        ? Number(
-            (firestorePlan && firestorePlan.priceAmount) ||
-              body.expectedCents ||
-              EXPECTED_CENTS[planId] ||
-              0
-          )
-        : 0;
+    const expectedCents = approved ? approved.amountCents : 0;
 
     try {
       const Stripe = require('stripe');
       const stripe = new Stripe(secret, { apiVersion: '2024-11-20.acacia' });
 
-      // Detect price type to choose mode + enforce amount match
       const price = await stripe.prices.retrieve(priceId);
-      if (expectedCents && Number(price.unit_amount) !== expectedCents) {
-        res.status(400).json({
-          error: `Stripe price amount mismatch for "${planId}": expected ${expectedCents}, got ${price.unit_amount}.`,
-          planId,
-          projectId,
-          expectedCents,
-          actualCents: price.unit_amount,
-        });
-        return;
+      // Authoritative verification: a stale Price ID, amount, or currency must
+      // fail clearly BEFORE a Checkout Session is created.
+      if (approved) {
+        try {
+          verifyPriceMatchesApproved(planId, price);
+        } catch (err) {
+          res.status(400).json({
+            error: err.message,
+            code: err.code || 'PRICE_MISMATCH',
+            planId,
+            projectId,
+            ...(err.code === 'PRICE_MISMATCH'
+              ? {
+                  expectedCents: err.expectedCents,
+                  actualCents: err.actualCents,
+                  expectedCurrency: err.expectedCurrency,
+                  actualCurrency: err.actualCurrency,
+                  expectedPriceId: err.expectedPriceId,
+                  actualPriceId: err.actualPriceId,
+                }
+              : {}),
+          });
+          return;
+        }
       }
       const mode = price.type === 'recurring' ? 'subscription' : 'payment';
 
