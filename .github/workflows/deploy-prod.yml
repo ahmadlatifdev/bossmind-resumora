@@ -72,4 +72,4 @@ jobs:
           service_account: "gh-oidc-sa@resumora-live.iam.gserviceaccount.com"
 
       - name: Deploy hosting + functions
-        run: npx firebase-tools deploy --only hosting,functions --project $PROJECT_ID --force --non-interactive
+        run: npx firebase-tools deploy --only hosting --project $PROJECT_ID --non-interactive
