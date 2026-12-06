@@ -112,6 +112,16 @@
         "region": "us-central1"
       },
       {
+        "source": "/auth/tiktok/start",
+        "function": "tiktokOAuthStart",
+        "region": "us-central1"
+      },
+      {
+        "source": "/auth/tiktok/callback",
+        "function": "tiktokOAuthCallback",
+        "region": "us-central1"
+      },
+      {
         "source": "/api/create-checkout-session",
         "function": "createCheckoutSession"
       },

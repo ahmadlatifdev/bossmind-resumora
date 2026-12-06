@@ -684,6 +684,9 @@ Object.assign(exports, require('./plansSync'));
 Object.assign(exports, require('./featureFlags'));
 Object.assign(exports, require('./resumeIngest'));
 
+const { registerTiktokOAuth } = require('./tiktokOAuth');
+registerTiktokOAuth(exports);
+
 const { getAuth } = require('firebase-admin/auth');
 const { resolveChatReply } = require('./lib/chatAgent');
 
