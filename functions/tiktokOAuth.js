@@ -62,7 +62,7 @@ async function startHandler(req, res) {
 async function callbackHandler(req, res) {
   const fail = (reason) => {
     logSafe('callback_error', { reason });
-    res.redirect(302, 'https://resumora.net/reel/tailor-resume?tiktok=error');
+    res.redirect(302, 'https://resumora.net/tiktok-error.html');
   };
 
   const code = String(req.query.code || '');
@@ -136,7 +136,7 @@ async function callbackHandler(req, res) {
       scope: String(tokenData.scope || ''),
     });
 
-    res.redirect(302, 'https://resumora.net/reel/tailor-resume?tiktok=connected');
+    res.redirect(302, 'https://resumora.net/tiktok-connected.html');
   } catch (err) {
     return fail('store_or_verify_error');
   }
