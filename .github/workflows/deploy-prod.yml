@@ -5,6 +5,11 @@ on:
     branches: [main]
   workflow_dispatch: {}
 
+# Workload Identity Federation needs the OIDC token (id-token: write).
+permissions:
+  contents: read
+  id-token: write
+
 # Prevent concurrent deploys from racing the Firebase release.
 concurrency:
   group: prod-deploy
