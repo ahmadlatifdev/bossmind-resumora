@@ -72,6 +72,13 @@ if (!fs.existsSync(path.join(PUBLIC_DIR, "index.html"))) {
   throw new Error("dist/index.html missing");
 }
 
+// Pre-release check: the four Reel/TikTok assets must be present + valid.
+execFileSync(process.execPath, [path.resolve("scripts/preflight-reels.mjs"), PUBLIC_DIR], {
+  encoding: "utf8",
+  stdio: ["ignore", "inherit", "inherit"],
+});
+console.log("preflight-reels=ok");
+
 const releases = await api(
   tok,
   "GET",
