@@ -2,6 +2,14 @@
 
 Newest entries at the top. AI reads only the last 5 on session start.
 
+## 2026-12-06 - "Tailor Your Résumé" Reel Published (EN) + Player Live + Search Workflow
+
+- Published the English "Tailor Your Résumé" Reel ONCE to Resumora Page 1029999840194518 (trilingual caption → https://resumora.net/reel/tailor-resume). Reel ID 1098157976587427 → https://www.facebook.com/reel/1098157976587427. Verified public (privacy EVERYONE, status ready, 51.7s) + audio present.
+- Ledger updated (artifacts/reels/reel-ledger.json): topic `tailor-resume`, mediaHash f50b5a2ce7a56048. Dedupe will skip a retry.
+- Live language-enabled Reel player: https://resumora.net/reel/tailor-resume (EN/FR/ES buttons switch narration + captions; Playfair Display + Inter; transcript hidden). Voice direction (warm, expressive, en-US-Neural2-F / fr-FR-Neural2-F / es-ES-Neural2-A) approved as default for future Reels/TikToks.
+- Privacy: personal footer links (TikTok/LinkedIn/X/YouTube) removed → brand-only (FB + IG). Personal Page contact email → support@resumora.net still BLOCKED (pages_manage_metadata #283).
+- Organic Search: scripts/search-report.mjs (Search Console CSV first) + weekly automation scheduled (aut_249504f19001payLPWCbgxmODZ). First real report needs a Search Console Performance CSV export.
+
 ## 2026-12-04 - Photo Runner: unique caption code prevents false-match recovery
 
 - Captions now carry a unique, stable recovery code `rc{cycle}{lang}` (e.g. "…resumora.net rc2en") so recovery can verify a post belongs to THIS upload attempt; an unrelated post reusing only the base ad text can no longer false-match.
