@@ -147,7 +147,6 @@ function registerTiktokOAuth(exportsObj) {
     {
       region: 'us-central1',
       cors: false,
-      invoker: 'private',
       secrets: [tiktokClientKey, tiktokClientSecret],
     },
     startHandler
@@ -156,7 +155,6 @@ function registerTiktokOAuth(exportsObj) {
     {
       region: 'us-central1',
       cors: false,
-      invoker: 'private',
       secrets: [tiktokClientKey, tiktokClientSecret],
     },
     callbackHandler
