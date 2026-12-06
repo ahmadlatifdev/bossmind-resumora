@@ -144,11 +144,21 @@ async function callbackHandler(req, res) {
 
 function registerTiktokOAuth(exportsObj) {
   exportsObj.tiktokOAuthStart = onRequest(
-    { region: 'us-central1', cors: false, secrets: [tiktokClientKey, tiktokClientSecret] },
+    {
+      region: 'us-central1',
+      cors: false,
+      invoker: 'private',
+      secrets: [tiktokClientKey, tiktokClientSecret],
+    },
     startHandler
   );
   exportsObj.tiktokOAuthCallback = onRequest(
-    { region: 'us-central1', cors: false, secrets: [tiktokClientKey, tiktokClientSecret] },
+    {
+      region: 'us-central1',
+      cors: false,
+      invoker: 'private',
+      secrets: [tiktokClientKey, tiktokClientSecret],
+    },
     callbackHandler
   );
 }
