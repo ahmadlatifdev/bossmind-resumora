@@ -16,6 +16,7 @@ import BlogPage from './pages/BlogPage';
 import BlogPostPage from './pages/BlogPostPage';
 import PrivacyPolicy from './pages/PrivacyPolicy';
 import TermsOfService from './pages/TermsOfService';
+import ReelPlayerPage from './pages/ReelPlayerPage';
 import { useLang } from './i18n/LangContext';
 import { t, tFormat } from './lib/i18n.js';
 import {
@@ -250,6 +251,7 @@ function AppRoutes() {
           <Route path="/blog/:slug" element={<BlogPostPage />} />
           <Route path="/privacy" element={<PrivacyPolicy />} />
           <Route path="/terms" element={<TermsOfService />} />
+          <Route path="/reel/tailor-resume" element={<ReelPlayerPage />} />
           <Route
             path="/account"
             element={
