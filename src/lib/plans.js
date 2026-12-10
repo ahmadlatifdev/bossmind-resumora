@@ -46,9 +46,9 @@ export const SERVICE_PLANS = Object.freeze([
     stripePaymentLink: CANONICAL_STRIPE_PAYMENT_LINKS.basic,
     intervalLabel: { en: 'One-time', fr: 'Paiement unique', es: 'Pago único' },
     blurb: {
-      en: 'Resume Studio (4 masterclasses).',
-      fr: 'Studio CV (4 masterclass).',
-      es: 'Estudio de CV (4 masterclass).',
+      en: 'Resume Studio — structured résumé draft.',
+      fr: 'Studio CV — brouillon de CV structuré.',
+      es: 'Estudio de CV — borrador de CV estructurado.',
     },
     badge: null,
     highlighted: false,

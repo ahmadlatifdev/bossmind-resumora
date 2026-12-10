@@ -40,7 +40,7 @@ const PLANS = [
     localizedContent: {
       en: {
         name: 'Basic',
-        description: 'Resume Studio (4 masterclasses).',
+        description: 'Resume Studio — structured résumé draft.',
         features: [
           'Resume Studio — structured resume draft',
           'ATS optimization',
@@ -49,7 +49,7 @@ const PLANS = [
       },
       fr: {
         name: 'Basic',
-        description: 'Studio CV (4 masterclass).',
+        description: 'Studio CV — brouillon de CV structuré.',
         features: [
           'Studio CV — brouillon de CV structuré',
           'Optimisation ATS',
@@ -58,7 +58,7 @@ const PLANS = [
       },
       es: {
         name: 'Básico',
-        description: 'Estudio de CV (4 masterclass).',
+        description: 'Estudio de CV — borrador de CV estructurado.',
         features: [
           'Estudio de CV — borrador de CV estructurado',
           'Optimización ATS',
