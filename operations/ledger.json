@@ -86,6 +86,18 @@
       "status": "open",
       "linkedDeployment": null,
       "recordedAt": "2026-12-12T13:53:32-05:00"
+    },
+    {
+      "kind": "incident",
+      "id": "incident-2026-12-12-stripe-payout-failures",
+      "symptom": "Two Stripe payouts failed (27.86 USD on 2026-10-16, 35.07 CAD on 2026-08-31); one payout succeeded (35.07 CAD on 2026-10-07).",
+      "cause": "Payout deposit to the connected bank failed (bank/onboarding issue, not a charge-side failure).",
+      "fix": "Review Stripe payouts/onboarding; confirm the connected bank account accepts deposits.",
+      "verification": "Sales-side charges succeed; only the payout deposit step fails.",
+      "remainingAction": "resolve bank/onboarding so payouts complete.",
+      "status": "open",
+      "linkedDeployment": null,
+      "recordedAt": "2026-12-12T14:00:00-05:00"
     }
   ],
   "publications": [
