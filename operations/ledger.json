@@ -62,6 +62,30 @@
       "status": "open",
       "linkedDeployment": "instagramOauthLogin@instagramoauthlogin-00005-yah",
       "recordedAt": "2026-12-12T00:00:00-05:00"
+    },
+    {
+      "kind": "incident",
+      "id": "incident-2026-12-10-ci-deploy-failure",
+      "symptom": "Deploy to Production workflow failed at the 'Deploy hosting + functions' step (exit code 2) on push of the pricing fix (commit 7252654).",
+      "cause": "CI/CD blocked by Google Cloud policy — firebase-tools deploy fails in the GitHub runner (WIF auth / org policy).",
+      "fix": "Manual deploy via scripts/deploy-hosting-api.mjs as the workaround.",
+      "verification": "Manual hosting deploy succeeded 2026-12-11 (live version 32b9b8033e2f61c8).",
+      "remainingAction": "resolve GCP policy / WIF auth so CI deploys succeed unattended.",
+      "status": "open",
+      "linkedDeployment": null,
+      "recordedAt": "2026-12-12T13:53:32-05:00"
+    },
+    {
+      "kind": "incident",
+      "id": "incident-2026-12-12-gcloud-auth-expiry",
+      "symptom": "Two automations fail on every run: 'Instagram token refresh' and 'Resumora daily sales + fulfillment check'. gcloud token refresh to oauth2.googleapis.com fails (NameResolutionError / getaddrinfo ENOTFOUND).",
+      "cause": "Local gcloud auth expired and/or the runner cannot resolve oauth2.googleapis.com (network egress).",
+      "fix": "Re-authenticate gcloud on the runner (gcloud auth login) and confirm network egress.",
+      "verification": "pending (both automations still failing).",
+      "remainingAction": "re-authenticate gcloud on the runner.",
+      "status": "open",
+      "linkedDeployment": null,
+      "recordedAt": "2026-12-12T13:53:32-05:00"
     }
   ],
   "publications": [
