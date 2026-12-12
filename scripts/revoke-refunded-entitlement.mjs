@@ -15,6 +15,7 @@
 'use strict';
 
 import { execFileSync } from 'node:child_process';
+import { revokeEntitlement } from './lib/revokeEntitlement.mjs';
 
 const PROJECT = 'resumora-live';
 
@@ -34,6 +35,7 @@ const tok = execFileSync('gcloud', ['auth', 'print-access-token'], { encoding: '
 async function stripe(p) { const r = await fetch(`https://api.stripe.com/v1/${p}`, { headers: { Authorization: `Bearer ${secret}` } }); if (!r.ok) return { error: `HTTP ${r.status}` }; return r.json(); }
 async function fs(p) { const r = await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/${p}`, { headers: { Authorization: `Bearer ${tok}` } }); if (r.status === 404) return { missing: true }; if (!r.ok) return { error: `HTTP ${r.status}` }; return r.json(); }
 const redact = (s) => (s ? String(s).slice(0, 8) + '…' : '(none)');
+const APPLY = process.argv.includes('--apply');
 
 // 1. Charge + refund status (is it really fully refunded, and did the event fire?)
 const ch = await stripe(`charges/${CHARGE}`);
@@ -76,8 +78,15 @@ for (const k of Object.keys(before)) console.log(`  ${k}: ${before[k]}  ->  ${af
 // 5. Guard + audit entry
 console.log('\n=== guard (optimistic concurrency) ===');
 console.log(`document updateTime (snapshot) = ${d.updateTime || '(unknown)'}`);
-console.log('apply precondition: currentDocument.updateTime MUST equal the snapshot updateTime above — any write (e.g. a newer same-tier grant) changes it and aborts the revocation. planId must also still match the refunded purchase (price_29).');
+console.log(`exact write precondition: PATCH .../users/{uid}?currentDocument.updateTime=${d.updateTime || ''}`);
+console.log('  -> write aborts with 412 if updateTime changed (e.g. a newer same-tier grant); planId must also still be price_29.');
 console.log('\n=== audit entry (would write) ===');
 console.log(JSON.stringify({ kind: 'incident-update', incident: 'incident-2026-12-12-active-entitlement-after-refund', actor: 'operator (manual revocation)', resource: 'users/' + redact(UID), decision: 'revoke', result: 'entitlementState active->revoked; planId->null' }, null, 1));
 
-console.log('\nDRY RUN ONLY — nothing was written.');
+if (!APPLY) {
+  console.log('\nDRY RUN ONLY — nothing was written. Pass --apply to apply the guarded revocation.');
+} else {
+  console.log('\n=== APPLY (guarded conditional write) ===');
+  const result = await revokeEntitlement({ project: PROJECT, uid: UID, snapshotUpdateTime: d.updateTime, token: tok });
+  console.log(JSON.stringify(result, null, 1));
+}
