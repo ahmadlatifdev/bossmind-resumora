@@ -26,6 +26,7 @@ const { callGeminiChat } = require('./lib/geminiChat');
 const {
   assertAdminAccess,
   assertOwnerAccess,
+  assertHardLockAccess,
   requestAdminPasswordReset,
   confirmAdminPasswordReset,
 } = require('./lib/adminGateAuth');
@@ -461,12 +462,7 @@ function registerAdminEndpoints(exportsObj) {
 
       function assertHardLock() {
         const confirm = String(body.confirmPassword || body.hardLockPassword || '').trim();
-        const expected = readHardLockPassword();
-        if (!confirm || confirm !== expected) {
-          const err = new Error('Hard Lock failed — HARD_LOCK_PASSWORD required');
-          err.statusCode = 403;
-          throw err;
-        }
+        assertHardLockAccess(confirm, readHardLockPassword());
       }
 
       if (req.method === 'GET') {

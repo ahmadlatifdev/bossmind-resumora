@@ -96,6 +96,26 @@ function assertOwnerAccess(req, ownerPassword) {
   return { via: 'owner_secret' };
 }
 
+/**
+ * Level 3 Hard Lock — HARD_LOCK_PASSWORD only (independent of Admin and Owner).
+ * Used for destructive BRoC actions (enter/exit quarantine). Fails closed when
+ * the secret is not configured.
+ */
+function assertHardLockAccess(provided, hardLockPassword) {
+  const expected = String(hardLockPassword || '').trim();
+  if (!expected) {
+    const err = new Error('Hard Lock unavailable (HARD_LOCK_PASSWORD not configured)');
+    err.statusCode = 503;
+    throw err;
+  }
+  if (!provided || !timingSafeEqualString(String(provided || ''), expected)) {
+    const err = new Error('Hard Lock failed — HARD_LOCK_PASSWORD required');
+    err.statusCode = 403;
+    throw err;
+  }
+  return { via: 'hard_lock_secret' };
+}
+
 function clientIp(req) {
   const xf = String((req && req.get && req.get('x-forwarded-for')) || '');
   return (xf.split(',')[0] || (req && req.ip) || 'unknown').trim().slice(0, 80);
@@ -182,6 +202,7 @@ async function confirmAdminPasswordReset(db, body) {
 module.exports = {
   assertAdminAccess,
   assertOwnerAccess,
+  assertHardLockAccess,
   requestAdminPasswordReset,
   confirmAdminPasswordReset,
   GATE_DOC,

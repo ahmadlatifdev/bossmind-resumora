@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 const requireFns = createRequire('D:/BossMind/bossmind-resumora/functions/package.json');
-const { assertOwnerAccess, assertAdminAccess } = requireFns('./lib/adminGateAuth.js');
+const { assertOwnerAccess, assertAdminAccess, assertHardLockAccess } = requireFns('./lib/adminGateAuth.js');
 
 const req = (pw) => ({ get: (h) => (String(h).toLowerCase() === 'x-admin-password' ? pw : undefined), body: {} });
 
@@ -48,4 +48,38 @@ test('Level 1: admin accepts Firestore override hash only for Level 1 (not owner
   assert.equal(admin.via, 'firestore_override');
   // Same credential must NOT authorize owner (Level 2 uses a separate secret).
   assert.throws(() => assertOwnerAccess(req('firestore-override-pw'), 'owner-secret'), (e) => e.statusCode === 403);
+});
+
+// --- Level 3 · Hard Lock ---
+test('Level 3: correct HARD_LOCK_PASSWORD authorizes', async () => {
+  const res = await assertHardLockAccess('hard-lock-secret', 'hard-lock-secret');
+  assert.equal(res.via, 'hard_lock_secret');
+});
+
+test('Level 3: ADMIN_REFUND_PASSWORD (Level 1) cannot authorize hard lock', async () => {
+  assert.throws(() => assertHardLockAccess('admin-refund-password', 'hard-lock-secret'), (e) => e.statusCode === 403);
+});
+
+test('Level 3: OWNER_PASSWORD (Level 2) cannot authorize hard lock', async () => {
+  assert.throws(() => assertHardLockAccess('owner-secret', 'hard-lock-secret'), (e) => e.statusCode === 403);
+});
+
+test('Level 3: missing HARD_LOCK_PASSWORD config -> 503 (fail closed)', async () => {
+  assert.throws(() => assertHardLockAccess('anything', ''), (e) => e.statusCode === 503);
+});
+
+test('Level 3: empty confirm -> 403 (no authorization)', async () => {
+  assert.throws(() => assertHardLockAccess('', 'hard-lock-secret'), (e) => e.statusCode === 403);
+});
+
+test('denied hard lock makes no state change (assert before action)', async () => {
+  // Simulate the BRoC quarantine state: a denied hard lock must leave it unchanged.
+  let quarantineEntered = false;
+  try {
+    assertHardLockAccess('admin-refund-password', 'hard-lock-secret'); // wrong credential
+    quarantineEntered = true; // would only run if authorization wrongly passed
+  } catch (e) {
+    assert.equal(e.statusCode, 403);
+  }
+  assert.equal(quarantineEntered, false, 'denied request must not reach the state-mutating action');
 });
