@@ -1,6 +1,7 @@
 /**
  * Static blog index — metadata + raw markdown loader.
  * Markdown lives in /blog/*.md (bundled at build time via Vite import.meta.glob).
+ * Localized variants live in /blog/<slug>.<lang>.md (e.g. …questions.fr.md).
  */
 const POSTS = [
   {
@@ -29,6 +30,24 @@ const POSTS = [
   },
 ];
 
+/** Localized overrides per slug per language (title/description/readMinutes). */
+const LOCALIZED = {
+  'top-star-method-interview-questions': {
+    fr: {
+      title: "Top 22 questions d'entretien STAR (avec des réponses IA)",
+      description:
+        "22 questions d'entretien comportemental courantes et difficiles, expliquées avec la méthode STAR — et comment structurer une réponse dont un recruteur se souvient.",
+      readMinutes: 10,
+    },
+    es: {
+      title: 'Las 22 preguntas principales de entrevista STAR (con respuestas de IA)',
+      description:
+        '22 preguntas de entrevista conductual comunes y difíciles, explicadas con el método STAR — y cómo estructurar una respuesta que el entrevistador recuerde.',
+      readMinutes: 10,
+    },
+  },
+};
+
 const rawMarkdown = import.meta.glob('../../blog/*.md', { as: 'raw', eager: true });
 
 function stripFrontmatterAndTitle(md) {
@@ -38,19 +57,29 @@ function stripFrontmatterAndTitle(md) {
   return s;
 }
 
-function rawForSlug(slug) {
+function rawForSlug(slug, lang) {
+  const suffix = lang && lang !== 'en' ? `.${lang}` : '';
   for (const [path, content] of Object.entries(rawMarkdown)) {
-    if (path.endsWith(`/${slug}.md`)) return String(content);
+    if (path.endsWith(`/${slug}${suffix}.md`)) return String(content);
   }
   return '';
 }
 
-export function getBlogPosts() {
-  return POSTS;
+export function getBlogPosts(lang = 'en') {
+  return POSTS.map((p) => {
+    const loc = (LOCALIZED[p.slug] || {})[lang];
+    return loc ? { ...p, ...loc } : p;
+  });
 }
 
-export function getBlogPost(slug) {
+export function getBlogPost(slug, lang = 'en') {
   const post = POSTS.find((p) => p.slug === slug);
   if (!post) return null;
-  return { ...post, markdown: stripFrontmatterAndTitle(rawForSlug(slug)) };
+  const loc = (LOCALIZED[slug] || {})[lang];
+  const meta = loc ? { ...post, ...loc } : post;
+  return {
+    ...meta,
+    lang: lang || 'en',
+    markdown: stripFrontmatterAndTitle(rawForSlug(slug, lang || 'en')),
+  };
 }

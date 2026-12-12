@@ -19,8 +19,24 @@ type ChromeProps = {
   children: ReactNode;
 };
 
+/** Map a path to its localized equivalent (swaps the /fr or /es prefix). */
+function localizedPath(path: string, lang: string): string {
+  let p = String(path || '/');
+  p = p.replace(/^\/(fr|es)(?=\/|$)/, '');
+  if (!p || p === '/') return lang === 'en' ? '/' : `/${lang}`;
+  return lang === 'en' ? p : `/${lang}${p}`;
+}
+
 function LayoutChrome({ currentPath, shell = 'v6', children }: ChromeProps) {
   const { lang, switchLang } = useLang();
+
+  function handleLangChange(next: string) {
+    switchLang(next);
+    const target = localizedPath(currentPath, next);
+    if (target !== (currentPath || '/')) {
+      window.location.href = target;
+    }
+  }
 
   return (
     <div
@@ -31,7 +47,7 @@ function LayoutChrome({ currentPath, shell = 'v6', children }: ChromeProps) {
       data-shell={shell}
     >
       {shell === 'v6' ? <div className="v6-mesh" aria-hidden="true" /> : null}
-      <SiteHeader lang={lang} onLangChange={switchLang} currentPath={currentPath} />
+      <SiteHeader lang={lang} onLangChange={handleLangChange} currentPath={currentPath} />
       <main id="main-content" className="layout-main" data-ssot="layout-main">
         {children}
       </main>

@@ -1,8 +1,11 @@
 import { Link } from 'react-router-dom';
 import { getBlogPosts } from '../lib/blogPosts.js';
+import { useLangOptional } from '../i18n/LangContext';
 
 export default function BlogPage() {
-  const posts = getBlogPosts();
+  const { lang } = useLangOptional();
+  const posts = getBlogPosts(lang);
+  const blogHome = lang === 'en' ? '/blog' : `/${lang}/blog`;
   return (
     <div
       className="app-main page-content"
@@ -25,7 +28,7 @@ export default function BlogPage() {
           >
             <h2 style={{ margin: '0 0 8px' }}>
               <Link
-                to={`/blog/${p.slug}`}
+                to={`${blogHome}/${p.slug}`}
                 style={{ color: 'var(--color-gold)', textDecoration: 'none' }}
               >
                 {p.title}

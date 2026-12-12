@@ -69,6 +69,28 @@
     <loc>https://resumora.net/blog/top-star-method-interview-questions</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://resumora.net/blog/top-star-method-interview-questions" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://resumora.net/fr/blog/top-star-method-interview-questions" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://resumora.net/es/blog/top-star-method-interview-questions" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://resumora.net/blog/top-star-method-interview-questions" />
+  </url>
+  <url>
+    <loc>https://resumora.net/fr/blog/top-star-method-interview-questions</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://resumora.net/blog/top-star-method-interview-questions" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://resumora.net/fr/blog/top-star-method-interview-questions" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://resumora.net/es/blog/top-star-method-interview-questions" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://resumora.net/blog/top-star-method-interview-questions" />
+  </url>
+  <url>
+    <loc>https://resumora.net/es/blog/top-star-method-interview-questions</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://resumora.net/blog/top-star-method-interview-questions" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://resumora.net/fr/blog/top-star-method-interview-questions" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://resumora.net/es/blog/top-star-method-interview-questions" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://resumora.net/blog/top-star-method-interview-questions" />
   </url>
   <url>
     <loc>https://resumora.net/blog/executive-resume-templates-vs-ai-builders</loc>

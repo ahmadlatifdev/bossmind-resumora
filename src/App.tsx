@@ -249,6 +249,10 @@ function AppRoutes() {
           <Route path="/interview-series" element={<InterviewSeriesPage />} />
           <Route path="/blog" element={<BlogPage />} />
           <Route path="/blog/:slug" element={<BlogPostPage />} />
+          <Route path="/fr/blog" element={<BlogPage />} />
+          <Route path="/fr/blog/:slug" element={<BlogPostPage />} />
+          <Route path="/es/blog" element={<BlogPage />} />
+          <Route path="/es/blog/:slug" element={<BlogPostPage />} />
           <Route path="/privacy" element={<PrivacyPolicy />} />
           <Route path="/terms" element={<TermsOfService />} />
           <Route path="/reel/tailor-resume" element={<ReelPlayerPage />} />
