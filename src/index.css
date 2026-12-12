@@ -4,17 +4,31 @@
 /* Class-based dark mode for V-6 ThemeProvider (html.dark) */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Blog article lists — Tailwind preflight strips list markers, so restore visible
-   1–22 numbering on ordered lists and bullets on unordered lists. */
+/* Blog article lists — Tailwind preflight strips list markers. Render markers as
+   explicit ::before text so numbering is bulletproof against ::marker /
+   list-style-position rendering quirks in the glass/gradient dark theme. */
 .blog-post ol {
-  list-style: decimal;
-  padding-left: 1.5rem;
+  list-style: none;
+  counter-reset: question;
+  padding-left: 0;
   margin: 0.75rem 0;
 }
+.blog-post ol li {
+  counter-increment: question;
+}
+.blog-post ol li::before {
+  content: counter(question) '. ';
+  font-weight: 700;
+  color: inherit;
+}
 .blog-post ul {
-  list-style: disc;
-  padding-left: 1.5rem;
+  list-style: none;
+  padding-left: 0;
   margin: 0.75rem 0;
+}
+.blog-post ul li::before {
+  content: '• ';
+  color: inherit;
 }
 .blog-post li {
   margin: 0.35rem 0;
