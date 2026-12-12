@@ -75,7 +75,8 @@ for (const k of Object.keys(before)) console.log(`  ${k}: ${before[k]}  ->  ${af
 
 // 5. Guard + audit entry
 console.log('\n=== guard (optimistic concurrency) ===');
-console.log('write only if entitlementState === "active" && planId matches the refunded purchase; otherwise abort (concurrent change).');
+console.log(`document updateTime (snapshot) = ${d.updateTime || '(unknown)'}`);
+console.log('apply precondition: currentDocument.updateTime MUST equal the snapshot updateTime above — any write (e.g. a newer same-tier grant) changes it and aborts the revocation. planId must also still match the refunded purchase (price_29).');
 console.log('\n=== audit entry (would write) ===');
 console.log(JSON.stringify({ kind: 'incident-update', incident: 'incident-2026-12-12-active-entitlement-after-refund', actor: 'operator (manual revocation)', resource: 'users/' + redact(UID), decision: 'revoke', result: 'entitlementState active->revoked; planId->null' }, null, 1));
 

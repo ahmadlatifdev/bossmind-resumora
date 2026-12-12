@@ -33,6 +33,28 @@ function gcloud(args) {
   }
 }
 
+// Alert via the operator webhook (Slack/Discord) — a channel that is INDEPENDENT
+// of stripeWebhook, so it still fires when the webhook function cannot start.
+async function alert(line) {
+  const webhook =
+    process.env.DEPLOY_NOTIFY_WEBHOOK ||
+    process.env.DISCORD_WEBHOOK_URL ||
+    process.env.SLACK_WEBHOOK_URL ||
+    '';
+  if (!webhook) {
+    console.log('ALERT (no webhook configured): ' + line);
+    return;
+  }
+  const isDiscord = /discord(?:app)?\.com\/api\/webhooks/i.test(webhook);
+  const body = isDiscord ? { content: line } : { text: line };
+  try {
+    const res = await fetch(webhook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    console.log('ALERT sent: ' + line + (res.ok ? '' : ` (webhook HTTP ${res.status})`));
+  } catch (e) {
+    console.error('ALERT send failed: ' + e.message + ' — ' + line);
+  }
+}
+
 function checkFunction(fn) {
   const raw = gcloud([
     'functions', 'describe', fn, '--gen2', '--region=' + REGION,
@@ -80,7 +102,9 @@ function main() {
     }
   }
   if (bad) {
-    console.error(`ALERT: ${bad} secret binding(s) not ENABLED`);
+    const line = `Resumora secret-version health: ${bad} binding(s) not ENABLED (webhook may fail to start)`;
+    console.error('ALERT: ' + line);
+    alert(line);
     process.exitCode = 1;
   } else {
     console.log('all tracked secret bindings ENABLED');

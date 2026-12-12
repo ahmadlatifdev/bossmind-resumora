@@ -32,6 +32,11 @@ jobs:
           DEPLOY_NOTIFY_WEBHOOK: ${{ secrets.DEPLOY_NOTIFY_WEBHOOK }}
         run: node scripts/reconcile-deployments.mjs instagramOauthLogin instagramOauthCallback
 
+      - name: Check secret-version health (metadata-only, alerts on DISABLED)
+        env:
+          DEPLOY_NOTIFY_WEBHOOK: ${{ secrets.DEPLOY_NOTIFY_WEBHOOK }}
+        run: node scripts/check-secret-version-health.mjs
+
       - name: Commit reconciliation status
         run: |
           git config user.name "github-actions[bot]"
