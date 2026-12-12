@@ -47,7 +47,7 @@ function torontoNow() {
 
 function gcloud(args) {
   try {
-    return execFileSync('gcloud', args, { encoding: 'utf8', shell: true }).trim();
+    return execFileSync('gcloud', args, { encoding: 'utf8', shell: process.platform === 'win32' }).trim();
   } catch (e) {
     return `ERR: ${String(e.stderr || e.message || '').replace(/\s+/g, ' ').slice(0, 200)}`;
   }
