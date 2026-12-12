@@ -15,9 +15,10 @@ export function normalizeLang(lang) {
 
 export function getLang() {
   try {
-    // Path-based localization is authoritative (/fr/... → fr, /es/... → es), so the
-    // localized entry pages (fr/pricing.html, es/pricing.html) render in their own
-    // language regardless of browser locale or saved preference.
+    // Path-based localization is authoritative: /fr/… → fr, /es/… → es, and the
+    // un-prefixed path (or ?lang=) resolves explicitly. No localStorage or
+    // browser-locale fallback — that would make /blog/… render in the wrong
+    // language after a switcher visit.
     const path = String(window.location.pathname || '').toLowerCase();
     if (path.startsWith('/fr')) return 'fr';
     if (path.startsWith('/es')) return 'es';
@@ -26,15 +27,6 @@ export function getLang() {
   } catch (_) {
     /* ignore */
   }
-  try {
-    const saved = localStorage.getItem(LANG_KEY);
-    if (SUPPORTED.includes(saved)) return saved;
-  } catch (_) {
-    /* ignore */
-  }
-  const nav = (navigator.language || 'en').toLowerCase();
-  if (nav.startsWith('fr')) return 'fr';
-  if (nav.startsWith('es')) return 'es';
   return 'en';
 }
 

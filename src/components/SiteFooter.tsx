@@ -63,6 +63,7 @@ const SOCIAL_DEFS: SocialLink[] = [
  */
 export default function SiteFooter({ lang = 'en' }: SiteFooterProps) {
   const year = new Date().getFullYear();
+  const langPrefix = lang && lang !== 'en' ? `/${lang}` : '';
   const social = SOCIAL_DEFS.map((item) => ({ ...item, href: httpHref(item.href) })).filter(
     (item): item is SocialLink & { href: string } => Boolean(item.href)
   );
@@ -74,11 +75,11 @@ export default function SiteFooter({ lang = 'en' }: SiteFooterProps) {
           {t(lang, 'common.brand')}
         </a>
         <nav className="site-footer__nav" aria-label={t(lang, 'footer.navAria')}>
-          <a href="/pricing">{t(lang, 'nav.pricing')}</a>
-          <a href="/studio">{t(lang, 'nav.studio')}</a>
-          <a href="/account">{t(lang, 'nav.account')}</a>
-          <a href="/privacy">{t(lang, 'footer.privacy')}</a>
-          <a href="/terms">{t(lang, 'footer.terms')}</a>
+          <a href={`${langPrefix}/pricing`}>{t(lang, 'nav.pricing')}</a>
+          <a href={`${langPrefix}/studio`}>{t(lang, 'nav.studio')}</a>
+          <a href={`${langPrefix}/account`}>{t(lang, 'nav.account')}</a>
+          <a href={`${langPrefix}/privacy`}>{t(lang, 'footer.privacy')}</a>
+          <a href={`${langPrefix}/terms`}>{t(lang, 'footer.terms')}</a>
         </nav>
         {social.length > 0 ? (
           <nav className="site-footer__social" aria-label={t(lang, 'footer.socialNav')}>

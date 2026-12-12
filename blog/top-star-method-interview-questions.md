@@ -70,4 +70,4 @@ Modern interview-prep tools generate role-specific STAR prompts and model answer
 
 **Bottom line:** five or six strong stories, told in STAR format, cover 90% of behavioral questions.
 
-Want role-specific practice? [Resumora's interview masterclass](https://resumora.net) includes STAR frameworks and EN/FR interview training — one-time payment.
+Want role-specific practice? [Resumora's interview masterclass](https://resumora.net/pricing) includes STAR frameworks and EN/FR interview training — one-time payment.

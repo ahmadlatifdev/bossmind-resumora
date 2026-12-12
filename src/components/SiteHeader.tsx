@@ -17,10 +17,11 @@ export default function SiteHeader({
 }) {
   const [open, setOpen] = useState(false);
   const { user, loading, signOut } = useAuth();
+  const langPrefix = lang && lang !== 'en' ? `/${lang}` : '';
   const alwaysLinks = [
-    { href: '/', key: 'nav.home', match: ['/'] },
-    { href: '/pricing', key: 'nav.pricing', match: ['/pricing'] },
-    { href: '/studio', key: 'nav.studio', match: ['/studio', '/resume-studio'] },
+    { href: `${langPrefix}/`, key: 'nav.home', match: ['/'] },
+    { href: `${langPrefix}/pricing`, key: 'nav.pricing', match: ['/pricing'] },
+    { href: `${langPrefix}/studio`, key: 'nav.studio', match: ['/studio', '/resume-studio'] },
   ];
   // Video Library temporarily disabled (global kill switch — videos not ready yet).
   const memberLinks = [];
