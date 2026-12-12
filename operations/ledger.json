@@ -98,6 +98,18 @@
       "status": "open",
       "linkedDeployment": null,
       "recordedAt": "2026-12-12T14:00:00-05:00"
+    },
+    {
+      "kind": "incident",
+      "id": "incident-2026-12-12-entitlement-planid-drift",
+      "symptom": "Firestore entitlements for older purchases store planId as a Stripe price ID (e.g. 'price_29', 'price_49') instead of the current plan name ('basic'/'balanced'/'professional'). Two non-refunded charges (US$29 Oct 12, US$49 Oct 3) both resolved to the same uid and the doc ended with planId 'price_29'.",
+      "cause": "Older checkout sessions put the Stripe price ID in metadata.planId; the current checkoutPricing.js uses plan names. Downstream plan-mapping may not recognize legacy price IDs.",
+      "fix": "Normalize planId on read/write to the approved plan name (map legacy price IDs), and verify existing entitlements map to the right plan features.",
+      "verification": "Sales chain is otherwise intact: charge -> session -> users/{uid} entitlementState=active, paid=true. Idempotency tests (delayed-payment.test.mjs) pass 5/5.",
+      "remainingAction": "confirm legacy 'price_29'/'price_49' entitlements resolve to the correct plan features.",
+      "status": "open",
+      "linkedDeployment": null,
+      "recordedAt": "2026-12-12T14:06:01-05:00"
     }
   ],
   "publications": [
