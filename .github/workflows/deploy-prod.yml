@@ -3,6 +3,21 @@ name: Deploy to Production
 on:
   push:
     branches: [main]
+    # Deploy only when a deployable artifact changes. Ops/docs/workflow files
+    # (operations ledger, OPERATIONS.md, HARNESS/CHANGELOG, workflows, the ops
+    # record/reconcile scripts) must NOT trigger a production deploy.
+    paths-ignore:
+      - '.github/**'
+      - 'operations/**'
+      - 'OPERATIONS.md'
+      - 'HARNESS_PROGRESS.md'
+      - 'HARNESS_STATE.json'
+      - 'CHANGELOG.md'
+      - 'docs/**'
+      - 'README.md'
+      - 'artifacts/**'
+      - 'scripts/record-deployment.mjs'
+      - 'scripts/reconcile-deployments.mjs'
   workflow_dispatch: {}
 
 # Workload Identity Federation needs the OIDC token (id-token: write).

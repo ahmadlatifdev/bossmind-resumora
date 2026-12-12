@@ -77,12 +77,12 @@
     },
     {
       "kind": "incident",
-      "id": "incident-2026-12-12-gcloud-auth-expiry",
-      "symptom": "Two automations fail on every run: 'Instagram token refresh' and 'Resumora daily sales + fulfillment check'. gcloud token refresh to oauth2.googleapis.com fails (NameResolutionError / getaddrinfo ENOTFOUND).",
-      "cause": "Local gcloud auth expired and/or the runner cannot resolve oauth2.googleapis.com (network egress).",
-      "fix": "Re-authenticate gcloud on the runner (gcloud auth login) and confirm network egress.",
+      "id": "incident-2026-12-12-automation-runner-dns-failure",
+      "symptom": "Two automations fail on every run: 'Instagram token refresh' and 'Resumora daily sales + fulfillment check'. DNS lookup fails (getaddrinfo ENOTFOUND for oauth2.googleapis.com and graph.facebook.com).",
+      "cause": "DNS/network resolution failure on the automation runner — the runner cannot resolve external hosts. NOT expired Google credentials (the token-refresh error is a downstream symptom of the DNS failure).",
+      "fix": "Restore network/DNS egress from the automation runner; verify oauth2.googleapis.com and graph.facebook.com resolve.",
       "verification": "pending (both automations still failing).",
-      "remainingAction": "re-authenticate gcloud on the runner.",
+      "remainingAction": "confirm network/DNS egress from the automation runner (not a gcloud re-auth).",
       "status": "open",
       "linkedDeployment": null,
       "recordedAt": "2026-12-12T13:53:32-05:00"
