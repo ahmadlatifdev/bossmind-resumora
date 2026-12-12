@@ -5,8 +5,12 @@
 const { sendDunningEmail, resolveDunningPhase } = require('./stripeDunning');
 const { dunningReminder, queueEmail } = require('./emailTemplates');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const { canonicalizePlanId } = require('./checkoutPricing');
 
 const PROCESSED_COLLECTION = 'stripe_processed_events';
+
+// Plan tier rank for the downgrade guard (higher rank = higher tier).
+const PLAN_RANK = Object.freeze({ basic: 1, balanced: 2, professional: 3, advanced: 4 });
 
 /** @type {Map<string, number>} */
 const invoiceFailureAttempts = new Map();
@@ -127,27 +131,64 @@ async function handleCheckoutSessionCompleted(event) {
   }
 
   // Mark subscription / customer as active in Firestore (webhook-only, verified paid).
+  // Session-level dedup: a Checkout Session is fulfilled exactly once, even if
+  // Stripe delivers two events (completed + async_payment_succeeded) with different
+  // event IDs. The transaction atomically checks + marks the session, so a second
+  // delivery cannot grant twice or overwrite a newer entitlement.
   try {
     const { getFirestore } = require('firebase-admin/firestore');
     const { FieldValue } = require('firebase-admin/firestore');
     const db = getFirestore();
-    await db
-      .collection('users')
-      .doc(String(uid))
-      .set(
-        {
-          subscriptionStatus: 'active',
-          entitlementState: 'active',
-          hasActiveSubscription: true,
-          paid: true,
-          paymentStatus,
-          stripeCustomerId: session.customer || null,
-          stripeSubscriptionId: session.subscription || null,
-          planId: session.metadata?.planId || null,
-          updatedAt: FieldValue.serverTimestamp(),
-        },
-        { merge: true }
+    const markerRef = db.collection('stripe_fulfilled_sessions').doc(String(session.id));
+    const userRef = db.collection('users').doc(String(uid));
+
+    const outcome = await db.runTransaction(async (tx) => {
+      const markerSnap = await tx.get(markerRef);
+      if (markerSnap.exists) return 'already_fulfilled';
+
+      // Downgrade guard: read the current plan and never let a lower-tier
+      // purchase overwrite a higher-tier active entitlement.
+      const userSnap = await tx.get(userRef);
+      const existingPlanId = canonicalizePlanId(
+        String((userSnap.exists && userSnap.data() && userSnap.data().planId) || '').trim()
       );
+      const newPlanId = canonicalizePlanId(String(session.metadata?.planId || '').trim());
+      const downgrade =
+        !!existingPlanId &&
+        PLAN_RANK[newPlanId] !== undefined &&
+        PLAN_RANK[existingPlanId] !== undefined &&
+        PLAN_RANK[newPlanId] < PLAN_RANK[existingPlanId];
+
+      tx.set(markerRef, { fulfilledAt: FieldValue.serverTimestamp() });
+      const grant = {
+        subscriptionStatus: 'active',
+        entitlementState: 'active',
+        hasActiveSubscription: true,
+        paid: true,
+        paymentStatus,
+        stripeCustomerId: session.customer || null,
+        stripeSubscriptionId: session.subscription || null,
+        updatedAt: FieldValue.serverTimestamp(),
+      };
+      // Normalize on write + guard downgrades (keep the higher existing plan).
+      if (!downgrade) {
+        grant.planId = newPlanId || null;
+      }
+      tx.set(userRef, grant, { merge: true });
+      return downgrade ? 'checkout_fulfilled_downgrade_guarded' : 'checkout_fulfilled';
+    });
+
+    if (outcome === 'already_fulfilled') {
+      return { action: 'already_fulfilled', sessionId: session.id, uid, subscriptionActive: true };
+    }
+    if (outcome === 'checkout_fulfilled_downgrade_guarded') {
+      return {
+        action: 'checkout_fulfilled_downgrade_guarded',
+        sessionId: session.id,
+        uid,
+        subscriptionActive: true,
+      };
+    }
     return { action: 'checkout_fulfilled', sessionId: session.id, uid, subscriptionActive: true };
   } catch (err) {
     console.error('[stripe] failed to mark active', err?.message || err);
@@ -317,6 +358,13 @@ async function dispatchStripeEvent(event, stripe) {
       return handlePaymentIntentSucceeded(event);
     case 'checkout.session.completed':
       return handleCheckoutSessionCompleted(event);
+    case 'checkout.session.async_payment_succeeded':
+      // Delayed payment methods (Klarna/Afterpay/SEPA…) complete the session as
+      // 'unpaid', then succeed later. Route the success through the same paid
+      // fulfillment path so the plan is granted exactly once.
+      return handleCheckoutSessionCompleted(event);
+    case 'checkout.session.async_payment_failed':
+      return { action: 'ignored', sessionId: event.data.object.id, reason: 'async_payment_failed' };
     case 'charge.refunded':
       return handleChargeRefunded(event);
     case 'charge.refund.updated':

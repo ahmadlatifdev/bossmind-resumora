@@ -104,9 +104,9 @@
       "id": "incident-2026-12-12-entitlement-planid-drift",
       "symptom": "Firestore entitlements for older purchases store planId as a Stripe price ID (e.g. 'price_29', 'price_49') instead of the current plan name ('basic'/'balanced'/'professional'). Two non-refunded charges (US$29 Oct 12, US$49 Oct 3) both resolved to the same uid and the doc ended with planId 'price_29'.",
       "cause": "Older checkout sessions put the Stripe price ID in metadata.planId; the current checkoutPricing.js uses plan names. Downstream plan-mapping may not recognize legacy price IDs.",
-      "fix": "Normalize planId on read/write to the approved plan name (map legacy price IDs), and verify existing entitlements map to the right plan features.",
+      "fix": "Normalize planId on read/write (canonicalizePlanId: price_29->basic, price_49->balanced, price_79->professional, price_110->advanced) in lib/checkoutPricing.js, applied in index.js getPlanId + serviceDelivery.js resolveTotalMilestones. Add a downgrade guard in stripeEventProcessor.js handleCheckoutSessionCompleted (PLAN_RANK; lower tier never overwrites higher tier).",
       "verification": "Resolver treats legacy price IDs as unknown: resolveTotalMilestones('price_49')=2 (Basic) not 3 (Pro); getMaxDownloads('price_29')=5 default not 3 (Basic); hasLuxuryPdfAccess('price_49')=false (loses Pro). Precedence rule = last paid session overwrites planId (stripeEventProcessor.js handleCheckoutSessionCompleted tx.set merge, no downgrade guard): Pro then Basic -> final planId 'basic'. Tested in tests/entitlement-legacy-price.test.mjs (6/6 pass).",
-      "remainingAction": "add a downgrade guard in the entitlement grant path (legacy price normalization is DONE: canonicalizePlanId in lib/checkoutPricing.js, applied in index.js getPlanId + serviceDelivery.js resolveTotalMilestones; tests 6/6 pass).",
+      "remainingAction": "deploy the fixed functions to production (normalization + downgrade guard committed locally, not yet deployed).",
       "status": "open",
       "linkedDeployment": null,
       "recordedAt": "2026-12-12T14:06:01-05:00"

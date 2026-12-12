@@ -75,9 +75,30 @@ function sess(id, planId) {
   return { id, mode: 'payment', payment_status: 'paid', client_reference_id: UID, metadata: { planId }, customer: 'cus_seq' };
 }
 
-test('Pro then Basic -> final planId is Basic (overwrite; downgrade guard STILL TODO)', async () => {
+test('Pro then Basic -> downgrade guarded (keeps Pro)', async () => {
   await processStripeEvent({ id: 'evt_pro', type: 'checkout.session.completed', data: { object: sess('cs_pro', 'balanced') } }, null);
   assert.equal(store.users[UID].planId, 'balanced');
-  await processStripeEvent({ id: 'evt_basic', type: 'checkout.session.completed', data: { object: sess('cs_basic', 'basic') } }, null);
-  assert.equal(store.users[UID].planId, 'basic', 'later Basic overwrote Pro (downgrade guard not yet implemented)');
+  const basic = await processStripeEvent({ id: 'evt_basic', type: 'checkout.session.completed', data: { object: sess('cs_basic', 'basic') } }, null);
+  assert.equal(basic.action, 'checkout_fulfilled_downgrade_guarded');
+  assert.equal(store.users[UID].planId, 'balanced', 'later Basic must NOT overwrite Pro');
+});
+
+test('Basic then Pro -> upgrade allowed (planId becomes balanced)', async () => {
+  const uid2 = 'uid_upgrade';
+  const sess2 = (id, planId) => ({ id, mode: 'payment', payment_status: 'paid', client_reference_id: uid2, metadata: { planId }, customer: 'cus_up' });
+  await processStripeEvent({ id: 'evt_b2', type: 'checkout.session.completed', data: { object: sess2('cs_b2', 'basic') } }, null);
+  assert.equal(store.users[uid2].planId, 'basic');
+  const pro = await processStripeEvent({ id: 'evt_p2', type: 'checkout.session.completed', data: { object: sess2('cs_p2', 'balanced') } }, null);
+  assert.equal(pro.action, 'checkout_fulfilled');
+  assert.equal(store.users[uid2].planId, 'balanced');
+});
+
+test('legacy price_49 then legacy price_29 -> downgrade guarded (stays balanced)', async () => {
+  const uid3 = 'uid_legacy';
+  const sess3 = (id, planId) => ({ id, mode: 'payment', payment_status: 'paid', client_reference_id: uid3, metadata: { planId }, customer: 'cus_leg' });
+  await processStripeEvent({ id: 'evt_lp', type: 'checkout.session.completed', data: { object: sess3('cs_lp', 'price_49') } }, null);
+  assert.equal(store.users[uid3].planId, 'balanced', 'price_49 normalized to balanced on write');
+  const b = await processStripeEvent({ id: 'evt_lb', type: 'checkout.session.completed', data: { object: sess3('cs_lb', 'price_29') } }, null);
+  assert.equal(b.action, 'checkout_fulfilled_downgrade_guarded');
+  assert.equal(store.users[uid3].planId, 'balanced', 'legacy Basic (price_29) must NOT downgrade legacy Pro (price_49)');
 });
