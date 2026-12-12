@@ -1,0 +1,41 @@
+name: Reconcile Operations Ledger
+
+on:
+  schedule:
+    # Hourly at :15 — catches direct Firebase / Cloud Run deployments that
+    # bypassed both the CI and PowerShell recording paths.
+    - cron: '15 * * * *'
+  workflow_dispatch: {}
+
+# contents: write lets the job persist the reconciliation status + any drift.
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Authenticate to Google Cloud (Workload Identity Federation)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: "projects/994522492058/locations/global/workloadIdentityPools/github-pool/providers/github-provider"
+          service_account: "gh-oidc-sa@resumora-live.iam.gserviceaccount.com"
+
+      - name: Reconcile ledger against production (read-only + status write)
+        env:
+          DEPLOY_NOTIFY_WEBHOOK: ${{ secrets.DEPLOY_NOTIFY_WEBHOOK }}
+        run: node scripts/reconcile-deployments.mjs instagramOauthLogin instagramOauthCallback
+
+      - name: Commit reconciliation status
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add operations/ledger.json
+          git commit -m "ops: reconcile operations ledger [skip ci]" || echo "nothing to commit"
+          git push

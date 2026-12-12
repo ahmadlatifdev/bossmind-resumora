@@ -1,0 +1,88 @@
+{
+  "schema": 2,
+  "deployments": [
+    {
+      "id": "instagramOauthLogin@instagramoauthlogin-00005-yah",
+      "recordedAt": "2026-12-12T13:33:08-05:00",
+      "timestampToronto": "2026-12-12T13:22:05-05:00",
+      "environment": "resumora-live",
+      "gitCommit": "c8d09f8aa8172e002898403c80f6dc0ae20b2fd0",
+      "deployMethod": "firebase-cli",
+      "revision": "instagramoauthlogin-00005-yah",
+      "services": ["instagramOauthLogin"],
+      "config": {
+        "META_APP_ID": "2667063943813628",
+        "IG_CONFIG_ID": "4628667120731059"
+      },
+      "verification": {
+        "status": "Verified",
+        "checks": [
+          {
+            "name": "config_id_validity",
+            "result": "pass",
+            "detail": "IG_CONFIG_ID 4628667120731059 redirects to business.facebook.com/dialog/oauth (business login flow); 4628667120731050 redirects to consumer facebook.com/login.php"
+          },
+          {
+            "name": "live_login_config_id",
+            "result": "pass",
+            "detail": "authenticated PowerShell test: live login returned config_id=4628667120731059 (operator screenshot)"
+          }
+        ],
+        "pending": []
+      },
+      "rollbackReference": "re-deploy instagramOauthLogin with IG_CONFIG_ID reverted, or roll back function revision",
+      "note": "Meta configuration ID corrected from 4628667120731050 to 4628667120731059 and redeployed on instagramOauthLogin only (revision 00005). Verified via authenticated live login."
+    }
+  ],
+  "incidents": [
+    {
+      "kind": "incident",
+      "id": "incident-2026-12-11-instagram-config-id-1050",
+      "symptom": "instagramOauthLogin served IG_CONFIG_ID 4628667120731050 (consumer login flow), the wrong Meta Unified Login configuration for Instagram Business.",
+      "cause": "Config-ID verification probe misread the business OAuth redirect (business.facebook.com/dialog/oauth) as a rejection; the correct configuration ends in 1059, not 1050.",
+      "fix": "Corrected IG_CONFIG_ID to 4628667120731059 and redeployed (revision instagramoauthlogin-00005-yah).",
+      "verification": "4628667120731059 redirects to business.facebook.com/dialog/oauth (business); 4628667120731050 redirects to facebook.com/login.php (consumer).",
+      "remainingAction": "none (config corrected)",
+      "status": "resolved",
+      "linkedDeployment": "instagramOauthLogin@instagramoauthlogin-00005-yah",
+      "recordedAt": "2026-12-12T13:33:09-05:00"
+    },
+    {
+      "kind": "incident",
+      "id": "incident-2026-12-12-instagram-callback-config-drift",
+      "symptom": "instagramOauthCallback still holds IG_CONFIG_ID 4628667120731050 (older revision instagramoauthcallback-00003-buj) while instagramOauthLogin was corrected to 4628667120731059.",
+      "cause": "The Dec 12 correction redeployed instagramOauthLogin only; the callback function was not redeployed.",
+      "fix": "Redeploy instagramOauthCallback so both functions share IG_CONFIG_ID 4628667120731059.",
+      "verification": "config_id is only used by the login handler (buildLoginUrl); the callback does not read it, so this has no functional impact.",
+      "remainingAction": "redeploy instagramOauthCallback",
+      "status": "open",
+      "linkedDeployment": "instagramOauthLogin@instagramoauthlogin-00005-yah",
+      "recordedAt": "2026-12-12T00:00:00-05:00"
+    }
+  ],
+  "publications": [
+    {
+      "id": "reel-tailor-resume-en",
+      "kind": "publication",
+      "source": "Facebook Reel on Resumora Page 1029999840194518, Reel ID 1098157976587427",
+      "publicPlayback": "verified public (privacy EVERYONE, status ready) — evidence from 2026-12-06 record",
+      "evidence": [
+        "artifacts/reels/reel-ledger.json (mediaHash f50b5a2ce7a56048)",
+        "HARNESS_PROGRESS.md 2026-12-06 entry",
+        "operator screenshot 2026-12-12 (reel visible from signed-in profile)"
+      ],
+      "status": "Verified",
+      "recordedAt": "2026-12-12T00:00:00-05:00"
+    }
+  ],
+  "pendingManualActions": [
+    "meta_consent (Instagram authorization in Meta UI)",
+    "redeploy instagramOauthCallback for config consistency"
+  ],
+  "reconciliation": {
+    "lastRun": "2026-12-12T13:42:57-05:00",
+    "state": "drift",
+    "unmatchedDeployments": ["instagramOauthCallback@instagramoauthcallback-00003-buj"],
+    "unresolvedErrors": ["incident-2026-12-12-instagram-callback-config-drift"]
+  }
+}

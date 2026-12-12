@@ -6,8 +6,9 @@ on:
   workflow_dispatch: {}
 
 # Workload Identity Federation needs the OIDC token (id-token: write).
+# contents: write lets the post-deploy step persist the operations ledger.
 permissions:
-  contents: read
+  contents: write
   id-token: write
 
 # Prevent concurrent deploys from racing the Firebase release.
@@ -73,3 +74,34 @@ jobs:
 
       - name: Deploy hosting + functions
         run: npx firebase-tools deploy --only hosting,functions --project $PROJECT_ID --force --non-interactive
+
+      - name: Record deployment in operations ledger
+        if: success()
+        run: |
+          node -e '
+            const fs = require("fs");
+            const entry = {
+              kind: "deployment",
+              env: "resumora-live",
+              services: ["hosting", "functions"],
+              revision: process.env.GITHUB_SHA,
+              gitCommit: process.env.GITHUB_SHA,
+              method: "ci",
+              status: "Deployed",
+              checks: [],
+              pending: [],
+              rollbackReference: "workflow run " + process.env.GITHUB_RUN_ID,
+              note: "CI deploy (hosting + functions) from " + process.env.GITHUB_REF
+            };
+            fs.writeFileSync("/tmp/ops-entry.json", JSON.stringify(entry));
+          '
+          node scripts/record-deployment.mjs /tmp/ops-entry.json
+
+      - name: Commit operations ledger
+        if: success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add operations/ledger.json
+          git commit -m "ops: record CI deployment $GITHUB_SHA [skip ci]" || echo "nothing to commit"
+          git push
