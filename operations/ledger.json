@@ -102,11 +102,11 @@
     {
       "kind": "incident",
       "id": "incident-2026-12-12-entitlement-planid-drift",
-      "symptom": "Firestore entitlements for older purchases store planId as a Stripe price ID (e.g. 'price_29', 'price_49') instead of the current plan name ('basic'/'balanced'/'professional'). Two non-refunded charges (US$29 Oct 12, US$49 Oct 3) both resolved to the same uid and the doc ended with planId 'price_29'.",
+      "symptom": "Firestore entitlements for older purchases store planId as a Stripe price ID (e.g. 'price_29', 'price_49') instead of the current plan name ('basic'/'balanced'/'professional').",
       "cause": "Older checkout sessions put the Stripe price ID in metadata.planId; the current checkoutPricing.js uses plan names. Downstream plan-mapping may not recognize legacy price IDs.",
-      "fix": "Normalize planId on read/write (canonicalizePlanId: price_29->basic, price_49->balanced, price_79->professional, price_110->advanced) in lib/checkoutPricing.js, applied in index.js getPlanId + serviceDelivery.js resolveTotalMilestones. Add a downgrade guard in stripeEventProcessor.js handleCheckoutSessionCompleted (PLAN_RANK; lower tier never overwrites higher tier).",
-      "verification": "Resolver treats legacy price IDs as unknown: resolveTotalMilestones('price_49')=2 (Basic) not 3 (Pro); getMaxDownloads('price_29')=5 default not 3 (Basic); hasLuxuryPdfAccess('price_49')=false (loses Pro). Precedence rule = last paid session overwrites planId (stripeEventProcessor.js handleCheckoutSessionCompleted tx.set merge, no downgrade guard): Pro then Basic -> final planId 'basic'. Tested in tests/entitlement-legacy-price.test.mjs (6/6 pass).",
-      "remainingAction": "deploy the fixed functions to production (normalization + downgrade guard committed locally, not yet deployed).",
+      "fix": "Normalize planId on read/write (canonicalizePlanId: price_29->basic, price_49->balanced, price_79->professional, price_110->advanced) in lib/checkoutPricing.js, applied in index.js getPlanId + serviceDelivery.js resolveTotalMilestones. Add a downgrade guard in stripeEventProcessor.js handleCheckoutSessionCompleted (PLAN_RANK; lower tier never overwrites higher tier). NOTE: proposed Pro restoration WITHDRAWN — full-ID Stripe reconciliation showed the US$49 charge FAILED (PI canceled, session unpaid) and the US$29 charge was refunded; no qualifying Pro purchase exists.",
+      "verification": "Resolver treats legacy price IDs as unknown: resolveTotalMilestones('price_49')=2 (Basic) not 3 (Pro); getMaxDownloads('price_29')=5 default not 3 (Basic); hasLuxuryPdfAccess('price_49')=false (loses Pro). Precedence rule = last paid session overwrites planId (stripeEventProcessor.js handleCheckoutSessionCompleted tx.set merge, no downgrade guard). Tested in tests/entitlement-legacy-price.test.mjs (8/8 pass).",
+      "remainingAction": "deploy the fixed functions to production (normalization + downgrade guard). Active-entitlement-after-refund is tracked separately in incident-2026-12-12-active-entitlement-after-refund.",
       "status": "open",
       "linkedDeployment": null,
       "recordedAt": "2026-12-12T14:06:01-05:00"
@@ -122,6 +122,18 @@
       "status": "open",
       "linkedDeployment": null,
       "recordedAt": "2026-12-12T14:16:31-05:00"
+    },
+    {
+      "kind": "incident",
+      "id": "incident-2026-12-12-active-entitlement-after-refund",
+      "symptom": "A customer (uid redacted) has an ACTIVE Basic entitlement (planId=price_29, entitlementState=active) in Firestore, but the supporting charge (ch_3UPsk7K…, US$29 Oct 12) was fully refunded (refund re_3UPsk7K… succeeded Nov 13 03:19). The entitlement should have been revoked.",
+      "cause": "The charge.refunded event (evt_3UPsk7K…, Nov 13 03:19) was never processed because the stripeWebhook function could not start — STRIPE_SECRET_KEY version 14 was DISABLED (instance startup aborted repeatedly ~04:10-05:44 Nov 13). The revocation (revokeEntitlement) never ran.",
+      "fix": "STRIPE_SECRET_KEY is now fixed (version 15 enabled and bound). Re-deliver the charge.refunded event or manually revoke the entitlement; add a health check that alerts when a bound secret version is DISABLED.",
+      "verification": "charge.refunded event exists but is MISSING from stripe_processed_events; no stripeWebhook logs show the revocation; STRIPE_SECRET_KEY v14 disabled Nov 12, v15 enabled Nov 13 03:35. No independent non-refunded succeeded charge supports this uid's active access.",
+      "remainingAction": "revoke the unsupported Basic entitlement (operator decision); add secret-version-DISABLED health alert.",
+      "status": "open",
+      "linkedDeployment": null,
+      "recordedAt": "2026-12-12T14:41:01-05:00"
     }
   ],
   "publications": [
