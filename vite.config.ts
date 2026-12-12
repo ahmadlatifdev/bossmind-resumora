@@ -185,6 +185,8 @@ export default defineConfig(({ mode }) => {
           main: path.resolve(root, 'index.html'),
           admin: path.resolve(root, 'admin.html'),
           pricing: path.resolve(root, 'pricing.html'),
+          frPricing: path.resolve(root, 'fr/pricing.html'),
+          esPricing: path.resolve(root, 'es/pricing.html'),
           studio: path.resolve(root, 'studio.html'),
           videos: path.resolve(root, 'videos.html'),
           resetPassword: path.resolve(root, 'reset-password.html'),

@@ -10,9 +10,9 @@
       content="Compare Resumora service plans ($29, $49, $79, $110). Secure checkout. Available for English, French, and Spanish speakers."
     />
     <link rel="canonical" href="https://resumora.net/pricing" />
-    <link rel="alternate" hreflang="en" href="https://resumora.net/pricing?lang=en" />
-    <link rel="alternate" hreflang="fr" href="https://resumora.net/pricing?lang=fr" />
-    <link rel="alternate" hreflang="es" href="https://resumora.net/pricing?lang=es" />
+    <link rel="alternate" hreflang="en" href="https://resumora.net/pricing" />
+    <link rel="alternate" hreflang="fr" href="https://resumora.net/fr/pricing" />
+    <link rel="alternate" hreflang="es" href="https://resumora.net/es/pricing" />
     <link rel="alternate" hreflang="x-default" href="https://resumora.net/pricing" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Resumora" />
@@ -49,7 +49,18 @@
     </script>
   </head>
   <body style="margin:0;background:#0a1a3a;color:#f9f5eb">
-    <div id="pricing-root"></div>
+    <div id="pricing-root">
+      <section style="max-width:960px;margin:0 auto;padding:24px;font-family:system-ui,sans-serif">
+        <h1>Resumora Pricing</h1>
+        <p>Choose a plan: <strong>Basic $29</strong>, <strong>Pro $49</strong>, or <strong>Business $79</strong>. <strong>Enterprise $110</strong> is Coming Soon.</p>
+        <ul>
+          <li>Basic — $29 one-time</li>
+          <li>Pro — $49 one-time</li>
+          <li>Business — $79 one-time</li>
+          <li>Enterprise — $110 (Coming Soon)</li>
+        </ul>
+      </section>
+    </div>
     <script type="module" src="/src/pricing-main.tsx"></script>
   </body>
 </html>

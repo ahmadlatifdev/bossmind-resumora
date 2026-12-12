@@ -15,6 +15,18 @@ export function normalizeLang(lang) {
 
 export function getLang() {
   try {
+    // Path-based localization is authoritative (/fr/... → fr, /es/... → es), so the
+    // localized entry pages (fr/pricing.html, es/pricing.html) render in their own
+    // language regardless of browser locale or saved preference.
+    const path = String(window.location.pathname || '').toLowerCase();
+    if (path.startsWith('/fr')) return 'fr';
+    if (path.startsWith('/es')) return 'es';
+    const q = new URLSearchParams(window.location.search).get('lang');
+    if (q && SUPPORTED.includes(q.toLowerCase())) return q.toLowerCase();
+  } catch (_) {
+    /* ignore */
+  }
+  try {
     const saved = localStorage.getItem(LANG_KEY);
     if (SUPPORTED.includes(saved)) return saved;
   } catch (_) {

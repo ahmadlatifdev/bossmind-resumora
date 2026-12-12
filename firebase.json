@@ -122,6 +122,16 @@
         "region": "us-central1"
       },
       {
+        "source": "/api/instagram/oauth/login",
+        "function": "instagramOauthLogin",
+        "region": "us-central1"
+      },
+      {
+        "source": "/api/instagram/oauth/callback",
+        "function": "instagramOauthCallback",
+        "region": "us-central1"
+      },
+      {
         "source": "/api/create-checkout-session",
         "function": "createCheckoutSession"
       },
@@ -433,11 +443,11 @@
       },
       {
         "source": "/fr/pricing",
-        "destination": "/pricing.html"
+        "destination": "/fr/pricing.html"
       },
       {
         "source": "/fr/pricing/**",
-        "destination": "/pricing.html"
+        "destination": "/fr/pricing.html"
       },
       {
         "source": "/fr/studio",
@@ -457,11 +467,11 @@
       },
       {
         "source": "/es/pricing",
-        "destination": "/pricing.html"
+        "destination": "/es/pricing.html"
       },
       {
         "source": "/es/pricing/**",
-        "destination": "/pricing.html"
+        "destination": "/es/pricing.html"
       },
       {
         "source": "/es/studio",
