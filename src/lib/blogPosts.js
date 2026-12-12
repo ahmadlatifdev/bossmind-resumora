@@ -13,11 +13,11 @@ const POSTS = [
   },
   {
     slug: 'top-star-method-interview-questions',
-    title: 'Top 10 STAR Method Interview Questions (with AI Answers)',
+    title: 'Top 22 STAR Method Interview Questions (with AI Answers)',
     description:
-      'The 10 most common behavioral interview questions, broken down with the STAR method — and how to structure answers an interviewer remembers.',
+      '22 common and challenging behavioral interview questions, broken down with the STAR method — and how to structure answers an interviewer remembers.',
     date: '2026-01-20',
-    readMinutes: 6,
+    readMinutes: 10,
   },
   {
     slug: 'executive-resume-templates-vs-ai-builders',
