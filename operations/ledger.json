@@ -171,5 +171,12 @@
       "status": "unverified",
       "detail": "reconcile-ops.yml not yet run (commit ef9dd48 not pushed)"
     }
+  },
+  "seoStatus": {
+    "sitemap": "accepted (read successfully)",
+    "discoveredPages": 10,
+    "submittedForIndexing": ["https://resumora.net/fr/pricing", "https://resumora.net/es/pricing"],
+    "pendingIndexing": ["https://resumora.net/fr/pricing", "https://resumora.net/es/pricing"],
+    "recordedAt": "2026-12-12T00:00:00-05:00"
   }
 }
