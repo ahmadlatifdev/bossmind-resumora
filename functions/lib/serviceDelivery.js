@@ -3,6 +3,7 @@
  * In-memory fallback for local/E2E when Admin SDK is unavailable.
  */
 const { FieldValue } = require('firebase-admin/firestore');
+const { canonicalizePlanId } = require('./checkoutPricing');
 
 const EVENT_TYPES = Object.freeze([
   'resume_uploaded',
@@ -50,7 +51,7 @@ function getDb() {
 }
 
 function resolveTotalMilestones(planId) {
-  const key = String(planId || 'basic').toLowerCase();
+  const key = canonicalizePlanId(String(planId || 'basic'));
   return PLAN_MILESTONES[key] || PLAN_MILESTONES.basic;
 }
 

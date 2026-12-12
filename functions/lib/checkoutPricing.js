@@ -18,10 +18,26 @@
 // by syncPlansToStripe. The older in-code IDs (price_1UWzcn…/1UWzco…/1UWzcp…) were
 // archived by that sync (active=false) and must NOT be used for checkout.
 const APPROVED_PLANS = Object.freeze({
-  basic: Object.freeze({ priceId: 'price_1UijDQKDmqaZUHNoGLGPLgnn', currency: 'usd', amountCents: 2900 }),
-  balanced: Object.freeze({ priceId: 'price_1UidauKDmqaZUHNo6waFsSeI', currency: 'usd', amountCents: 4900 }),
-  professional: Object.freeze({ priceId: 'price_1UiddxKDmqaZUHNoaB9vN22P', currency: 'usd', amountCents: 7900 }),
-  advanced: Object.freeze({ priceId: 'price_1UiddxKDmqaZUHNowayVJWfK', currency: 'usd', amountCents: 11000 }),
+  basic: Object.freeze({
+    priceId: 'price_1UijDQKDmqaZUHNoGLGPLgnn',
+    currency: 'usd',
+    amountCents: 2900,
+  }),
+  balanced: Object.freeze({
+    priceId: 'price_1UidauKDmqaZUHNo6waFsSeI',
+    currency: 'usd',
+    amountCents: 4900,
+  }),
+  professional: Object.freeze({
+    priceId: 'price_1UiddxKDmqaZUHNoaB9vN22P',
+    currency: 'usd',
+    amountCents: 7900,
+  }),
+  advanced: Object.freeze({
+    priceId: 'price_1UiddxKDmqaZUHNowayVJWfK',
+    currency: 'usd',
+    amountCents: 11000,
+  }),
 });
 
 // Plans open for purchase. `advanced` (Enterprise, $110) stays CLOSED as Coming
@@ -49,9 +65,7 @@ function resolveApprovedPrice(planId, client = {}) {
   const plan = APPROVED_PLANS[key];
   if (!plan) throw invalidPlanError(planId);
   if (!OPEN_FOR_SALE.has(key)) {
-    const err = new Error(
-      `Plan "${key}" is not open for purchase (Enterprise is coming soon).`
-    );
+    const err = new Error(`Plan "${key}" is not open for purchase (Enterprise is coming soon).`);
     err.code = 'PLAN_CLOSED';
     err.planId = key;
     throw err;
@@ -104,4 +118,37 @@ function verifyPriceMatchesApproved(planId, price) {
   return { ok: true, ...approved };
 }
 
-module.exports = { APPROVED_PLANS, resolveApprovedPrice, verifyPriceMatchesApproved };
+/**
+ * Legacy Stripe Price IDs that older Checkout Sessions wrote into
+ * metadata.planId (before the plan-name convention). These map back to the
+ * canonical plan name so existing entitlements resolve correctly.
+ */
+const LEGACY_PRICE_TO_PLAN = Object.freeze({
+  price_29: 'basic',
+  price_49: 'balanced',
+  price_79: 'professional',
+  price_110: 'advanced',
+});
+
+/**
+ * Normalize a stored planId to its canonical name (basic/balanced/professional/
+ * advanced). Idempotent: canonical names pass through unchanged; unknown values
+ * (e.g. 'starter', 'pro', 'enterprise' from older tiers) are returned lowercased.
+ * @param {string} planId
+ * @returns {string}
+ */
+function canonicalizePlanId(planId) {
+  const key = String(planId || '')
+    .trim()
+    .toLowerCase();
+  return LEGACY_PRICE_TO_PLAN[key] || key;
+}
+
+module.exports = {
+  APPROVED_PLANS,
+  OPEN_FOR_SALE,
+  LEGACY_PRICE_TO_PLAN,
+  canonicalizePlanId,
+  resolveApprovedPrice,
+  verifyPriceMatchesApproved,
+};

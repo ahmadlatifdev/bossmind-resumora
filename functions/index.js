@@ -91,7 +91,11 @@ const videoCatalog = require('./videoCatalog');
 const bilibiliPublish = require('./bilibiliPublish');
 const { stripeApiSecrets, getStripeClient } = require('./lib/stripeSecrets');
 const { resolveProjectCheckout, normalizeProject } = require('./lib/projectCheckout');
-const { resolveApprovedPrice, verifyPriceMatchesApproved } = require('./lib/checkoutPricing');
+const {
+  resolveApprovedPrice,
+  verifyPriceMatchesApproved,
+  canonicalizePlanId,
+} = require('./lib/checkoutPricing');
 
 async function verifyIdToken(req) {
   const header = String(req.get('authorization') || req.get('Authorization') || '');
@@ -124,7 +128,7 @@ async function getPlanId(uid) {
   try {
     const snap = await db.collection('users').doc(String(uid)).get();
     if (!snap.exists) return '';
-    return String((snap.data() || {}).planId || '').trim();
+    return canonicalizePlanId(String((snap.data() || {}).planId || '').trim());
   } catch {
     return '';
   }
@@ -677,6 +681,7 @@ registerBillingEndpoints(exports);
 
 Object.assign(exports, require('./socialBlast'));
 Object.assign(exports, require('./marketingBlast'));
+Object.assign(exports, require('./instagramOauth'));
 Object.assign(exports, require('./socialScheduler'));
 Object.assign(exports, require('./autoResolver'));
 Object.assign(exports, require('./orchestrator'));
