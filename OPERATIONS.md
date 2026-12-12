@@ -19,7 +19,9 @@ they carry their own evidence.
 ## Current state (see ledger for full detail)
 
 - **Deployments:** `instagramOauthLogin@instagramoauthlogin-00005-yah` — **Verified**
-  (`config_id` + authenticated live-login checks passed).
+  (`config_id` + `live_login_test` passed: expected = observed = `config_id=4628667120731059`).
+- **Automation:** CI recording + scheduled reconcile are **unverified** (recorded manually so far;
+  the workflows are committed but not yet run — pending push of `ef9dd48`).
 - **Incidents:** 1 resolved (`config-id-1050`), 1 open (`callback-config-drift`).
 - **Publications:** `reel-tailor-resume-en` — **Verified** (publication source + public playback evidenced).
 - **Pending manual confirmations:** Meta consent; redeploy `instagramOauthCallback`.

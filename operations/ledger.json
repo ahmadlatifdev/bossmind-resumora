@@ -4,6 +4,8 @@
     {
       "id": "instagramOauthLogin@instagramoauthlogin-00005-yah",
       "recordedAt": "2026-12-12T13:33:08-05:00",
+      "trigger": "manual",
+      "recordedBy": "operator via scripts/record-deployment.mjs (manual run, not CI/scheduler)",
       "timestampToronto": "2026-12-12T13:22:05-05:00",
       "environment": "resumora-live",
       "gitCommit": "c8d09f8aa8172e002898403c80f6dc0ae20b2fd0",
@@ -23,9 +25,11 @@
             "detail": "IG_CONFIG_ID 4628667120731059 redirects to business.facebook.com/dialog/oauth (business login flow); 4628667120731050 redirects to consumer facebook.com/login.php"
           },
           {
-            "name": "live_login_config_id",
+            "name": "live_login_test",
             "result": "pass",
-            "detail": "authenticated PowerShell test: live login returned config_id=4628667120731059 (operator screenshot)"
+            "expected": "config_id=4628667120731059",
+            "observed": "config_id=4628667120731059",
+            "evidence": "authenticated PowerShell test (admin password entered privately); live login returned config_id=4628667120731059"
           }
         ],
         "pending": []
@@ -81,8 +85,19 @@
   ],
   "reconciliation": {
     "lastRun": "2026-12-12T13:42:57-05:00",
+    "lastRunTrigger": "manual",
     "state": "drift",
     "unmatchedDeployments": ["instagramOauthCallback@instagramoauthcallback-00003-buj"],
     "unresolvedErrors": ["incident-2026-12-12-instagram-callback-config-drift"]
+  },
+  "automation": {
+    "ciRecording": {
+      "status": "unverified",
+      "detail": "deploy-prod.yml recording step not yet run (commit ef9dd48 not pushed)"
+    },
+    "scheduledReconcile": {
+      "status": "unverified",
+      "detail": "reconcile-ops.yml not yet run (commit ef9dd48 not pushed)"
+    }
   }
 }
