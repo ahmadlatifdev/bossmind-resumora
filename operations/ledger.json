@@ -116,9 +116,9 @@
       "id": "incident-2026-12-12-admin-level-fallback-asymmetry",
       "symptom": "The three admin security levels all ultimately rely on ADMIN_REFUND_PASSWORD, but Level 1 (assertAdminAccess) accepts weaker fallbacks: env ADMIN_PASSWORD / SELF_HEAL_ADMIN_PASSWORD plus a Firestore admin_settings/gate.passwordHash (scrypt) override. Level 2 (assertOwnerAccess) and Level 3 (hard-lock) require ADMIN_REFUND_PASSWORD only.",
       "cause": "Level 1 was designed to support the password-reset flow and multiple deploy environments; Levels 2/3 were deliberately narrowed to a single Secret Manager credential.",
-      "fix": "Confirm this fallback asymmetry is intended. If the Firestore passwordHash override is not actively used, disable it so Level 1 fails closed to Secret Manager only, matching Levels 2/3.",
-      "verification": "Code-verified: adminGateAuth.js assertAdminAccess (line 55) vs assertOwnerAccess (line 82); adminEndpoints.js readAdminPassword (line 55, 3 env fallbacks) vs readOwnerPassword (line 65, single). Level 3 hard-lock (line 446) re-enters the same ADMIN_REFUND_PASSWORD as body.confirmPassword.",
-      "remainingAction": "decide whether the Firestore override + env fallbacks on Level 1 should remain.",
+      "fix": "Introduced independent OWNER_PASSWORD (Level 2) and HARD_LOCK_PASSWORD (Level 3) secrets; assertOwnerAccess now reads OWNER_PASSWORD and the BRoC hard-lock reads HARD_LOCK_PASSWORD, so the Level 1 credential and its env/Firestore fallbacks cannot reach owner operations or enter/exit quarantine. Tests tests/admin-levels.test.mjs 5/5 pass.",
+      "verification": "Code-verified: adminGateAuth.js assertAdminAccess vs assertOwnerAccess (now OWNER_PASSWORD only); adminEndpoints.js readOwnerPassword -> OWNER_PASSWORD, readHardLockPassword -> HARD_LOCK_PASSWORD, assertHardLock -> HARD_LOCK_PASSWORD.",
+      "remainingAction": "create OWNER_PASSWORD + HARD_LOCK_PASSWORD secrets, deploy the fixed functions, then retire obsolete Level 1 env fallbacks (ADMIN_PASSWORD / SELF_HEAL_ADMIN_PASSWORD) after a tested migration.",
       "status": "open",
       "linkedDeployment": null,
       "recordedAt": "2026-12-12T14:16:31-05:00"

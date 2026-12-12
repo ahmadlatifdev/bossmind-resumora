@@ -7,7 +7,7 @@ const { defineSecret } = require('firebase-functions/params');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const selfHeal = require('./selfHeal');
 const systemManual = require('./systemManual');
-const { stripeWebhookSecrets } = require('./lib/stripeSecrets');
+const { stripeWebhookSecrets, getStripeClient } = require('./lib/stripeSecrets');
 const hermes = require('./lib/hermesClient');
 const { getMasterDashboardData } = require('./getMasterDashboardData');
 const {
@@ -44,6 +44,11 @@ const brocOps = require('./lib/brocOps');
 
 const geminiApiKey = defineSecret('GEMINI_API_KEY');
 const adminRefundPassword = defineSecret('ADMIN_REFUND_PASSWORD');
+// Level 2 / Level 3 credentials are INDEPENDENT of the Level 1 admin password, so
+// compromising ADMIN_REFUND_PASSWORD (or its env/Firestore fallbacks) cannot reach
+// owner operations (Level 2) or enter/exit quarantine (Level 3).
+const ownerPassword = defineSecret('OWNER_PASSWORD');
+const hardLockPassword = defineSecret('HARD_LOCK_PASSWORD');
 
 const db = getFirestore();
 try {
@@ -61,9 +66,14 @@ function readAdminPassword() {
   );
 }
 
-/** Owner console: ADMIN_REFUND_PASSWORD only (no weaker fallbacks). */
+/** Owner console: OWNER_PASSWORD only (independent of the Level 1 admin password). */
 function readOwnerPassword() {
-  return String(process.env.ADMIN_REFUND_PASSWORD || '').trim();
+  return String(process.env.OWNER_PASSWORD || '').trim();
+}
+
+/** Hard Lock: HARD_LOCK_PASSWORD only (independent of both Admin and Owner). */
+function readHardLockPassword() {
+  return String(process.env.HARD_LOCK_PASSWORD || '').trim();
 }
 
 function adminCors(res, req) {
@@ -101,7 +111,13 @@ const adminHttpOpts = {
   memory: '512MiB',
   // Do not set invoker: 'public' — org policy blocks Cloud Run setIamPolicy(allUsers).
   // CI applies --no-invoker-iam-check (run.googleapis.com/invoker-iam-disabled: 'true').
-  secrets: [geminiApiKey, adminRefundPassword, ...stripeWebhookSecrets],
+  secrets: [
+    geminiApiKey,
+    adminRefundPassword,
+    ownerPassword,
+    hardLockPassword,
+    ...stripeWebhookSecrets,
+  ],
   // Permanent zero-touch gate (ops may still remount via gcloud; Safe Mode still blocks shell ACK).
   environmentVariables: {
     SELF_HEAL_ALLOW_GCLOUD: 'true',
@@ -144,7 +160,7 @@ function registerAdminEndpoints(exportsObj) {
     }
     try {
       await assertAdminAccess(req, db, readAdminPassword());
-      const summary = await selfHeal.runSelfHealCycle(db, null, { trigger: 'manual' });
+      const summary = await selfHeal.runSelfHealCycle(db, getStripeClient(), { trigger: 'manual' });
       res.status(200).json(summary);
     } catch (err) {
       const code = err.statusCode || 500;
@@ -346,7 +362,7 @@ function registerAdminEndpoints(exportsObj) {
       if (req.method === 'POST' && resource === 'projects') {
         const action = String(body.action || '').toLowerCase();
         if (action === 'globalhealthcheck' || action === 'global_health_check') {
-          const summary = await selfHeal.runSelfHealCycle(db, null, {
+          const summary = await selfHeal.runSelfHealCycle(db, getStripeClient(), {
             trigger: 'owner-global-health',
           });
           const snapshot = await selfHeal.getHealthSnapshot(db);
@@ -445,9 +461,9 @@ function registerAdminEndpoints(exportsObj) {
 
       function assertHardLock() {
         const confirm = String(body.confirmPassword || body.hardLockPassword || '').trim();
-        const expected = readOwnerPassword();
+        const expected = readHardLockPassword();
         if (!confirm || confirm !== expected) {
-          const err = new Error('Hard Lock failed — re-enter ADMIN_REFUND_PASSWORD');
+          const err = new Error('Hard Lock failed — HARD_LOCK_PASSWORD required');
           err.statusCode = 403;
           throw err;
         }

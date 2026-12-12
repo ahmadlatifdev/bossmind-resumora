@@ -76,14 +76,15 @@ async function assertAdminAccess(req, db, envPassword) {
 }
 
 /**
- * Owner / Super Admin — ADMIN_REFUND_PASSWORD only (no fallbacks, no VITE_ADMIN_PASSWORD).
- * Used for global master console CRUD and unrestricted status flips.
+ * Owner / Super Admin — OWNER_PASSWORD only (independent of the Level 1 admin
+ * password and its fallbacks). Used for global master console CRUD and
+ * unrestricted status flips.
  */
 function assertOwnerAccess(req, ownerPassword) {
   const provided = providedPassword(req);
   const expected = String(ownerPassword || '').trim();
   if (!expected) {
-    const err = new Error('Owner console unavailable (ADMIN_REFUND_PASSWORD not configured)');
+    const err = new Error('Owner console unavailable (OWNER_PASSWORD not configured)');
     err.statusCode = 503;
     throw err;
   }
