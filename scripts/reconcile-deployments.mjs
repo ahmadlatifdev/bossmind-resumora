@@ -6,19 +6,26 @@
  * It never modifies deployment / incident / publication records. It only:
  *   1. compares each tracked function's live Cloud Run revision (gcloud describe)
  *      to the latest recorded revision in operations/ledger.json, and
- *   2. writes the `reconciliation` block (lastRun, state, unmatched, unresolved)
- *      so staleness and drift are visible.
+ *   2. writes the `reconciliation` block (lastRun, state, unmatchedDeployments,
+ *      blockedDeployments, unresolvedErrors) so staleness, drift and failed
+ *      lookups are visible.
  *
  * State:
- *   fresh   — ran, no drift.
+ *   fresh   — ran, no drift and no failed lookups.
  *   drift   — one or more live revisions are not recorded (a deployment bypassed
- *             the record/verify workflow).
- *   blocked — gcloud access failed (source unavailable / auth expired).
+ *             the record/verify workflow); no failed lookups.
+ *   blocked — one or more gcloud lookups failed (source unavailable / auth
+ *             expired). Genuine drift (unmatchedDeployments) stays separate from
+ *             failed lookups (blockedDeployments), so a mixed run records both.
  *   stale   — lastRun is older than the schedule interval (computed on read, not
  *             written here; see --stale-after).
  *
- * If drift is found and a webhook is configured (DEPLOY_NOTIFY_WEBHOOK /
- * DISCORD_WEBHOOK_URL / SLACK_WEBHOOK_URL), it sends one alert line (no secrets).
+ * Exit code: 1 when any lookup is blocked (set AFTER the ledger is written), 0
+ * otherwise.
+ *
+ * If drift or a blocked lookup is found and a webhook is configured
+ * (DEPLOY_NOTIFY_WEBHOOK / DISCORD_WEBHOOK_URL / SLACK_WEBHOOK_URL), it sends
+ * one alert line per condition (no secrets).
  *
  * Usage:
  *   node scripts/reconcile-deployments.mjs [serviceName ...]
@@ -97,16 +104,23 @@ function main() {
   let services = process.argv.slice(2);
   if (!services.length) services = [...recorded.keys()];
 
-  const unmatched = [];
+  // Genuine drift (unrecorded revision) is kept separate from a failed lookup,
+  // so operators can tell "a deployment bypassed recording" apart from
+  // "gcloud was unreachable".
+  const drift = [];
+  const blocked = [];
   const inSync = [];
-  let blocked = services.length === 0;
+
+  if (!services.length) {
+    // Nothing to reconcile — cannot claim fresh. Treat as blocked.
+    blocked.push('(no tracked services)');
+  }
 
   for (const s of services) {
     const live = liveRevision(s);
     if (live.error) {
-      blocked = true;
-      console.log(`${s}: ${live.error}`);
-      unmatched.push(`${s}@(unreachable)`);
+      blocked.push(`${s}@(unreachable)`);
+      console.log(`${s}: ${live.error} -> BLOCKED (lookup failed)`);
       continue;
     }
     const rec = recorded.get(s);
@@ -114,7 +128,7 @@ function main() {
       inSync.push(s);
       console.log(`${s}: live=${live.revision} -> IN SYNC (updateTime=${live.updateTime || '?'})`);
     } else {
-      unmatched.push(`${s}@${live.revision}`);
+      drift.push(`${s}@${live.revision}`);
       console.log(`${s}: live=${live.revision} recorded=${rec || '(none)'} -> DRIFT (unrecorded deployment)`);
     }
   }
@@ -123,26 +137,38 @@ function main() {
     .filter((i) => i.status === 'open')
     .map((i) => i.id);
 
-  const state = blocked && inSync.length === 0 && unmatched.length === 0
+  const state = blocked.length > 0
     ? 'blocked'
-    : unmatched.length > 0
+    : drift.length > 0
       ? 'drift'
       : 'fresh';
 
   ledger.reconciliation = {
     lastRun: torontoNow(),
     state,
-    unmatchedDeployments: unmatched,
+    unmatchedDeployments: drift,
+    blockedDeployments: blocked,
     unresolvedErrors,
   };
 
   mkdirSync(path.dirname(LEDGER), { recursive: true });
   writeFileSync(LEDGER, JSON.stringify(ledger, null, 2) + '\n', 'utf8');
 
-  console.log(`\nreconciliation state=${state}  inSync=${inSync.length}  unmatched=${unmatched.length}  unresolved=${unresolvedErrors.length}`);
-  if (unmatched.length) {
-    const line = `Resumora ops reconcile: DRIFT detected — ${unmatched.join(', ')}`;
+  console.log(`\nreconciliation state=${state}  inSync=${inSync.length}  drift=${drift.length}  blocked=${blocked.length}  unresolved=${unresolvedErrors.length}`);
+  if (drift.length) {
+    const line = `Resumora ops reconcile: DRIFT detected — ${drift.join(', ')}`;
     alert(line).catch((e) => console.error('alert failed:', e.message));
+  }
+  if (blocked.length) {
+    const line = `Resumora ops reconcile: BLOCKED (lookup failed) — ${blocked.join(', ')}`;
+    alert(line).catch((e) => console.error('alert failed:', e.message));
+  }
+
+  // Signal failure only AFTER the ledger write above, so a blocked run still
+  // persists its results. exitCode (not process.exit) lets the write + alerts
+  // finish before the process ends.
+  if (blocked.length > 0) {
+    process.exitCode = 1;
   }
 }
 
