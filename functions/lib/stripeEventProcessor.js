@@ -352,6 +352,54 @@ async function handleDisputeCreated(event, stripe) {
   });
 }
 
+/**
+ * Modern Stripe refund events (`refund.created` / `refund.updated`). The object
+ * is a Refund (not a Charge), so we resolve the backing charge before revoking.
+ * `refund.updated` can carry intermediate statuses (pending/requires_action);
+ * we only revoke once the refund has actually succeeded, and ignore failures so
+ * a transient/failed refund never strips a valid entitlement.
+ */
+async function handleRefundCreated(event, stripe) {
+  const refund = event.data.object;
+  const refundStatus = String(refund.status || '').toLowerCase();
+  console.info('[stripe] refund.created/updated', {
+    refundId: refund.id,
+    status: refund.status || null,
+    charge: refund.charge || null,
+  });
+
+  if (refundStatus === 'failed' || refundStatus === 'canceled') {
+    return { action: 'ignored', refundId: refund.id, reason: `refund_status=${refund.status}` };
+  }
+  if (refundStatus !== 'succeeded' && refundStatus !== 'pending') {
+    // Unknown status — do not strip entitlements on an ambiguous signal.
+    return {
+      action: 'ignored',
+      refundId: refund.id,
+      reason: `refund_status=${refund.status || 'missing'}`,
+    };
+  }
+
+  let charge = null;
+  if (refund.charge && stripe) {
+    try {
+      charge = await stripe.charges.retrieve(String(refund.charge));
+    } catch (err) {
+      reportError({ eventId: event.id, eventType: event.type }, err);
+    }
+  }
+  if (!charge) {
+    console.warn('[stripe] refund without resolvable charge', { refundId: refund.id });
+    return { action: 'revoke_skipped', reason: 'refunded', note: 'no charge object' };
+  }
+  return revokeEntitlement({
+    charge,
+    reason: 'refunded',
+    eventId: event.id,
+    eventType: event.type,
+  });
+}
+
 async function dispatchStripeEvent(event, stripe) {
   switch (event.type) {
     case 'payment_intent.succeeded':
@@ -371,6 +419,11 @@ async function dispatchStripeEvent(event, stripe) {
       // Legacy refund-status event (card refunds). The object is the charge, so
       // route through the same revocation path as charge.refunded.
       return handleChargeRefunded(event);
+    case 'refund.created':
+    case 'refund.updated':
+      // Modern refund events (object is a Refund). Resolve the backing charge
+      // and revoke once the refund has succeeded.
+      return handleRefundCreated(event, stripe);
     case 'charge.dispute.created':
       return handleDisputeCreated(event, stripe);
     case 'customer.subscription.updated':

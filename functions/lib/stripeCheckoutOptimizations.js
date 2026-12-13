@@ -42,6 +42,10 @@ function buildOptimizedCheckoutParams(base, opts = {}) {
     ...base,
     allow_promotion_codes: base.allow_promotion_codes ?? true,
     automatic_tax: { enabled: true },
+    // Collect the customer's billing address so Stripe Tax can compute the
+    // correct VAT/GST/state tax for global buyers. Without this, automatic_tax
+    // has no customer location and may compute $0 tax.
+    customer_update: { address: 'auto' },
     payment_method_options: {
       card: { request_three_d_secure: 'automatic' },
     },

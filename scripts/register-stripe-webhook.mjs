@@ -30,9 +30,17 @@ const stripe = new Stripe(secret, { apiVersion: '2024-11-20.acacia' });
 const enabledEvents = [
   'payment_intent.succeeded',
   'checkout.session.completed',
+  'checkout.session.async_payment_succeeded',
+  'checkout.session.async_payment_failed',
   'customer.subscription.updated',
   'invoice.payment_failed',
   'invoice.payment_succeeded',
+  // Refund / dispute lifecycle — required for entitlement revocation.
+  'charge.refunded',
+  'charge.refund.updated',
+  'refund.created',
+  'refund.updated',
+  'charge.dispute.created',
 ];
 
 const existing = await stripe.webhookEndpoints.list({ limit: 100 });

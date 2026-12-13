@@ -2,8 +2,12 @@
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const requireFns = createRequire('D:/BossMind/bossmind-resumora/functions/package.json');
+// Resolve functions/ relative to this test file so it works from any worktree.
+const here = path.dirname(fileURLToPath(import.meta.url));
+const requireFns = createRequire(path.join(here, '..', 'functions', 'package.json'));
 
 // The guard mirrors a Firestore conditional write: it passes only when the
 // document's updateTime (system metadata) is unchanged AND the planId still
@@ -75,4 +79,37 @@ test('integration: two same-tier Basic grants each re-write the doc (updateTime 
   assert.ok(w1 > w0 && w2 > w1, 'each grant performs a write (changing the doc / updateTime)');
   assert.equal(store.users[UID].entitlementState, 'active');
   assert.equal(store.users[UID].planId, 'basic'); // canonicalized on write
+});
+
+test('refund.created (modern event) revokes entitlement via resolved charge', async () => {
+  // Seed an active Basic entitlement.
+  store.users[UID] = { entitlementState: 'active', planId: 'basic', hasActiveSubscription: true, paid: true };
+  const fakeStripe = {
+    charges: {
+      retrieve: async (id) => ({
+        id,
+        customer: 'cus_guard',
+        metadata: { firebaseUid: UID },
+      }),
+    },
+  };
+  const result = await processStripeEvent(
+    { id: 'evt_refund', type: 'refund.created', data: { object: { id: 're_1', charge: 'ch_1', status: 'succeeded' } } },
+    fakeStripe
+  );
+  assert.equal(result.action, 'entitlement_revoked');
+  assert.equal(store.users[UID].entitlementState, 'revoked');
+  assert.equal(store.users[UID].planId, null);
+  assert.equal(store.users[UID].subscriptionStatus, 'inactive');
+});
+
+test('refund.created with failed status does NOT revoke', async () => {
+  store.users[UID] = { entitlementState: 'active', planId: 'basic', hasActiveSubscription: true, paid: true };
+  const fakeStripe = { charges: { retrieve: async (id) => ({ id, customer: 'cus_guard', metadata: { firebaseUid: UID } }) } };
+  const result = await processStripeEvent(
+    { id: 'evt_refund_failed', type: 'refund.created', data: { object: { id: 're_2', charge: 'ch_2', status: 'failed' } } },
+    fakeStripe
+  );
+  assert.equal(result.action, 'ignored');
+  assert.equal(store.users[UID].entitlementState, 'active');
 });
