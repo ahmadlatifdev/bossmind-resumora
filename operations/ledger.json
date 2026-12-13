@@ -11,9 +11,7 @@
       "gitCommit": "c8d09f8aa8172e002898403c80f6dc0ae20b2fd0",
       "deployMethod": "firebase-cli",
       "revision": "instagramoauthlogin-00005-yah",
-      "services": [
-        "instagramOauthLogin"
-      ],
+      "services": ["instagramOauthLogin"],
       "config": {
         "META_APP_ID": "2667063943813628",
         "IG_CONFIG_ID": "4628667120731059"
@@ -47,10 +45,7 @@
       "gitCommit": "3adf3280f68713c8553012523aed5245254a0573",
       "deployMethod": "ci",
       "revision": "3adf3280f68713c8553012523aed5245254a0573",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
@@ -68,10 +63,7 @@
       "gitCommit": "a7118a54d2950a5e214d264f2a37542a3361d06c",
       "deployMethod": "ci",
       "revision": "a7118a54d2950a5e214d264f2a37542a3361d06c",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
@@ -79,6 +71,24 @@
         "pending": []
       },
       "rollbackReference": "workflow run 49064979268",
+      "note": "CI deploy (hosting + functions) from refs/heads/main"
+    },
+    {
+      "id": "hosting+functions@16436e495c8b23a2995fac4a83e636a015e18459",
+      "recordedAt": "2026-12-13T09:39:19-05:00",
+      "timestampToronto": "2026-12-13T09:39:19-05:00",
+      "environment": "resumora-live",
+      "gitCommit": "16436e495c8b23a2995fac4a83e636a015e18459",
+      "deployMethod": "ci",
+      "revision": "16436e495c8b23a2995fac4a83e636a015e18459",
+      "services": ["hosting", "functions"],
+      "config": {},
+      "verification": {
+        "status": "Deployed",
+        "checks": [],
+        "pending": []
+      },
+      "rollbackReference": "workflow run 49122125052",
       "note": "CI deploy (hosting + functions) from refs/heads/main"
     }
   ],
@@ -230,14 +240,8 @@
   "seoStatus": {
     "sitemap": "accepted (read successfully)",
     "discoveredPages": 10,
-    "submittedForIndexing": [
-      "https://resumora.net/fr/pricing",
-      "https://resumora.net/es/pricing"
-    ],
-    "pendingIndexing": [
-      "https://resumora.net/fr/pricing",
-      "https://resumora.net/es/pricing"
-    ],
+    "submittedForIndexing": ["https://resumora.net/fr/pricing", "https://resumora.net/es/pricing"],
+    "pendingIndexing": ["https://resumora.net/fr/pricing", "https://resumora.net/es/pricing"],
     "recordedAt": "2026-12-12T00:00:00-05:00"
   }
 }
