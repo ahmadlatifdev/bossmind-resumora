@@ -400,6 +400,26 @@ async function handleRefundCreated(event, stripe) {
   });
 }
 
+async function handlePayoutFailed(event) {
+  const payout = event.data.object;
+  console.error('[stripe] payout.failed', {
+    payoutId: payout.id,
+    amount: payout.amount,
+    currency: payout.currency,
+    failureCode: payout.failure_code || null,
+    failureMessage: payout.failure_message || null,
+    destination: payout.destination || null,
+  });
+  // No entitlement change — a failed payout only means the merchant did not
+  // receive funds; customer access is unaffected. The log-based GCP alert
+  // ("Stripe webhook failures" / runtime ERROR) surfaces this immediately.
+  return {
+    action: 'payout_failed_alerted',
+    payoutId: payout.id,
+    failureCode: payout.failure_code || null,
+  };
+}
+
 async function dispatchStripeEvent(event, stripe) {
   switch (event.type) {
     case 'payment_intent.succeeded':
@@ -431,6 +451,8 @@ async function dispatchStripeEvent(event, stripe) {
       return handleSubscriptionUpdated(event);
     case 'invoice.payment_failed':
       return handleInvoicePaymentFailed(event, stripe);
+    case 'payout.failed':
+      return handlePayoutFailed(event);
     default:
       return { action: 'ignored', type: event.type };
   }

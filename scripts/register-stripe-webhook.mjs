@@ -41,6 +41,9 @@ const enabledEvents = [
   'refund.created',
   'refund.updated',
   'charge.dispute.created',
+  // Payout monitoring — alert on payout.failed so a bank rejection is caught
+  // immediately (not days later, as with the TD USD payout failure).
+  'payout.failed',
 ];
 
 const existing = await stripe.webhookEndpoints.list({ limit: 100 });
