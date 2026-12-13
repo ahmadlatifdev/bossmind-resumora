@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { useLangOptional } from '../i18n/LangContext';
 import { t, tFormat } from '../lib/i18n.js';
-import { resolveLocalFaqReply, SUPPORT_EMAIL } from '../lib/chatFaq.js';
+import { resolveLocalFaqReply, resolveSupportEmail, SUPPORT_EMAIL } from '../lib/chatFaq.js';
 import './ClientChat.css';
 
 type ChatLine = { role: 'user' | 'support'; text: string };
@@ -27,7 +27,7 @@ function isJsonContentType(value: string | null) {
  */
 export default function ClientChat() {
   const { lang } = useLangOptional();
-  const { user, loading, subscriptionActive } = useAuth();
+  const { user, loading, subscriptionActive, planId } = useAuth();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -41,9 +41,10 @@ export default function ClientChat() {
   const userEmail = user.email || 'member';
 
   function supportMailto() {
+    const email = resolveSupportEmail(planId, lang, SUPPORT_EMAIL);
     const subject = encodeURIComponent(`Support Request - ${userEmail}`);
     const body = encodeURIComponent(tFormat(lang, 'chat.emailBodyTemplate', { email: userEmail }));
-    return `mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${body}`;
+    return `mailto:${email}?subject=${subject}&body=${body}`;
   }
 
   function closePanel() {
@@ -54,7 +55,7 @@ export default function ClientChat() {
   }
 
   function localReply(text: string, intentHint?: string) {
-    return resolveLocalFaqReply({ message: text, lang, intentHint, t });
+    return resolveLocalFaqReply({ message: text, lang, intentHint, planId, t });
   }
 
   async function postMessage(text: string, intentHint?: string) {
@@ -65,7 +66,7 @@ export default function ClientChat() {
       return localReply(text, intentHint);
     }
 
-    const payload = JSON.stringify({ message: text, lang, intent: intentHint || '' });
+    const payload = JSON.stringify({ message: text, lang, intent: intentHint || '', planId: planId || '' });
     let lastStatus = 0;
 
     for (const path of CHAT_ENDPOINTS) {

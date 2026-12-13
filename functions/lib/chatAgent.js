@@ -59,13 +59,13 @@ function policyResult(faq) {
 }
 
 /**
- * @param {{ message: string, lang?: string, intentHint?: string, db?: FirebaseFirestore.Firestore }} opts
+ * @param {{ message: string, lang?: string, intentHint?: string, planId?: string, db?: FirebaseFirestore.Firestore }} opts
  */
-async function resolveChatReply({ message, lang, intentHint, db }) {
+async function resolveChatReply({ message, lang, intentHint, planId, db }) {
   loadPolicyText();
-  const faq = resolveFaqReply({ message, lang, intentHint });
+  const faq = resolveFaqReply({ message, lang, intentHint, planId });
   const code = normalizeLang(lang);
-  const context = `Matched FAQ intent: ${faq.intent}. Support: support@resumora.net.`;
+  const context = `Matched FAQ intent: ${faq.intent}. Support: ${faq.followup}.`;
 
   let useHermes = false;
   try {

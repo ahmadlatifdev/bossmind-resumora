@@ -4,6 +4,7 @@
  * followup is always the public support inbox — never secrets.
  */
 const SUPPORT_EMAIL = 'support@resumora.net';
+const { resolveSupportEmail } = require('./supportTeam');
 
 /** @type {Array<{ id: string, keywords: string[], responseKey: string, followup: string|null }>} */
 const FAQ_ENTRIES = [
@@ -237,7 +238,7 @@ function matchFaqEntry(message, intentHint) {
   return bestHits > 0 ? best : FALLBACK;
 }
 
-function resolveFaqReply({ message, lang, intentHint }) {
+function resolveFaqReply({ message, lang, intentHint, planId }) {
   const entry = matchFaqEntry(message, intentHint);
   const code = normalizeLang(lang);
   const bodies = FAQ_BODIES[code] || FAQ_BODIES.en;
@@ -250,7 +251,7 @@ function resolveFaqReply({ message, lang, intentHint }) {
     intent: entry.id,
     responseKey: entry.responseKey,
     reply,
-    followup: entry.followup || SUPPORT_EMAIL,
+    followup: resolveSupportEmail(planId, lang, entry.followup || SUPPORT_EMAIL),
     escalate,
   };
 }

@@ -772,6 +772,7 @@ exports.sendChatMessage = onRequest(
         message,
         lang: body.lang,
         intentHint: body.intent || body.intentHint,
+        planId: (decoded && decoded.planId) || body.planId || '',
         db,
       });
       res.status(200).json({ ok: true, ...out });

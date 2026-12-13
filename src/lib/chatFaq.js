@@ -3,6 +3,8 @@
  * Used when /api/chat/* is unavailable so paid members still get replies.
  */
 
+import { ADVANCED_SUPPORT_ROUTING, ADVANCED_SUPPORT_PLAN_IDS } from '../config/supportTeam';
+
 export const SUPPORT_EMAIL = 'support@resumora.net';
 
 /** @typedef {{ id: string, keywords: string[], responseKey: string }} FaqEntry */
@@ -116,9 +118,23 @@ export function matchFaq(message, intentHint) {
 }
 
 /**
- * @param {{ message: string, lang: string, intentHint?: string, t: (lang: string, key: string) => string }} opts
+ * Resolve the support email for a user, honoring advanced routing for
+ * Business ('professional') and Enterprise ('advanced') plans.
  */
-export function resolveLocalFaqReply({ message, lang, intentHint, t }) {
+export function resolveSupportEmail(planId, lang, fallback = SUPPORT_EMAIL) {
+  if (ADVANCED_SUPPORT_PLAN_IDS.includes(String(planId || ''))) {
+    const code = String(lang || 'en')
+      .toLowerCase()
+      .slice(0, 2);
+    return ADVANCED_SUPPORT_ROUTING[code] || ADVANCED_SUPPORT_ROUTING.en;
+  }
+  return fallback;
+}
+
+/**
+ * @param {{ message: string, lang: string, intentHint?: string, planId?: string, t: (lang: string, key: string) => string }} opts
+ */
+export function resolveLocalFaqReply({ message, lang, intentHint, planId, t }) {
   const entry = matchFaq(message, intentHint);
   const reply = t(lang, entry.responseKey) || t(lang, FALLBACK_KEY);
   const escalate = entry.id === 'human' || entry.id === 'fallback';
@@ -127,7 +143,7 @@ export function resolveLocalFaqReply({ message, lang, intentHint, t }) {
     responseKey: entry.responseKey,
     reply,
     escalate,
-    followup: SUPPORT_EMAIL,
+    followup: resolveSupportEmail(planId, lang, SUPPORT_EMAIL),
     source: 'local',
   };
 }
