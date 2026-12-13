@@ -23,11 +23,38 @@ const r2AccountId = defineSecret('R2_ACCOUNT_ID');
 const r2AccessKeyId = defineSecret('R2_ACCESS_KEY_ID');
 const r2SecretAccessKey = defineSecret('R2_SECRET_ACCESS_KEY');
 
+// Every secret name declared via defineSecret() anywhere in the functions
+// codebase. These are injected from Secret Manager at runtime; a dotenv file
+// must never provide them, or the value would surface as a non-secret env var
+// and collide with the secret binding at deploy time (Cloud Run HTTP 400:
+// "Secret environment variable overlaps non secret environment variable").
+const SECRET_ENV_KEYS = [
+  'GEMINI_API_KEY',
+  'ADMIN_REFUND_PASSWORD',
+  'OWNER_PASSWORD',
+  'HARD_LOCK_PASSWORD',
+  'DEEPSEEK_API_KEY',
+  'META_APP_SECRET',
+  'FACEBOOK_PAGE_ACCESS_TOKEN',
+  'R2_ACCOUNT_ID',
+  'R2_ACCESS_KEY_ID',
+  'R2_SECRET_ACCESS_KEY',
+  'TIKTOK_CLIENT_KEY',
+  'TIKTOK_CLIENT_SECRET',
+  'STRIPE_SECRET_KEY',
+  'STRIPE_WEBHOOK_SECRET',
+];
+
 function loadEnvFiles() {
   try {
     require('dotenv').config({ path: path.join(__dirname, '.env') });
     require('dotenv').config({ path: path.join(__dirname, '..', '.env.local') });
     require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
+    // Purge any secret keys a dotenv file may have loaded so they never leak as
+    // non-secret env vars into the deployed Cloud Run service.
+    for (const key of SECRET_ENV_KEYS) {
+      delete process.env[key];
+    }
   } catch (_) {
     /* optional */
   }

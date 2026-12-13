@@ -88,7 +88,11 @@ jobs:
           service_account: "gh-oidc-sa@resumora-live.iam.gserviceaccount.com"
 
       - name: Deploy hosting + functions
-        run: npx firebase-tools deploy --only hosting,functions --project $PROJECT_ID --force --non-interactive
+        # No --force: in non-interactive CI this leaves "drift" functions intact
+        # (e.g. bossmindMemoryWorker, resumeEdits, exportManualAssemblyZip,
+        # getBossmindMemory — deployed to this project from other sources but not
+        # present in this repo's functions/), instead of attempting to delete them.
+        run: npx firebase-tools deploy --only hosting,functions --project $PROJECT_ID --non-interactive
 
       - name: Record deployment in operations ledger
         if: success()
