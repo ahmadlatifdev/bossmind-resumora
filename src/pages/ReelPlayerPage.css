@@ -1,9 +1,9 @@
-/* Resumora "Tailor Your Résumé" Reel player.
+/* Resumora Reels — customer-facing reel list + EN/FR/ES language switcher.
    Palette: deep navy #0B1426 · champagne gold #D4B16A · warm ivory #F7F3EA.
    Type: Playfair Display (headings) · Inter (captions & controls). */
 
 .reel-player {
-  max-width: 720px;
+  max-width: 880px;
   margin: 0 auto;
   padding: 2rem 1.25rem 3rem;
   text-align: center;
@@ -12,30 +12,20 @@
 .reel-player__title {
   font-family: 'Playfair Display', Georgia, serif;
   font-weight: 600;
-  font-size: clamp(1.35rem, 3.5vw, 2rem);
-  line-height: 1.25;
+  font-size: clamp(1.5rem, 4vw, 2.2rem);
+  line-height: 1.2;
   color: #d4b16a;
   margin: 0 0 1.25rem;
   letter-spacing: 0.01em;
 }
 
-.reel-player__video {
-  width: 100%;
-  max-width: 420px;
-  aspect-ratio: 9 / 16;
-  border-radius: 16px;
-  background: #0b1426;
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
-  display: block;
-  margin: 0 auto;
-}
-
+/* --- Language switcher (above the list) --- */
 .reel-player__lang {
   display: flex;
   flex-wrap: wrap;
   gap: 0.625rem;
   justify-content: center;
-  margin: 1.5rem 0 1.75rem;
+  margin: 0.25rem 0 1.5rem;
 }
 
 .reel-lang-btn {
@@ -72,12 +62,157 @@
   color: #0b1426;
 }
 
+.reel-player__note {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 0.9rem;
+  color: #f7f3ea;
+  opacity: 0.8;
+  margin: 0 0 1.5rem;
+}
+
+/* --- Reel list --- */
+.reel-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1.75rem;
+}
+
+.reel-card {
+  background: rgba(11, 20, 38, 0.6);
+  border: 1px solid rgba(212, 177, 106, 0.25);
+  border-radius: 18px;
+  padding: 1.5rem 1.25rem;
+  text-align: left;
+}
+
+.reel-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.reel-card__title {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-weight: 600;
+  font-size: 1.15rem;
+  line-height: 1.3;
+  color: #f7f3ea;
+  margin: 0;
+}
+
+.reel-card__langs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.reel-avail {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  border-radius: 999px;
+  padding: 0.25rem 0.6rem;
+}
+
+.reel-avail.is-avail {
+  color: #0b1426;
+  background: #d4b16a;
+}
+
+.reel-avail.is-missing {
+  color: #f7f3ea;
+  background: rgba(247, 243, 234, 0.12);
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+
+.reel-player__video {
+  width: 100%;
+  max-width: 420px;
+  aspect-ratio: 9 / 16;
+  border-radius: 16px;
+  background: #0b1426;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+  display: block;
+  margin: 0 auto;
+}
+
+.reel-card__unavailable {
+  border: 1px dashed rgba(212, 177, 106, 0.4);
+  border-radius: 14px;
+  padding: 1.25rem 1rem;
+  text-align: center;
+  background: rgba(11, 20, 38, 0.4);
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+.reel-card__msg {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 0.95rem;
+  color: #f7f3ea;
+  margin: 0 0 0.4rem;
+}
+
+.reel-card__avail {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 0.88rem;
+  color: #d4b16a;
+  margin: 0;
+}
+
+.reel-card__transcript {
+  margin-top: 1rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 0.88rem;
+  color: #f7f3ea;
+}
+
+.reel-card__transcript summary {
+  cursor: pointer;
+  color: #d4b16a;
+  font-weight: 600;
+}
+
+.reel-card__transcript p {
+  margin: 0.5rem 0 0;
+  opacity: 0.85;
+  line-height: 1.5;
+}
+
+.reel-card__fb {
+  display: inline-block;
+  margin-top: 1rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: #d4b16a;
+  text-decoration: none;
+  border: 1px solid rgba(212, 177, 106, 0.55);
+  border-radius: 999px;
+  padding: 0.55rem 1.1rem;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.reel-card__fb:hover {
+  background: #d4b16a;
+  color: #0b1426;
+}
+
 .reel-player__cta {
   font-family: 'Inter', system-ui, sans-serif;
   font-size: 0.92rem;
   color: #f7f3ea;
   opacity: 0.85;
-  margin: 0;
+  margin: 2rem 0 0;
 }
 
 .reel-player__cta a {

@@ -610,5 +610,13 @@
   "nav.createResume": "Créer mon CV",
   "nav.dashboard": "Tableau de bord",
   "footer.privacy": "Politique de confidentialité",
-  "footer.terms": "Conditions d'utilisation"
+  "footer.terms": "Conditions d'utilisation",
+  "reels.title": "Reels Resumora",
+  "reels.langAria": "Choisir la langue des reels",
+  "reels.someUnavailable": "Certains reels ne sont pas disponibles dans toutes les langues — voir les versions disponibles sur chaque reel.",
+  "reels.notAvailable": "Ce reel n’est pas disponible en {lang}.",
+  "reels.availableIn": "Disponible en :",
+  "reels.embeddedUnavailable": "La lecture intégrée n’est pas disponible pour ce reel. Regardez-le sur Facebook.",
+  "reels.transcriptToggle": "Afficher la transcription",
+  "reels.watchOnFacebook": "Regarder sur Facebook"
 }

@@ -255,6 +255,9 @@ function AppRoutes() {
           <Route path="/es/blog/:slug" element={<BlogPostPage />} />
           <Route path="/privacy" element={<PrivacyPolicy />} />
           <Route path="/terms" element={<TermsOfService />} />
+          <Route path="/reels" element={<ReelPlayerPage />} />
+          <Route path="/fr/reels" element={<ReelPlayerPage />} />
+          <Route path="/es/reels" element={<ReelPlayerPage />} />
           <Route path="/reel/tailor-resume" element={<ReelPlayerPage />} />
           <Route
             path="/account"

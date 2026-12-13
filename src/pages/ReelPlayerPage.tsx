@@ -1,72 +1,167 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useLang } from '../i18n/LangContext';
+import { getLang, normalizeLang, t, tFormat } from '../lib/i18n.js';
+import {
+  REELS,
+  REEL_LANGS,
+  REEL_LANG_LABELS,
+  availableLangs,
+  reelTitle,
+  reelVersion,
+  reelFacebookUrl,
+} from '../lib/reels.js';
 import './ReelPlayerPage.css';
 
 /**
- * Resumora "Tailor Your Résumé" Reel player — one entry, three localized
- * versions. Each button switches the actual video (voice + on-screen captions)
- * and the transcript. The `key` prop remounts the <video>, which stops the old
- * audio before the new track loads, keeping the visitor on the same page.
+ * Resumora Reels — a customer-facing reel list with an EN/FR/ES language
+ * switcher. Each reel maps to a verified published Facebook Reel; embedded
+ * playback uses a local MP4 when one exists, and every reel links out to
+ * "Watch on Facebook" so playback is never fully blocked.
+ *
+ * Defaults to the visitor's current Resumora site language (from the header
+ * switcher / path), remembers their in-page choice via localStorage, and shows
+ * a clear message when the selected language has no reel version.
  */
-type Lang = 'en' | 'fr' | 'es';
+const REEL_LANG_KEY = 'resumora_reel_lang';
 
-const TRACKS: Record<Lang, { src: string; label: string; title: string; transcript: string }> = {
-  en: {
-    src: '/reels/tailor-en.mp4',
-    label: 'English',
-    title: 'Tailor your résumé to a job posting — without copying it',
-    transcript:
-      'Does your resume look a little too much like the job posting? Recruiters notice that quickly. Here’s a better way. Let’s make it your own. A simple three-step way to tailor your resume without copying it. Step one: pick one requirement you genuinely meet. Don’t stretch. Step two: choose real evidence from your own experience. A number, a project, a result. Step three: rewrite one bullet in your own words. Show what you did, how you did it, and what changed. That’s how you turn a job description into your own story. Same job, your own words. You’ve got this. Ready to rewrite yours? Visit Resumora dot net.',
-  },
-  fr: {
-    src: '/reels/tailor-fr.mp4',
-    label: 'Français',
-    title: 'Adaptez votre CV à une offre d’emploi — sans la copier',
-    transcript:
-      'Votre CV ressemble-t-il un peu trop à l’offre d’emploi ? Les recruteurs le remarquent vite. Voici une meilleure façon de faire. Faisons-en le vôtre. Une méthode simple en trois étapes pour adapter votre CV sans le copier. Première étape : choisissez une exigence à laquelle vous répondez vraiment. Ne forcez pas. Deuxième étape : trouvez un exemple concret dans votre expérience. Un chiffre, un projet, un résultat. Troisième étape : reformulez un point avec vos propres mots. Montrez ce que vous avez fait, comment, et ce qui a changé. C’est ainsi que vous transformez une description de poste en votre propre histoire. Même poste, vos propres mots. Vous allez y arriver. Prêt à réécrire le vôtre ? Visitez Resumora point net.',
-  },
-  es: {
-    src: '/reels/tailor-es.mp4',
-    label: 'Español',
-    title: 'Adapta tu currículum a una oferta de empleo — sin copiarla',
-    transcript:
-      '¿Tu currículum se parece demasiado a la oferta de empleo? Los reclutadores lo notan rápido. Aquí tienes una mejor forma de hacerlo. Hagámoslo tuyo. Un método sencillo de tres pasos para adaptar tu currículum sin copiarlo. Paso uno: elige un requisito que cumplas de verdad. No fuerces. Paso dos: busca una prueba real de tu experiencia. Un número, un proyecto, un resultado. Paso tres: reescribe un punto con tus propias palabras. Muestra qué hiciste, cómo y qué cambió. Así conviertes una descripción de puesto en tu propia historia. Mismo trabajo, tus propias palabras. Tú puedes. ¿Listo para reescribir el tuyo? Visita Resumora punto net.',
-  },
-};
-
-const ORDER: Lang[] = ['en', 'fr', 'es'];
+function readSavedReelLang(): string {
+  try {
+    const v = localStorage.getItem(REEL_LANG_KEY);
+    if (v && REEL_LANGS.includes(v)) return v;
+  } catch {
+    /* ignore */
+  }
+  return '';
+}
 
 export default function ReelPlayerPage() {
-  const [lang, setLang] = useState<Lang>('en');
-  const track = TRACKS[lang];
+  const { lang: siteLang } = useLang();
+
+  const [lang, setLangState] = useState<string>(() => {
+    const saved = readSavedReelLang();
+    const base = saved || normalizeLang(siteLang || getLang()) || 'en';
+    return REEL_LANGS.includes(base) ? base : 'en';
+  });
+
+  // Keep in sync if the visitor uses the global header switcher while here.
+  useEffect(() => {
+    const saved = readSavedReelLang();
+    if (!saved) {
+      const base = normalizeLang(siteLang || getLang()) || 'en';
+      setLangState(REEL_LANGS.includes(base) ? base : 'en');
+    }
+  }, [siteLang]);
+
+  const hasSelectionForEveryReel = useMemo(
+    () => REELS.every((r) => availableLangs(r).includes(lang)),
+    [lang]
+  );
+
+  function chooseLang(code: string) {
+    const next = REEL_LANGS.includes(code) ? code : 'en';
+    setLangState(next);
+    try {
+      localStorage.setItem(REEL_LANG_KEY, next);
+    } catch {
+      /* ignore */
+    }
+  }
 
   return (
     <div className="reel-player" role="main">
-      <h1 className="reel-player__title">{track.title}</h1>
+      <h1 className="reel-player__title">{t(lang, 'reels.title')}</h1>
 
-      <video
-        key={lang}
-        className="reel-player__video"
-        src={track.src}
-        controls
-        playsInline
-        preload="metadata"
-        poster="/resumora-logo.png"
-        aria-label={track.title}
-      />
-
-      <div className="reel-player__lang" role="group" aria-label="Language">
-        {ORDER.map((code) => (
+      {/* Language switcher — above the reel list */}
+      <div className="reel-player__lang" role="group" aria-label={t(lang, 'reels.langAria')}>
+        {REEL_LANGS.map((code) => (
           <button
             key={code}
             type="button"
             className={`reel-lang-btn${lang === code ? ' is-active' : ''}`}
             aria-pressed={lang === code}
-            onClick={() => setLang(code)}
+            onClick={() => chooseLang(code)}
           >
-            {TRACKS[code].label}
+            {REEL_LANG_LABELS[code]}
           </button>
         ))}
       </div>
+
+      {!hasSelectionForEveryReel && (
+        <p className="reel-player__note">{t(lang, 'reels.someUnavailable')}</p>
+      )}
+
+      <ul className="reel-list">
+        {REELS.map((reel) => {
+          const version = reelVersion(reel, lang);
+          const langs = availableLangs(reel);
+          const fbUrl = reelFacebookUrl(reel, lang);
+          const title = reelTitle(reel, lang);
+          const transcript = reel.transcript?.[lang] || reel.transcript?.en || '';
+
+          return (
+            <li key={reel.id} className="reel-card" data-reel-id={reel.id}>
+              <div className="reel-card__head">
+                <h2 className="reel-card__title">{title}</h2>
+                <span className="reel-card__langs">
+                  {REEL_LANGS.map((code) => (
+                    <span
+                      key={code}
+                      className={`reel-avail${langs.includes(code) ? ' is-avail' : ' is-missing'}`}
+                    >
+                      {REEL_LANG_LABELS[code]}
+                    </span>
+                  ))}
+                </span>
+              </div>
+
+              {version && version.mp4 ? (
+                <video
+                  key={reel.id + ':' + lang}
+                  className="reel-player__video"
+                  src={version.mp4}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  poster="/resumora-logo.png"
+                  aria-label={title}
+                />
+              ) : (
+                <div className="reel-card__unavailable" role="status">
+                  {version ? (
+                    <p className="reel-card__msg">{t(lang, 'reels.embeddedUnavailable')}</p>
+                  ) : (
+                    <>
+                      <p className="reel-card__msg">
+                        {tFormat(lang, 'reels.notAvailable', { lang: REEL_LANG_LABELS[lang] })}
+                      </p>
+                      <p className="reel-card__avail">
+                        {t(lang, 'reels.availableIn')}{' '}
+                        {langs.map((c) => REEL_LANG_LABELS[c]).join(', ')}
+                      </p>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {transcript && (
+                <details className="reel-card__transcript">
+                  <summary>{t(lang, 'reels.transcriptToggle')}</summary>
+                  <p>{transcript}</p>
+                </details>
+              )}
+
+              <a
+                className="reel-card__fb"
+                href={fbUrl || '#'}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t(lang, 'reels.watchOnFacebook')} ↗
+              </a>
+            </li>
+          );
+        })}
+      </ul>
 
       <p className="reel-player__cta">
         English · Français · Español → <a href="/pricing">https://resumora.net/pricing</a>

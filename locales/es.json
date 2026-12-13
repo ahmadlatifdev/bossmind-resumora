@@ -610,5 +610,13 @@
   "nav.createResume": "Crear mi currículum",
   "nav.dashboard": "Panel",
   "footer.privacy": "Política de privacidad",
-  "footer.terms": "Términos del servicio"
+  "footer.terms": "Términos del servicio",
+  "reels.title": "Reels de Resumora",
+  "reels.langAria": "Elegir el idioma de los reels",
+  "reels.someUnavailable": "Algunos reels no están disponibles en todos los idiomas — consulta las versiones disponibles en cada reel.",
+  "reels.notAvailable": "Este reel no está disponible en {lang}.",
+  "reels.availableIn": "Disponible en:",
+  "reels.embeddedUnavailable": "La reproducción integrada no está disponible para este reel. Míralo en Facebook.",
+  "reels.transcriptToggle": "Mostrar transcripción",
+  "reels.watchOnFacebook": "Ver en Facebook"
 }

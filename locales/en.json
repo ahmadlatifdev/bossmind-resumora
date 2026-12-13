@@ -758,5 +758,13 @@
   "nav.createResume": "Create Resume",
   "nav.dashboard": "Dashboard",
   "footer.privacy": "Privacy Policy",
-  "footer.terms": "Terms of Service"
+  "footer.terms": "Terms of Service",
+  "reels.title": "Resumora Reels",
+  "reels.langAria": "Choose a reel language",
+  "reels.someUnavailable": "Some reels are not available in every language — see each reel for the available versions.",
+  "reels.notAvailable": "This reel is not available in {lang}.",
+  "reels.availableIn": "Available in:",
+  "reels.embeddedUnavailable": "Embedded playback is unavailable for this reel. Watch it on Facebook.",
+  "reels.transcriptToggle": "Show transcript",
+  "reels.watchOnFacebook": "Watch on Facebook"
 }
