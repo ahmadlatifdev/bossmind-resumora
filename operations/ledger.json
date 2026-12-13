@@ -122,12 +122,12 @@
     "redeploy instagramOauthCallback for config consistency"
   ],
   "reconciliation": {
-    "lastRun": "2026-12-12T17:14:51-05:00",
+    "lastRun": "2026-12-12T20:38:08-05:00",
     "state": "drift",
     "unmatchedDeployments": [
-      "instagramOauthLogin@(unreachable)",
-      "instagramOauthCallback@(unreachable)"
+      "instagramOauthCallback@instagramoauthcallback-00003-buj"
     ],
+    "blockedDeployments": [],
     "unresolvedErrors": [
       "incident-2026-12-12-instagram-callback-config-drift",
       "incident-2026-12-10-ci-deploy-failure",
