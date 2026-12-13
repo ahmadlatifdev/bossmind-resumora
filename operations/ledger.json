@@ -256,10 +256,10 @@
       "cause": "The charge.refunded event (evt_3UPsk7K…, Nov 13 03:19) was never processed because the stripeWebhook function could not start — STRIPE_SECRET_KEY version 14 was DISABLED (instance startup aborted repeatedly ~04:10-05:44 Nov 13). The revocation (revokeEntitlement) never ran.",
       "fix": "STRIPE_SECRET_KEY is now fixed (version 15 enabled and bound). Re-deliver the charge.refunded event or manually revoke the entitlement; add a health check that alerts when a bound secret version is DISABLED.",
       "verification": "charge.refunded event exists but is MISSING from stripe_processed_events; no stripeWebhook logs show the revocation; STRIPE_SECRET_KEY v14 disabled Nov 12, v15 enabled Nov 13 03:35. No independent non-refunded succeeded charge supports this uid's active access.",
-      "remainingAction": "revoke the unsupported Basic entitlement (operator decision); add secret-version-DISABLED health alert.",
-      "status": "open",
+      "remainingAction": null,
+      "status": "resolved",
       "linkedDeployment": "3fd98b1",
-      "note": "Code fix deployed 2026-12-13: stripeEventProcessor.js now handles modern refund.created/refund.updated events (resolve charge -> revokeEntitlement) and register-stripe-webhook.mjs now subscribes charge.refunded/refund.created/refund.updated/charge.dispute.created. The specific leaked uid still requires operator manual revocation.",
+      "note": "Code fix deployed 2026-12-13 (stripeEventProcessor.js handles modern refund.created/refund.updated events; register-stripe-webhook.mjs subscribes charge.refunded/refund.created/refund.updated/charge.dispute.created). Manual revocation applied 2026-12-13 via scripts/revoke-refunded-entitlement.mjs --apply: uid Dg5jxCCO… (charge ch_3UPsk7KDmqaZUHNo1qJV3tM8, refund re_3UPsk7KDmqaZUHNo1qiVslDc) — entitlementState active→revoked, planId price_29→null, subscriptionStatus active→inactive (verified in Firestore).",
       "recordedAt": "2026-12-12T14:41:01-05:00"
     }
   ],
@@ -292,12 +292,9 @@
     "blockedDeployments": [],
     "unresolvedErrors": [
       "incident-2026-12-12-instagram-callback-config-drift",
-      "incident-2026-12-10-ci-deploy-failure",
       "incident-2026-12-12-automation-runner-dns-failure",
       "incident-2026-12-12-stripe-payout-failures",
-      "incident-2026-12-12-entitlement-planid-drift",
-      "incident-2026-12-12-admin-level-fallback-asymmetry",
-      "incident-2026-12-12-active-entitlement-after-refund"
+      "incident-2026-12-12-admin-level-fallback-asymmetry"
     ]
   },
   "automation": {

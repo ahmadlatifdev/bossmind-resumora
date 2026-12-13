@@ -15,8 +15,12 @@ const LOCALE_CURRENCY = {
 
 function resolveCurrency({ locale, country, fallback = 'usd' }) {
   // Prices are USD-only: syncPlansToStripe provisions a single 'usd' price per plan.
-  // Forcing USD globally prevents a Stripe currency-mismatch error for non-US buyers
-  // (locale/country heuristics are reserved until multi-currency prices exist).
+  // Forcing USD globally prevents a Stripe currency-mismatch error for non-US buyers.
+  // TODO(multi-currency): provision native CAD/EUR/GBP Stripe Prices (one per plan
+  //   per currency via syncPlansToStripe) and map locale/country here so global
+  //   buyers are charged in their local currency. Deliberately deferred — the
+  //   platform intentionally stays USD-only for now, and Stripe converts on the
+  //   customer's card. Revisit after tax registrations are live in each market.
   return 'usd';
 }
 
