@@ -123,10 +123,10 @@
       "symptom": "Deploy to Production workflow failed at the 'Deploy hosting + functions' step (exit code 2) on push of the pricing fix (commit 7252654).",
       "cause": "R2 secret/non-secret env overlap in secureAssetUrl — firebase-tools deploy fails with HTTP 400 (Secret environment variable overlaps non secret environment variable: R2_ACCOUNT_ID). NOT a GCP policy / WIF auth issue.",
       "fix": "Remove R2_ACCOUNT_ID / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY from the root .env (they belong in Secret Manager via defineSecret); harden loadEnvFiles() so secrets never load from the root .env; drop --force from the CI deploy so drift functions are not deleted.",
-      "verification": "Manual hosting deploy succeeded 2026-12-11 (live version 32b9b8033e2f61c8); CI functions update failed only on secureAssetUrl with the R2_ACCOUNT_ID overlap error.",
-      "remainingAction": "verify CI deploy succeeds after the R2 env-overlap fix + targeted deploy.",
-      "status": "open",
-      "linkedDeployment": null,
+      "verification": "CI deploy succeeded 2026-12-13 (run 49122125052): all 73 functions deployed (secureAssetUrl recreated secrets-only; sendChatMessage carries advanced EN/FR/ES support routing). Root cause chain: (1) R2 creds existed as stale non-secret env vars on the live secureasseturl service + its gcf-artifacts image was GC'd; (2) firebase-tools could not migrate them to defineSecret secrets. Fixed by deleting the stale function so firebase-tools recreated it secrets-only.",
+      "remainingAction": null,
+      "status": "resolved",
+      "linkedDeployment": "f9fa73b",
       "recordedAt": "2026-12-12T13:53:32-05:00"
     },
     {
