@@ -214,9 +214,9 @@
       "cause": "Older checkout sessions put the Stripe price ID in metadata.planId; the current checkoutPricing.js uses plan names. Downstream plan-mapping may not recognize legacy price IDs.",
       "fix": "Normalize planId on read/write (canonicalizePlanId: price_29->basic, price_49->balanced, price_79->professional, price_110->advanced) in lib/checkoutPricing.js, applied in index.js getPlanId + serviceDelivery.js resolveTotalMilestones. Add a downgrade guard in stripeEventProcessor.js handleCheckoutSessionCompleted (PLAN_RANK; lower tier never overwrites higher tier). NOTE: proposed Pro restoration WITHDRAWN — full-ID Stripe reconciliation showed the US$49 charge FAILED (PI canceled, session unpaid) and the US$29 charge was refunded; no qualifying Pro purchase exists.",
       "verification": "Resolver treats legacy price IDs as unknown: resolveTotalMilestones('price_49')=2 (Basic) not 3 (Pro); getMaxDownloads('price_29')=5 default not 3 (Basic); hasLuxuryPdfAccess('price_49')=false (loses Pro). Precedence rule = last paid session overwrites planId (stripeEventProcessor.js handleCheckoutSessionCompleted tx.set merge, no downgrade guard). Tested in tests/entitlement-legacy-price.test.mjs (8/8 pass).",
-      "remainingAction": "deploy the fixed functions to production (normalization + downgrade guard). Active-entitlement-after-refund is tracked separately in incident-2026-12-12-active-entitlement-after-refund.",
-      "status": "open",
-      "linkedDeployment": null,
+      "remainingAction": null,
+      "status": "resolved",
+      "linkedDeployment": "3fd98b1",
       "recordedAt": "2026-12-12T14:06:01-05:00"
     },
     {
@@ -240,7 +240,8 @@
       "verification": "charge.refunded event exists but is MISSING from stripe_processed_events; no stripeWebhook logs show the revocation; STRIPE_SECRET_KEY v14 disabled Nov 12, v15 enabled Nov 13 03:35. No independent non-refunded succeeded charge supports this uid's active access.",
       "remainingAction": "revoke the unsupported Basic entitlement (operator decision); add secret-version-DISABLED health alert.",
       "status": "open",
-      "linkedDeployment": null,
+      "linkedDeployment": "3fd98b1",
+      "note": "Code fix deployed 2026-12-13: stripeEventProcessor.js now handles modern refund.created/refund.updated events (resolve charge -> revokeEntitlement) and register-stripe-webhook.mjs now subscribes charge.refunded/refund.created/refund.updated/charge.dispute.created. The specific leaked uid still requires operator manual revocation.",
       "recordedAt": "2026-12-12T14:41:01-05:00"
     }
   ],
