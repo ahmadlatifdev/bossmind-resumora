@@ -28,14 +28,24 @@ jobs:
           service_account: "gh-oidc-sa@resumora-live.iam.gserviceaccount.com"
 
       - name: Reconcile ledger against production (read-only + status write)
+        id: reconcile
         env:
           DEPLOY_NOTIFY_WEBHOOK: ${{ secrets.DEPLOY_NOTIFY_WEBHOOK }}
         run: node scripts/reconcile-deployments.mjs instagramOauthLogin instagramOauthCallback
 
+      # Persist the reconciliation status whether the reconcile step succeeded or
+      # failed (a blocked lookup exits 1 but still writes the ledger), as long as
+      # it actually ran (not skipped/cancelled) and the ledger changed. The run
+      # stays failed when reconcile failed — this step only records the evidence.
       - name: Commit reconciliation status
+        if: ${{ always() && (steps.reconcile.outcome == 'success' || steps.reconcile.outcome == 'failure') }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add operations/ledger.json
-          git commit -m "ops: reconcile operations ledger [skip ci]" || echo "nothing to commit"
-          git push
+          if git diff --quiet -- operations/ledger.json; then
+            echo "operations/ledger.json unchanged — nothing to commit"
+          else
+            git add operations/ledger.json
+            git commit -m "ops: reconcile operations ledger [skip ci]"
+            git push
+          fi
