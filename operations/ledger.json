@@ -11,7 +11,9 @@
       "gitCommit": "c8d09f8aa8172e002898403c80f6dc0ae20b2fd0",
       "deployMethod": "firebase-cli",
       "revision": "instagramoauthlogin-00005-yah",
-      "services": ["instagramOauthLogin"],
+      "services": [
+        "instagramOauthLogin"
+      ],
       "config": {
         "META_APP_ID": "2667063943813628",
         "IG_CONFIG_ID": "4628667120731059"
@@ -156,15 +158,20 @@
     "redeploy instagramOauthCallback for config consistency"
   ],
   "reconciliation": {
-    "lastRun": "2026-12-12T20:38:08-05:00",
+    "lastRun": "2026-12-12T21:34:58-05:00",
     "state": "drift",
-    "unmatchedDeployments": ["instagramOauthCallback@instagramoauthcallback-00003-buj"],
+    "unmatchedDeployments": [
+      "instagramOauthCallback@instagramoauthcallback-00003-buj"
+    ],
     "blockedDeployments": [],
     "unresolvedErrors": [
       "incident-2026-12-12-instagram-callback-config-drift",
       "incident-2026-12-10-ci-deploy-failure",
       "incident-2026-12-12-automation-runner-dns-failure",
-      "incident-2026-12-12-stripe-payout-failures"
+      "incident-2026-12-12-stripe-payout-failures",
+      "incident-2026-12-12-entitlement-planid-drift",
+      "incident-2026-12-12-admin-level-fallback-asymmetry",
+      "incident-2026-12-12-active-entitlement-after-refund"
     ]
   },
   "automation": {
@@ -180,8 +187,14 @@
   "seoStatus": {
     "sitemap": "accepted (read successfully)",
     "discoveredPages": 10,
-    "submittedForIndexing": ["https://resumora.net/fr/pricing", "https://resumora.net/es/pricing"],
-    "pendingIndexing": ["https://resumora.net/fr/pricing", "https://resumora.net/es/pricing"],
+    "submittedForIndexing": [
+      "https://resumora.net/fr/pricing",
+      "https://resumora.net/es/pricing"
+    ],
+    "pendingIndexing": [
+      "https://resumora.net/fr/pricing",
+      "https://resumora.net/es/pricing"
+    ],
     "recordedAt": "2026-12-12T00:00:00-05:00"
   }
 }
