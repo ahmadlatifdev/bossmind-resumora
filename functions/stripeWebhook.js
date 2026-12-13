@@ -10,8 +10,6 @@ const { stripeWebhookSecrets, getStripeClient } = require('./lib/stripeSecrets')
 function loadEnvFiles() {
   try {
     require('dotenv').config({ path: path.join(__dirname, '.env') });
-    require('dotenv').config({ path: path.join(__dirname, '..', '.env.local') });
-    require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
   } catch (_) {
     /* optional */
   }

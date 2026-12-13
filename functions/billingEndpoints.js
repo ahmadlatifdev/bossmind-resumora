@@ -22,8 +22,6 @@ const CLIENT_REFUND_RATE = 0.33;
 function loadEnvFiles() {
   try {
     require('dotenv').config({ path: path.join(__dirname, '.env') });
-    require('dotenv').config({ path: path.join(__dirname, '..', '.env.local') });
-    require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
   } catch (_) {
     /* optional */
   }

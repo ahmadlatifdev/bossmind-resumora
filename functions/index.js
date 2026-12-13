@@ -47,9 +47,10 @@ const SECRET_ENV_KEYS = [
 
 function loadEnvFiles() {
   try {
+    // Load ONLY functions/.env for local dev. Never load the repo-root .env —
+    // it holds defineSecret() values and would surface as non-secret env vars,
+    // colliding with the secret binding at deploy time (Cloud Run HTTP 400).
     require('dotenv').config({ path: path.join(__dirname, '.env') });
-    require('dotenv').config({ path: path.join(__dirname, '..', '.env.local') });
-    require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
     // Purge any secret keys a dotenv file may have loaded so they never leak as
     // non-secret env vars into the deployed Cloud Run service.
     for (const key of SECRET_ENV_KEYS) {
