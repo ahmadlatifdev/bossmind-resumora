@@ -108,6 +108,24 @@
       },
       "rollbackReference": "workflow run 49127181794",
       "note": "CI deploy (hosting + functions) from refs/heads/main"
+    },
+    {
+      "id": "hosting+functions@3fd98b16d40910b17aac1aafcc136bf08c7f26c9",
+      "recordedAt": "2026-12-13T10:40:08-05:00",
+      "timestampToronto": "2026-12-13T10:40:08-05:00",
+      "environment": "resumora-live",
+      "gitCommit": "3fd98b16d40910b17aac1aafcc136bf08c7f26c9",
+      "deployMethod": "ci",
+      "revision": "3fd98b16d40910b17aac1aafcc136bf08c7f26c9",
+      "services": ["hosting", "functions"],
+      "config": {},
+      "verification": {
+        "status": "Deployed",
+        "checks": [],
+        "pending": []
+      },
+      "rollbackReference": "workflow run 49128525728",
+      "note": "CI deploy (hosting + functions) from refs/heads/main"
     }
   ],
   "incidents": [
