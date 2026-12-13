@@ -35,10 +35,11 @@ jobs:
 
       # Persist the reconciliation status whether the reconcile step succeeded or
       # failed (a blocked lookup exits 1 but still writes the ledger), as long as
-      # it actually ran (not skipped/cancelled) and the ledger changed. The run
+      # it actually ran and the ledger changed. !cancelled() explicitly excludes
+      # canceled runs (always() would also be true after cancellation). The run
       # stays failed when reconcile failed — this step only records the evidence.
       - name: Commit reconciliation status
-        if: ${{ always() && (steps.reconcile.outcome == 'success' || steps.reconcile.outcome == 'failure') }}
+        if: ${{ !cancelled() && (steps.reconcile.outcome == 'success' || steps.reconcile.outcome == 'failure') }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
