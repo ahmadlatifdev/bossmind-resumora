@@ -9,6 +9,7 @@
  * list so the CI never deletes "drift" functions (e.g. bossmindMemoryWorker).
  */
 'use strict';
+// Final deploy trigger: re-run deploy-prod.yml after the Secret Manager IAM fix.
 const fs = require('node:fs');
 const path = require('node:path');
 
