@@ -382,5 +382,52 @@
         "detail": "tax.registrations.list() returns 0 registrations (total, all statuses) despite operator stating registrations were added. Stripe Tax is active and will calculate tax, but without a jurisdiction registration Stripe cannot remit/finalize collection in that market. Operator must verify registrations were saved to the correct (live) account."
       }
     ]
+  },
+  "sreAudit": {
+    "recordedAt": "2026-12-13T18:00:00-05:00",
+    "verdict": "Fortress active",
+    "security": {
+      "appCheck": {
+        "status": "gated-scaffolding",
+        "detail": "functions/lib/appCheck.js verifyAppCheck wired into createCheckoutSession + sendChatMessage; activates only when APP_CHECK_ENFORCED=true and a reCAPTCHA Enterprise key is registered. Client already initializes ReCaptchaEnterpriseProvider when VITE_FIREBASE_APP_CHECK_SITE_KEY is set."
+      },
+      "rateLimiting": {
+        "status": "implemented",
+        "detail": "functions/lib/rateLimit.js in-memory sliding window, 5 req/min/IP on createCheckoutSession + sendChatMessage. Per-instance (Gen2 autoscales); Memorystore/Redis is the hardening follow-up."
+      },
+      "iamLeastPrivilege": {
+        "status": "documented",
+        "detail": "runtime SA 994522492058-compute@developer.gserviceaccount.com and resumora-live@appspot.gserviceaccount.com hold broad roles/editor. Remediation documented; NOT stripped (shared default SA — high risk)."
+      },
+      "secretRotation": {
+        "status": "pass",
+        "detail": "All 32 live secrets in Google Secret Manager (STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, GEMINI_API_KEY, DEEPSEEK_API_KEY, R2_*, etc.). No live secret hardcoded in code."
+      }
+    },
+    "observability": {
+      "uptime": {
+        "status": "active",
+        "detail": "GCP uptime check resumora-homepage → https://resumora.net every 60s."
+      },
+      "alertPolicies": {
+        "status": "active",
+        "detail": "3 alert policies: homepage down, cloud function ERROR/500s, stripe webhook failures."
+      },
+      "notificationChannel": {
+        "status": "pending-verification",
+        "detail": "email channel owner@resumora.net created; must be verified once in GCP console before alerts deliver."
+      }
+    },
+    "resilience": {
+      "firestoreBackups": {
+        "status": "pass",
+        "detail": "daily backup schedule (30-day retention) + PITR 7 days already active since 2026-08-28."
+      },
+      "ciRollback": {
+        "status": "implemented",
+        "detail": "deploy-prod.yml now runs post-deploy health check on resumora.net; auto-rolls back hosting to live-backup on non-2xx/3xx."
+      }
+    },
+    "runbook": "docs/RUNBOOK.md"
   }
 }

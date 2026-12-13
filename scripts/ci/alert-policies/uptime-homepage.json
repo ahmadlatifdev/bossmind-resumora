@@ -1,0 +1,27 @@
+{
+  "displayName": "Resumora homepage down (uptime)",
+  "combiner": "OR",
+  "conditions": [
+    {
+      "displayName": "Uptime check failing for resumora.net",
+      "conditionThreshold": {
+        "filter": "metric.type=\"monitoring.googleapis.com/uptime_check/check_passed\" AND resource.type=\"uptime_url\" AND resource.label.host=\"resumora.net\"",
+        "comparison": "COMPARISON_LT",
+        "thresholdValue": 1,
+        "duration": "60s",
+        "trigger": { "count": 1 },
+        "aggregations": [
+          {
+            "alignmentPeriod": "60s",
+            "perSeriesAligner": "ALIGN_NEXT_OLDER"
+          }
+        ]
+      }
+    }
+  ],
+  "notificationChannels": ["projects/resumora-live/notificationChannels/14604678473935813478"],
+  "documentation": {
+    "content": "resumora.net uptime check failed. See https://console.cloud.google.com/monitoring/uptime",
+    "mimeType": "text/markdown"
+  }
+}

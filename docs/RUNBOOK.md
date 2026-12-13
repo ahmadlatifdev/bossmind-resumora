@@ -1,0 +1,109 @@
+# Resumora.net — SRE Runbook
+
+Quick reference for keeping resumora.net safe, up, and earning. Last updated: 2026-12-13.
+
+---
+
+## 1. If the site goes down
+
+1. **Check the uptime alert** — you should receive an email from `owner@resumora.net` (GCP Monitoring) titled _"Resumora homepage down (uptime)"_.
+2. **Confirm manually** in a browser or terminal:
+   ```
+   curl -I https://resumora.net/
+   ```
+   A healthy response is HTTP `200` (or a `301/302` redirect to the SPA).
+3. **Look at the deploy history** — if a deploy just ran, it may have broken hosting:
+   ```
+   gh run list --workflow="Deploy to Production" --limit 5
+   ```
+4. **Check the Firebase Hosting console** — https://console.firebase.google.com/project/resumora-live/hosting — to see the live release and roll back manually if needed.
+5. **Last-resort automated rollback** (from a local checkout with Firebase auth):
+   ```
+   npx firebase-tools hosting:clone client-resumora-live:live-backup client-resumora-live:live --project resumora-live
+   ```
+
+**Where the alert comes from:** GCP Uptime Check `resumora-homepage` (pings https://resumora.net every 1 minute). Console: https://console.cloud.google.com/monitoring/uptime?project=resumora-live
+
+---
+
+## 2. How to check if Stripe webhooks are failing
+
+A failed webhook usually means **a customer paid but didn't get access**. Check this first.
+
+1. **Stripe Dashboard → Developers → Webhooks → "Resumora" endpoint** (https://dashboard.stripe.com/webhooks) — look at the delivery/response rate and any recent `4xx`/`5xx` responses.
+2. **Alert email** — GCP policy _"Stripe webhook failures"_ fires on `stripewebhook` ERROR logs.
+3. **View the function logs directly**:
+   ```
+   gcloud functions logs read stripeWebhook --gen2 --region us-central1 --project resumora-live --limit 50
+   ```
+   Look for `signature verification failed`, `failed to mark active`, or `unhandled processing error`.
+4. **Re-deliver a stuck event** — in the Stripe webhooks UI, click the failed event → _"Resend"_. The handler is idempotent (Firestore `stripe_processed_events` dedupe), so re-delivery is safe.
+5. **Verify fulfillment landed** — check the user doc:
+   ```
+   gcloud functions logs read createCheckoutSession --gen2 --region us-central1 --project resumora-live --limit 50
+   ```
+   Or query Firestore directly for the customer's `users/{uid}` document (`entitlementState`, `planId`, `subscriptionStatus`).
+
+**Alert console:** https://console.cloud.google.com/monitoring/alerting/policies?project=resumora-live
+
+---
+
+## 3. How to manually trigger a database backup
+
+Firestore already has **automated daily backups** (30-day retention) plus **point-in-time recovery (PITR, 7 days)**. Manual backups are optional but useful before a risky change.
+
+**Manual backup (one-off):**
+
+```
+gcloud firestore export gs://resumora-live-backups/YYYY-MM-DD-manual --database="(default)" --project resumora-live
+```
+
+(Substitute a real backup bucket + date; the export goes to Cloud Storage.)
+
+**Verify scheduled backups exist:**
+
+```
+gcloud firestore backups schedules list --database="(default)" --project resumora-live
+gcloud firestore backups list --database="(default)" --project resumora-live
+```
+
+**Restore from a backup** (creates a NEW database — do not overwrite `(default)` blindly):
+
+```
+gcloud firestore databases create --type=firestore-native --backup=<BACKUP_NAME> --database=<new-db-name> --project resumora-live
+```
+
+Console: https://console.cloud.google.com/firestore/databases?project=resumora-live
+
+---
+
+## 4. Security & abuse quick checks
+
+| Concern                             | What to do                                                                                                                                                                                                                                                                                                                                                    |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Rate limiting**                   | `createCheckoutSession` and `sendChatMessage` are rate-limited to 5 req/min/IP (in-memory per instance). To raise/lower, edit `functions/lib/rateLimit.js` or the `{ max, windowMs }` in `functions/index.js`.                                                                                                                                                |
+| **App Check (bot blocking)**        | Currently **gated off** (client-only). To fully enable: (1) Firebase Console → App Check → register a reCAPTCHA Enterprise app; (2) build with `VITE_FIREBASE_APP_CHECK_SITE_KEY`; (3) deploy functions with `APP_CHECK_ENFORCED=true`. Code is already wired in `functions/lib/appCheck.js`.                                                                 |
+| **Secrets**                         | All live keys (Stripe, Gemini, DeepSeek, R2, etc.) live in **Google Secret Manager** — never in code. Console: https://console.cloud.google.com/security/secret-manager?project=resumora-live                                                                                                                                                                 |
+| **IAM least-privilege (open item)** | The default compute SA `994522492058-compute@developer.gserviceaccount.com` and `resumora-live@appspot.gserviceaccount.com` still hold broad `roles/editor`. Recommended remediation is documented in `operations/ledger.json` (`sreAudit.iamFindings`). Do **not** strip roles without a coordinated cutover — it can break transcoding/storage/AI services. |
+
+---
+
+## 5. Monitoring / alerting map
+
+| Alert                           | Trigger                                             | Destination        |
+| ------------------------------- | --------------------------------------------------- | ------------------ |
+| Resumora homepage down (uptime) | Uptime check fails (1-min checks)                   | owner@resumora.net |
+| Cloud Function errors / 500s    | Any runtime ERROR/CRITICAL log from Cloud Functions | owner@resumora.net |
+| Stripe webhook failures         | stripewebhook ERROR logs                            | owner@resumora.net |
+
+**⚠️ Action required:** the alert email channel `owner@resumora.net` must be **verified once** (GCP sends a confirmation link to that address the first time). Without verification, no alerts will be delivered. Verify at: https://console.cloud.google.com/monitoring/alerting → Notification channels.
+
+---
+
+## 6. CI/CD safety net
+
+- Every push to `main` that changes deployable files runs **"Deploy to Production"**.
+- It runs a **post-deploy health check** on https://resumora.net/. If it returns a non-2xx/3xx after 5 attempts, it **auto-rolls back hosting** to the `live-backup` channel.
+- The deploy is **targeted** (never deletes drift functions like `bossmindMemoryWorker`).
+
+View runs: `gh run list --workflow="Deploy to Production"`

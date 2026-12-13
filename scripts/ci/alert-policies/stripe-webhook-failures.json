@@ -1,0 +1,20 @@
+{
+  "displayName": "Stripe webhook failures",
+  "combiner": "OR",
+  "conditions": [
+    {
+      "displayName": "stripeWebhook signature/processing errors",
+      "conditionMatchedLog": {
+        "filter": "resource.type=\"cloud_function\" AND resource.labels.function_name=\"stripewebhook\" AND severity>=ERROR"
+      }
+    }
+  ],
+  "notificationChannels": ["projects/resumora-live/notificationChannels/14604678473935813478"],
+  "alertStrategy": {
+    "notificationRateLimit": { "period": "300s" }
+  },
+  "documentation": {
+    "content": "stripeWebhook reported an error — a customer may have paid without receiving access. Check Stripe dashboard → Webhooks and the function logs immediately.",
+    "mimeType": "text/markdown"
+  }
+}

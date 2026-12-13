@@ -10,6 +10,8 @@ const { defineSecret } = require('firebase-functions/params');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
 const { getStorage } = require('firebase-admin/storage');
+const { rateLimit } = require('./lib/rateLimit');
+const { verifyAppCheck } = require('./lib/appCheck');
 
 initializeApp();
 const db = getFirestore();
@@ -230,6 +232,18 @@ exports.createCheckoutSession = onRequest(
     }
     if (req.method !== 'POST') {
       res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+
+    // Rate limit: 5 req/min/IP (DDoS / scripted-abuse guard).
+    if (!rateLimit('checkout', req, { max: 5, windowMs: 60_000 })) {
+      res.status(429).json({ error: 'Too many requests. Please try again shortly.' });
+      return;
+    }
+    // App Check (gated): verify reCAPTCHA Enterprise token when enforced.
+    const appCheck = await verifyAppCheck(req);
+    if (!appCheck.ok) {
+      res.status(403).json({ error: 'App Check verification failed.' });
       return;
     }
 
@@ -786,6 +800,17 @@ exports.sendChatMessage = onRequest(
     }
     if (req.method !== 'POST') {
       res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+    // Rate limit: 5 req/min/IP (DDoS / scripted-abuse guard).
+    if (!rateLimit('chat', req, { max: 5, windowMs: 60_000 })) {
+      res.status(429).json({ error: 'Too many requests. Please try again shortly.' });
+      return;
+    }
+    // App Check (gated): verify reCAPTCHA Enterprise token when enforced.
+    const appCheck = await verifyAppCheck(req);
+    if (!appCheck.ok) {
+      res.status(403).json({ error: 'App Check verification failed.' });
       return;
     }
     try {

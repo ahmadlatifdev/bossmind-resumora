@@ -99,6 +99,28 @@ jobs:
           echo "Deploying: $ONLY"
           npx firebase-tools deploy --only "$ONLY" --project $PROJECT_ID --non-interactive
 
+      - name: Post-deploy health check (resumora.net)
+        id: health
+        run: |
+          for i in 1 2 3 4 5; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 https://resumora.net/ || echo "000")
+            echo "health check attempt $i: HTTP $code"
+            if [ "$code" = "200" ] || [ "$code" = "301" ] || [ "$code" = "302" ]; then
+              echo "HEALTH_OK=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "HEALTH_OK=false" >> "$GITHUB_OUTPUT"
+          echo "Post-deploy health check FAILED — https://resumora.net/ did not return 2xx/3xx"
+          exit 1
+
+      - name: Rollback hosting to last-known-good
+        if: failure() && steps.health.outcome == 'failure'
+        run: |
+          echo "Rolling back hosting live channel to live-backup snapshot…"
+          node scripts/ci/rollback-hosting-live.mjs
+
       - name: Record deployment in operations ledger
         if: success()
         run: |
@@ -112,7 +134,7 @@ jobs:
               gitCommit: process.env.GITHUB_SHA,
               method: "ci",
               status: "Deployed",
-              checks: [],
+              checks: ["post_deploy_health_check_pass"],
               pending: [],
               rollbackReference: "workflow run " + process.env.GITHUB_RUN_ID,
               note: "CI deploy (hosting + functions) from " + process.env.GITHUB_REF
