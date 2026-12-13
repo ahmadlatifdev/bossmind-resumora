@@ -281,6 +281,18 @@
     },
     {
       "kind": "incident",
+      "id": "incident-2026-12-13-google-workspace-domain-lock",
+      "symptom": "Google Workspace refuses to register resumora.net — the domain is locked to a legacy/unknown account and the admin-lookup tool returns 404. Consequently owner@resumora.net does not exist, which broke the GCP alert notification channel.",
+      "cause": "resumora.net is held by a legacy/unknown Google Workspace account that the operator no longer controls. Google's domain-recovery process is required; this cannot be bypassed via API or CLI.",
+      "fix": "1) GCP alert channel re-routed to a working temporary address resumora.alerts@gmail.com (channel 14604678473935813478 updated via gcloud). 2) DNS preparation: scripts/add-google-txt-record.js written to auto-inject the Google verification TXT record via the Cloudflare API once Google Support provides it. NOTE: no Cloudflare DNS API token currently exists in env/Secret Manager — operator must provision one (Zone → DNS → Edit) before the script can run. 3) Domain recovery form submitted to Google.",
+      "verification": "gcloud beta monitoring channels list confirms email_address=resumora.alerts@gmail.com. DNS script syntax-verified and idempotent (upserts TXT, skips if identical exists). No DNS provider credentials present (checked CLOUDFLARE_/NAMECHEAP_/GODADDY_ env vars and Secret Manager — only Cloudflare R2 storage config exists, which is not a DNS token).",
+      "remainingAction": "Operator: (1) verify resumora.alerts@gmail.com in GCP Monitoring (confirmation email); (2) create a Cloudflare API token (Zone.DNS edit) and export as CLOUDFLARE_API_TOKEN; (3) when Google Support sends the TXT value, run scripts/add-google-txt-record.js; (4) after domain recovery, re-point the alert channel back to owner@resumora.net.",
+      "status": "open",
+      "linkedDeployment": null,
+      "recordedAt": "2026-12-13T19:30:00-05:00"
+    },
+    {
+      "kind": "incident",
       "id": "incident-2026-12-12-entitlement-planid-drift",
       "symptom": "Firestore entitlements for older purchases store planId as a Stripe price ID (e.g. 'price_29', 'price_49') instead of the current plan name ('basic'/'balanced'/'professional').",
       "cause": "Older checkout sessions put the Stripe price ID in metadata.planId; the current checkoutPricing.js uses plan names. Downstream plan-mapping may not recognize legacy price IDs.",
@@ -348,7 +360,8 @@
       "incident-2026-12-12-instagram-callback-config-drift",
       "incident-2026-12-12-automation-runner-dns-failure",
       "incident-2026-12-12-stripe-payout-failures",
-      "incident-2026-12-12-admin-level-fallback-asymmetry"
+      "incident-2026-12-12-admin-level-fallback-asymmetry",
+      "incident-2026-12-13-google-workspace-domain-lock"
     ]
   },
   "automation": {
