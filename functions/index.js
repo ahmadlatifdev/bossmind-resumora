@@ -50,11 +50,17 @@ function loadEnvFiles() {
     // Load ONLY functions/.env for local dev. Never load the repo-root .env —
     // it holds defineSecret() values and would surface as non-secret env vars,
     // colliding with the secret binding at deploy time (Cloud Run HTTP 400).
-    require('dotenv').config({ path: path.join(__dirname, '.env') });
-    // Purge any secret keys a dotenv file may have loaded so they never leak as
-    // non-secret env vars into the deployed Cloud Run service.
+    const result = require('dotenv').config({ path: path.join(__dirname, '.env') });
+    // Purge secret keys ONLY if the local dotenv file actually provided them.
+    // In production there is no functions/.env, so `parsed` is empty and the
+    // live Secret Manager values mounted into process.env by Cloud Run are
+    // left intact (purging them here broke checkout: "STRIPE_SECRET_KEY is not
+    // configured").
+    const parsed = (result && result.parsed) || {};
     for (const key of SECRET_ENV_KEYS) {
-      delete process.env[key];
+      if (Object.prototype.hasOwnProperty.call(parsed, key)) {
+        delete process.env[key];
+      }
     }
   } catch (_) {
     /* optional */
