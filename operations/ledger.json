@@ -331,5 +331,56 @@
     "submittedForIndexing": ["https://resumora.net/fr/pricing", "https://resumora.net/es/pricing"],
     "pendingIndexing": ["https://resumora.net/fr/pricing", "https://resumora.net/es/pricing"],
     "recordedAt": "2026-12-12T00:00:00-05:00"
+  },
+  "globalReadinessAudit": {
+    "recordedAt": "2026-12-13T17:00:00-05:00",
+    "verdict": "GO (conditional — see taxRegistrations)",
+    "checks": [
+      {
+        "name": "live_stripe_keys",
+        "result": "pass",
+        "detail": "STRIPE_SECRET_KEY prefix sk_live_51TU (version 15, enabled); account acct_1TUyUbKDmqaZUHNo charges_enabled=true payouts_enabled=true"
+      },
+      {
+        "name": "stripe_tax_active",
+        "result": "pass",
+        "detail": "automatic_tax.enabled=true on buildOptimizedCheckoutParams; tax.settings status=active, livemode=true, head_office Oakville ON CA"
+      },
+      {
+        "name": "customer_update_gating",
+        "result": "pass",
+        "detail": "customer_update.address=auto attached only when a real customer object is passed (Stripe rejects it for guest checkout — verified live)"
+      },
+      {
+        "name": "webhook_hmac",
+        "result": "pass",
+        "detail": "stripeWebhook.js constructEvent(req.rawBody, sig, webhookSecret); 400 on missing/invalid signature"
+      },
+      {
+        "name": "e2e_fulfillment_revocation",
+        "result": "pass",
+        "detail": "mock E2E (no real money): Basic/Pro/Business grant + revoke 3/3 PASS; test UID cleaned up"
+      },
+      {
+        "name": "support_routing",
+        "result": "pass",
+        "detail": "ADVANCED_SUPPORT_ROUTING en/fr/es live; resolveSupportEmail(planId, lang) in supportResponses.js + supportTeam.js (server) and chatFaq.js + ClientChat.tsx (client)"
+      },
+      {
+        "name": "deployment_health",
+        "result": "pass",
+        "detail": "latest CI run 49133258629 success, 73/73 functions deployed; 0 runtime ERROR/CRITICAL entries in stripeWebhook/createCheckoutSession/sendChatMessage logs"
+      },
+      {
+        "name": "multi_currency_todo",
+        "result": "pass",
+        "detail": "TODO(multi-currency) comment present in resolveCurrency(); USD-only by design, Stripe converts on card"
+      },
+      {
+        "name": "tax_registrations",
+        "result": "warn",
+        "detail": "tax.registrations.list() returns 0 registrations (total, all statuses) despite operator stating registrations were added. Stripe Tax is active and will calculate tax, but without a jurisdiction registration Stripe cannot remit/finalize collection in that market. Operator must verify registrations were saved to the correct (live) account."
+      }
+    ]
   }
 }
