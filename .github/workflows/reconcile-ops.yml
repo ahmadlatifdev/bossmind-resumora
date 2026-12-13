@@ -4,7 +4,7 @@ on:
   schedule:
     # Hourly at :15 — catches direct Firebase / Cloud Run deployments that
     # bypassed both the CI and PowerShell recording paths.
-    - cron: '15 * * * *'
+    - cron: '25 * * * *'
   workflow_dispatch: {}
 
 # contents: write lets the job persist the reconciliation status + any drift.
@@ -28,19 +28,33 @@ jobs:
           service_account: "gh-oidc-sa@resumora-live.iam.gserviceaccount.com"
 
       - name: Reconcile ledger against production (read-only + status write)
+        id: reconcile
         env:
           DEPLOY_NOTIFY_WEBHOOK: ${{ secrets.DEPLOY_NOTIFY_WEBHOOK }}
         run: node scripts/reconcile-deployments.mjs instagramOauthLogin instagramOauthCallback
 
+<<<<<<< HEAD
       - name: Check secret-version health (metadata-only, alerts on DISABLED)
         env:
           DEPLOY_NOTIFY_WEBHOOK: ${{ secrets.DEPLOY_NOTIFY_WEBHOOK }}
         run: node scripts/check-secret-version-health.mjs
 
+=======
+      # Persist the reconciliation status whether the reconcile step succeeded or
+      # failed (a blocked lookup exits 1 but still writes the ledger), as long as
+      # it actually ran and the ledger changed. !cancelled() explicitly excludes
+      # canceled runs (always() would also be true after cancellation). The run
+      # stays failed when reconcile failed — this step only records the evidence.
+>>>>>>> 511a439dd648309fb1c2c3e4df574a4bd4500707
       - name: Commit reconciliation status
+        if: ${{ !cancelled() && (steps.reconcile.outcome == 'success' || steps.reconcile.outcome == 'failure') }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add operations/ledger.json
-          git commit -m "ops: reconcile operations ledger [skip ci]" || echo "nothing to commit"
-          git push
+          if git diff --quiet -- operations/ledger.json; then
+            echo "operations/ledger.json unchanged — nothing to commit"
+          else
+            git add operations/ledger.json
+            git commit -m "ops: reconcile operations ledger [skip ci]"
+            git push
+          fi
