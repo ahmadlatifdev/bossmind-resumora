@@ -41,19 +41,20 @@ function buildOptimizedCheckoutParams(base, opts = {}) {
   const params = {
     ...base,
     allow_promotion_codes: base.allow_promotion_codes ?? true,
+    // automatic_tax drives VAT/GST collection: for guest checkout Stripe prompts
+    // for the customer's billing address at the hosted page (verified live:
+    // tax_status=requires_location_inputs), so no extra address params are needed.
     automatic_tax: { enabled: true },
     payment_method_options: {
       card: { request_three_d_secure: 'automatic' },
     },
   };
 
-  // Sync the billing address back to a Customer when one is present, so Stripe
-  // Tax has a persistent location for future invoices. Stripe rejects
-  // `customer_update` on guest checkout (no customer), so it is only attached
-  // when a `customer` or `customer_email` is passed. For guest sessions,
-  // `automatic_tax` already collects the billing address at checkout for
-  // accurate VAT/GST.
-  if (base.customer || base.customer_email) {
+  // `customer_update` persists the billing address back to an EXISTING Customer
+  // for accurate tax on future invoices. Stripe strictly requires a `customer`
+  // object (it rejects `customer_email` and even `customer_creation: 'always'`
+  // alone — verified live). Attach it only when a Customer is actually passed.
+  if (base.customer) {
     params.customer_update = { address: 'auto' };
   }
 
