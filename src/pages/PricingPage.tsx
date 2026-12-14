@@ -152,6 +152,7 @@ function PricingInner() {
   const [selectedPlanId, setSelectedPlanId] = useState(initialSelectedPlanId);
   const [busyPlanId, setBusyPlanId] = useState(null);
   const [error, setError] = useState('');
+  const [agreed, setAgreed] = useState(false);
   const [plans, setPlans] = useState(SERVICE_PLANS);
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
   const checkoutState = params.get('checkout');
@@ -235,6 +236,10 @@ function PricingInner() {
       return;
     }
     if (plan.comingSoon) return;
+    if (!agreed) {
+      setError(t(lang, 'legal.agreeRequired'));
+      return;
+    }
     setError('');
     handleSelect(plan.id);
     setBusyPlanId(plan.id);
@@ -312,10 +317,29 @@ function PricingInner() {
             <strong>{localize(selectedPlan.name, lang)}</strong>
             <span>{selectedPlan.priceLabel}</span>
           </div>
+          <label className="flex items-start gap-2 text-xs opacity-90 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={agreed}
+              onChange={(e) => setAgreed(e.target.checked)}
+              className="mt-0.5"
+              aria-required="true"
+            />
+            <span>
+              {t(lang, 'legal.agreeTerms')}{' '}
+              <a href="/terms" className="underline hover:text-[color:var(--color-gold)]">
+                {t(lang, 'footer.terms')}
+              </a>{' '}
+              &{' '}
+              <a href="/privacy" className="underline hover:text-[color:var(--color-gold)]">
+                {t(lang, 'footer.privacy')}
+              </a>
+            </span>
+          </label>
           <button
             type="button"
             className="pricing-sticky-bar__cta"
-            disabled={Boolean(busyPlanId) || Boolean(selectedPlan.comingSoon)}
+            disabled={Boolean(busyPlanId) || Boolean(selectedPlan.comingSoon) || !agreed}
             onClick={() => handleChoose(selectedPlan.id)}
           >
             {busyPlanId

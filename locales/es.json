@@ -619,5 +619,7 @@
   "reels.availableIn": "Disponible en:",
   "reels.embeddedUnavailable": "La reproducción integrada no está disponible para este reel. Míralo en Facebook.",
   "reels.transcriptToggle": "Mostrar transcripción",
-  "reels.watchOnFacebook": "Ver en Facebook"
+  "reels.watchOnFacebook": "Ver en Facebook",
+  "legal.agreeTerms": "Acepto los Términos del servicio y la Política de privacidad",
+  "legal.agreeRequired": "Debes aceptar los Términos del servicio y la Política de privacidad para continuar."
 }

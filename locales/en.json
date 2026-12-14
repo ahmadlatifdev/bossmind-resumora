@@ -767,5 +767,7 @@
   "reels.availableIn": "Available in:",
   "reels.embeddedUnavailable": "Embedded playback is unavailable for this reel. Watch it on Facebook.",
   "reels.transcriptToggle": "Show transcript",
-  "reels.watchOnFacebook": "Watch on Facebook"
+  "reels.watchOnFacebook": "Watch on Facebook",
+  "legal.agreeTerms": "I agree to the Terms of Service and Privacy Policy",
+  "legal.agreeRequired": "You must agree to the Terms of Service and Privacy Policy to continue."
 }

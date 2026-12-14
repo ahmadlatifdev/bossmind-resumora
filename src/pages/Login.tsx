@@ -50,6 +50,7 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [busy, setBusy] = useState(false);
+  const [agreed, setAgreed] = useState(false);
 
   const finish = () => navigate(from, { replace: true });
 
@@ -58,10 +59,19 @@ export default function LoginPage() {
     setAuthEmailLanguage(next);
   };
 
+  const requireConsent = (): boolean => {
+    if (mode === 'register' && !agreed) {
+      setError(t(lang, 'legal.agreeRequired'));
+      return false;
+    }
+    return true;
+  };
+
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
     setInfo('');
+    if (!requireConsent()) return;
     setBusy(true);
     try {
       if (mode === 'login') {
@@ -81,6 +91,7 @@ export default function LoginPage() {
   const onGoogle = async () => {
     setError('');
     setInfo('');
+    if (!requireConsent()) return;
     setBusy(true);
     try {
       await signInWithPopup(auth, new GoogleAuthProvider());
@@ -208,6 +219,27 @@ export default function LoginPage() {
                   {error}
                 </p>
               ) : null}
+              {mode === 'register' ? (
+                <label className="flex items-start gap-2 text-xs opacity-90 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={agreed}
+                    onChange={(e) => setAgreed(e.target.checked)}
+                    className="mt-0.5"
+                    aria-required="true"
+                  />
+                  <span>
+                    {t(lang, 'legal.agreeTerms')}{' '}
+                    <Link to="/terms" className="underline hover:text-[color:var(--color-gold)]">
+                      {t(lang, 'footer.terms')}
+                    </Link>{' '}
+                    &{' '}
+                    <Link to="/privacy" className="underline hover:text-[color:var(--color-gold)]">
+                      {t(lang, 'footer.privacy')}
+                    </Link>
+                  </span>
+                </label>
+              ) : null}
               <button
                 type="submit"
                 className="v6-cta w-full py-3 rounded-full font-bold"
@@ -235,6 +267,7 @@ export default function LoginPage() {
                 setShowReset(false);
                 setError('');
                 setInfo('');
+                setAgreed(false);
               }}
             >
               {mode === 'login' ? t(lang, 'auth.needAccount') : t(lang, 'auth.haveAccount')}

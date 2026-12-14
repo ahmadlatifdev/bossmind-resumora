@@ -56,6 +56,7 @@ function HomePage() {
   const { lang } = useLang();
   const { user } = useAuth();
   const [selectedStripePriceId, setSelectedStripePriceId] = useState<string | null>(null);
+  const [agreed, setAgreed] = useState(false);
 
   const handlePlanClick = (priceId: string) => {
     setSelectedStripePriceId(priceId);
@@ -81,6 +82,10 @@ function HomePage() {
     if (selectedStripePriceId === 'price_110') return;
     if (!selectedStripePriceId) {
       alert(t(lang, 'home.selectPlanFirst'));
+      return;
+    }
+    if (!agreed) {
+      alert(t(lang, 'legal.agreeRequired'));
       return;
     }
     if (!user) {
@@ -199,10 +204,30 @@ function HomePage() {
       </div>
 
       <div className="flex flex-col items-center gap-4 w-full max-w-md">
+        <label className="flex items-start gap-2 text-xs opacity-90 cursor-pointer text-left w-full">
+          <input
+            type="checkbox"
+            checked={agreed}
+            onChange={(e) => setAgreed(e.target.checked)}
+            className="mt-0.5"
+            aria-required="true"
+          />
+          <span>
+            {t(lang, 'legal.agreeTerms')}{' '}
+            <a href="/terms" className="underline hover:text-[color:var(--color-gold)]">
+              {t(lang, 'footer.terms')}
+            </a>{' '}
+            &{' '}
+            <a href="/privacy" className="underline hover:text-[color:var(--color-gold)]">
+              {t(lang, 'footer.privacy')}
+            </a>
+          </span>
+        </label>
         <button
           id="checkout-button"
           onClick={redirectToStripe}
           className="v6-cta w-full px-10 py-4 rounded-full font-bold text-lg"
+          disabled={!agreed}
         >
           <span id="checkout-button-text">{checkoutButtonText}</span>
         </button>
