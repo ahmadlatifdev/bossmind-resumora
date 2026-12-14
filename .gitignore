@@ -106,3 +106,7 @@ test-results/
 playwright-report/
 blob-report/
 playwright/.cache/
+
+# Manual social upload staging (local only — copy video files + captions here for
+# phone upload to TikTok/Instagram; must NOT ship to production hosting).
+public/social-ready/
