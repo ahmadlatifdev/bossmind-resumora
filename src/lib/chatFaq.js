@@ -5,7 +5,7 @@
 
 import { ADVANCED_SUPPORT_ROUTING, ADVANCED_SUPPORT_PLAN_IDS } from '../config/supportTeam';
 
-export const SUPPORT_EMAIL = 'support@resumora.net';
+export const SUPPORT_EMAIL = 'bossmind@gmail.com';
 
 /** @typedef {{ id: string, keywords: string[], responseKey: string }} FaqEntry */
 

@@ -5,7 +5,7 @@
 
 import type { ReactNode } from 'react';
 
-const CONTACT_EMAIL = 'support@resumora.net';
+const CONTACT_EMAIL = 'bossmind@gmail.com';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (

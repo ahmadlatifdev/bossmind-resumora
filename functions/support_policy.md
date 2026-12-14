@@ -7,30 +7,30 @@ Do not include secret keys, price IDs, or payment-processor secret prefixes.
 
 Paid plans may be reviewed for a refund based on how much of the service has already been delivered.
 Open Account to review charges. Request a refund preview from Account when available.
-Urgent billing questions: support@resumora.net.
+Urgent billing questions: bossmind@gmail.com.
 
 ## cancel
 
 You may request cancellation from Account. Remaining unused work can affect whether a refund applies.
-Cancellation does not delete your login. For help completing a cancel request, email support@resumora.net.
+Cancellation does not delete your login. For help completing a cancel request, email bossmind@gmail.com.
 
 ## studio
 
 Resume Studio is the editor for your documents. Sign in, open Studio, and save often.
 If Studio will not load, try a refresh, another browser, or a smaller file upload.
-Still blocked: support@resumora.net with a short description of the screen you see.
+Still blocked: bossmind@gmail.com with a short description of the screen you see.
 
 ## video
 
 Video Library is for members with an active plan. Sign in, then open Video Library.
 Downloads are limited per account. If a video will not play, check your plan on Account and retry.
-Access still failing: support@resumora.net.
+Access still failing: bossmind@gmail.com.
 
 ## human
 
-A specialist can continue by email. Write to support@resumora.net with your account email and the issue.
+A specialist can continue by email. Write to bossmind@gmail.com with your account email and the issue.
 Do not send passwords or full card numbers.
 
 ## fallback
 
-I couldn't find a specific match. For urgent help, please email support@resumora.net.
+I couldn't find a specific match. For urgent help, please email bossmind@gmail.com.

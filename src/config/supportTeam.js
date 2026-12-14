@@ -5,7 +5,7 @@
  *   - "Business"   → planId 'professional'
  *   - "Enterprise" → planId 'advanced'
  *
- * Basic and Pro ('basic' / 'balanced') keep the standard FAQ + support@resumora.net.
+ * Basic and Pro ('basic' / 'balanced') keep the standard FAQ + bossmind@gmail.com.
  * Fill the email values below with the real per-language support inboxes once assigned.
  */
 export const ADVANCED_SUPPORT_ROUTING = {
