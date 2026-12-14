@@ -21,6 +21,7 @@ export default function SiteHeader({
   const alwaysLinks = [
     { href: `${langPrefix}/`, key: 'nav.home', match: ['/'] },
     { href: `${langPrefix}/pricing`, key: 'nav.pricing', match: ['/pricing'] },
+    { href: `${langPrefix}/reels`, key: 'nav.reels', match: ['/reels'] },
     { href: `${langPrefix}/studio`, key: 'nav.studio', match: ['/studio', '/resume-studio'] },
   ];
   // Video Library temporarily disabled (global kill switch — videos not ready yet).
