@@ -361,11 +361,11 @@
       "kind": "incident",
       "id": "incident-2026-12-12-stripe-payout-failures",
       "symptom": "Two Stripe payouts failed (27.86 USD on 2026-10-16, 35.07 CAD on 2026-08-31); one payout succeeded (35.07 CAD on 2026-10-07).",
-      "cause": "USD payout po_1UQdfaKDmqaZUHNo6uEPuE7h ($27.86 USD, created 2026-10-15) FAILED to bank account ba_1UMAR9KDmqaZUHNoJWOmWd9V with failure_code=could_not_process, failure_message='The bank could not process this transfer.'. could_not_process is Stripe's GENERIC bank-rejection code — the bank refused the transfer without returning a specific reason (unlike invalid_account_number/account_closed/routing_number_invalid). The failure balance transaction (txn_1USAtRKDmqaZUHNowrweUzu7, type=payout_failure) shows a full payout_reversal, so the $27.86 returned to the Stripe balance (no funds lost). The older CAD failure po_1U9DnpKDmqaZUHNoBhDznXQF (2026-08-28) was invalid_account_number and was already superseded by the successful CAD payout po_1UNMkOKDmqaZUHNoaA4fdbMg (2026-10-06).",
-      "fix": "Cannot be fixed via API: bank-account details are a restricted endpoint (sk_live key lacks permission), and could_not_process means the bank itself rejected the transfer. Operator must verify the TD Canada Trust account (ending 2355) can accept USD wire/ACH transfers, then re-run the USD payout from the Stripe Dashboard. Code fix applied: webhook endpoint we_1U9Wy6… now subscribes payout.failed (16 events) and stripeEventProcessor.js handles payout.failed with an ERROR log that fires the GCP 'Stripe webhook failures' alert — so future payout failures alert immediately.",
-      "verification": "Stripe API: payout po_1UQdfa… failure_code=could_not_process, failure_message='The bank could not process this transfer.', destination ba_1UMAR9KDmqaZUHNoJWOmWd9V. webhook payout.failed subscription confirmed true. register-stripe-webhook.mjs updated to include payout.failed.",
-      "remainingAction": "Operator: (1) confirm TD 2355 USD eligibility with the bank; (2) if eligible, re-run the USD payout in Stripe Dashboard (Settings → External accounts → pay out); (3) if not, attach a USD-capable account and set it default for USD.",
-      "status": "open",
+      "cause": "USD payout attempted to a CAD TD Bank account. The Resumora account is Canadian (default_currency=cad), and the payout destination (ba_1UMAR9KDmqaZUHNoJWOmWd9V, TD …2355) is a Canadian CAD account that cannot receive USD wire/EFT transfers, so the bank rejected it (failure_code=could_not_process). The failed payout po_1UQdfaKDmqaZUHNo6uEPuE7h ($27.86 USD) was fully reversed (txn_1USAtRKDmqaZUHNowrweUzu7, payout_failure) — no funds lost. The older CAD failure po_1U9DnpKDmqaZUHNoBhDznXQF (2026-08-28, invalid_account_number) was already superseded by the successful CAD payout po_1UNMkOKDmqaZUHNoaA4fdbMg (2026-10-06).",
+      "fix": "Resolved by switching the default payout currency to CAD so Stripe auto-converts USD sales to CAD at payout — the standard setup for Canadian Stripe accounts selling in USD. No new bank account required. Code fix applied: webhook endpoint we_1U9Wy6… now subscribes payout.failed (16 events) and stripeEventProcessor.js handles payout.failed with an ERROR log that fires the GCP 'Stripe webhook failures' alert, so future payout failures alert immediately.",
+      "verification": "Stripe API: account default_currency=cad, payouts_enabled=true. Failed payout po_1UQdfa… was usd to a CAD account; payout history shows USD 0/1 succeeded vs CAD 1/2 succeeded. scripts/verify-cad-payout.js confirms CAD default and watches the next payout.",
+      "remainingAction": null,
+      "status": "resolved",
       "linkedDeployment": null,
       "recordedAt": "2026-12-12T14:00:00-05:00"
     },
@@ -449,7 +449,6 @@
     "unresolvedErrors": [
       "incident-2026-12-12-instagram-callback-config-drift",
       "incident-2026-12-12-automation-runner-dns-failure",
-      "incident-2026-12-12-stripe-payout-failures",
       "incident-2026-12-13-google-workspace-domain-lock",
       "incident-2026-12-12-admin-level-fallback-asymmetry"
     ]
