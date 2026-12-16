@@ -56,19 +56,32 @@ function timingSafeEqual(a, b) {
  *   code: 'no_target' | 'account_missing' | 'account_ambiguous'
  */
 function selectAccount(accounts, targetUsername) {
-  const target = String(targetUsername || '').trim().toLowerCase();
+  const target = String(targetUsername || '')
+    .trim()
+    .toLowerCase();
   if (!target) {
     return { ok: false, code: 'no_target', error: 'No target Instagram username configured' };
   }
   const list = Array.isArray(accounts) ? accounts : [];
   const matches = list.filter(
-    (a) => String((a && a.username) || '').trim().toLowerCase() === target
+    (a) =>
+      String((a && a.username) || '')
+        .trim()
+        .toLowerCase() === target
   );
   if (matches.length === 0) {
-    return { ok: false, code: 'account_missing', error: `Instagram account @${targetUsername} not found` };
+    return {
+      ok: false,
+      code: 'account_missing',
+      error: `Instagram account @${targetUsername} not found`,
+    };
   }
   if (matches.length > 1) {
-    return { ok: false, code: 'account_ambiguous', error: `Multiple Instagram accounts match @${targetUsername}` };
+    return {
+      ok: false,
+      code: 'account_ambiguous',
+      error: `Multiple Instagram accounts match @${targetUsername}`,
+    };
   }
   return { ok: true, account: matches[0] };
 }
@@ -127,11 +140,11 @@ function readSessionCookie(req) {
 }
 
 function providedPassword(req) {
+  // .trim() the incoming value so URL/header whitespace or encoding artifacts
+  // do not break the timing-safe comparison against the (trimmed) admin secret.
   return String(
-    (req.headers && req.headers['x-admin-password']) ||
-      (req.query && req.query.admin) ||
-      ''
-  );
+    (req.headers && req.headers['x-admin-password']) || (req.query && req.query.admin) || ''
+  ).trim();
 }
 
 /**
@@ -146,7 +159,16 @@ function providedPassword(req) {
  *           credential with a mismatched one.
  */
 function createInstagramOauthHandlers(deps) {
-  const { metaClient, tokenStore, stateStore, adminPassword, configId, redirectUri, appId, targetUsername } = deps;
+  const {
+    metaClient,
+    tokenStore,
+    stateStore,
+    adminPassword,
+    configId,
+    redirectUri,
+    appId,
+    targetUsername,
+  } = deps;
 
   async function login(req, res) {
     if (!configId || !redirectUri) {

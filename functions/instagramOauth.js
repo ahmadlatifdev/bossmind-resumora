@@ -183,7 +183,10 @@ function secretManagerTokenStore() {
 }
 
 function buildHandlers() {
-  const adminPassword = process.env.ADMIN_REFUND_PASSWORD || '';
+  // .trim() is required: ADMIN_REFUND_PASSWORD may carry a trailing CRLF from
+  // Secret Manager (raw bytes), which would otherwise never match the incoming
+  // password and always return 401.
+  const adminPassword = String(process.env.ADMIN_REFUND_PASSWORD || '').trim();
   const appId = env('META_APP_ID');
   // .trim() is required: the META_APP_SECRET secret may carry a trailing CRLF
   // (Secret Manager stores raw bytes), which would corrupt the code exchange.
