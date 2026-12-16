@@ -105,12 +105,20 @@ function mockMetaClient() {
         ok: true,
         is_valid: true,
         type: 'SYSTEM_USER',
-        scopes: ['instagram_basic', 'instagram_content_publish', 'pages_show_list', 'pages_read_engagement'],
+        scopes: [
+          'instagram_basic',
+          'instagram_content_publish',
+          'pages_show_list',
+          'pages_read_engagement',
+        ],
         expires_at: 0,
       };
     },
     async getAssignedInstagramAccounts() {
-      return { ok: true, accounts: [{ id: 'ig_mock', username: 'resumora_global', name: 'Resumora' }] };
+      return {
+        ok: true,
+        accounts: [{ id: 'ig_mock', username: 'resumora_global', name: 'Resumora' }],
+      };
     },
   };
 }
@@ -146,10 +154,16 @@ function secretManagerTokenStore() {
 
   async function addVersion(name, value) {
     const tok = await adcToken();
-    const body = JSON.stringify({ payload: { data: Buffer.from(String(value)).toString('base64') } });
+    const body = JSON.stringify({
+      payload: { data: Buffer.from(String(value)).toString('base64') },
+    });
     const r = await fetch(
       `https://secretmanager.googleapis.com/v1/projects/${project}/secrets/${name}:addVersion`,
-      { method: 'POST', headers: { Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' }, body }
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' },
+        body,
+      }
     );
     if (!r.ok) throw new Error(`Secret Manager ${name} write failed: HTTP ${r.status}`);
   }
@@ -171,7 +185,9 @@ function secretManagerTokenStore() {
 function buildHandlers() {
   const adminPassword = process.env.ADMIN_REFUND_PASSWORD || '';
   const appId = env('META_APP_ID');
-  const appSecret = process.env.META_APP_SECRET || ''; // bound via defineSecret
+  // .trim() is required: the META_APP_SECRET secret may carry a trailing CRLF
+  // (Secret Manager stores raw bytes), which would corrupt the code exchange.
+  const appSecret = String(process.env.META_APP_SECRET || '').trim(); // bound via defineSecret
   const configId = env('IG_CONFIG_ID');
   const redirectUri = env('IG_REDIRECT_URI');
   const targetUsername = env('IG_TARGET_USERNAME') || DEFAULT_TARGET_USERNAME;

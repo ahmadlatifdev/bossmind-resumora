@@ -44,9 +44,13 @@ async function startHandler(req, res) {
   try {
     const state = randomBytes(24).toString('hex');
     await db().collection('tiktokOAuthStates').doc(state).set({ createdAt: Date.now() });
+    // .trim() is required: the stored secrets may carry a trailing CRLF (Secret
+    // Manager stores the raw bytes), which would otherwise be URL-encoded into
+    // the authorize URL and break the OAuth handshake.
+    const clientKey = String(tiktokClientKey.value()).trim();
     const url =
       AUTHORIZE_URL +
-      `?client_key=${encodeURIComponent(tiktokClientKey.value())}` +
+      `?client_key=${encodeURIComponent(clientKey)}` +
       `&scope=${encodeURIComponent(SCOPES)}` +
       '&response_type=code' +
       `&redirect_uri=${encodeURIComponent(REDIRECT_URI)}` +
@@ -88,12 +92,14 @@ async function callbackHandler(req, res) {
   // 2) Exchange the code on the server. Code is used here and nowhere else.
   let tokenData;
   try {
+    const clientKey = String(tiktokClientKey.value()).trim();
+    const clientSecret = String(tiktokClientSecret.value()).trim();
     const tokenRes = await fetch(TOKEN_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
-        client_key: tiktokClientKey.value(),
-        client_secret: tiktokClientSecret.value(),
+        client_key: clientKey,
+        client_secret: clientSecret,
         code,
         grant_type: 'authorization_code',
         redirect_uri: REDIRECT_URI,
