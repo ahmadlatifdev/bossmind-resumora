@@ -9,6 +9,8 @@ import {
   reelTitle,
   reelVersion,
   reelFacebookUrl,
+  reelInstagramUrl,
+  reelTikTokUrl,
 } from '../lib/reels.js';
 import './ReelPlayerPage.css';
 
@@ -95,6 +97,8 @@ export default function ReelPlayerPage() {
           const version = reelVersion(reel, lang);
           const langs = availableLangs(reel);
           const fbUrl = reelFacebookUrl(reel, lang);
+          const igUrl = reelInstagramUrl(reel, lang);
+          const ttUrl = reelTikTokUrl(reel, lang);
           const title = reelTitle(reel, lang);
           const transcript = reel.transcript?.[lang] || reel.transcript?.en || '';
 
@@ -150,14 +154,36 @@ export default function ReelPlayerPage() {
                 </details>
               )}
 
-              <a
-                className="reel-card__fb"
-                href={fbUrl || '#'}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {t(lang, 'reels.watchOnFacebook')} ↗
-              </a>
+              <div className="reel-card__links">
+                <a
+                  className="reel-card__fb"
+                  href={fbUrl || '#'}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {t(lang, 'reels.watchOnFacebook')} ↗
+                </a>
+                {igUrl ? (
+                  <a
+                    className="reel-card__fb"
+                    href={igUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {t(lang, 'reels.watchOnInstagram')} ↗
+                  </a>
+                ) : null}
+                {ttUrl ? (
+                  <a
+                    className="reel-card__fb"
+                    href={ttUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {t(lang, 'reels.watchOnTikTok')} ↗
+                  </a>
+                ) : null}
+              </div>
             </li>
           );
         })}

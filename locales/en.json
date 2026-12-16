@@ -768,6 +768,8 @@
   "reels.embeddedUnavailable": "Embedded playback is unavailable for this reel. Watch it on Facebook.",
   "reels.transcriptToggle": "Show transcript",
   "reels.watchOnFacebook": "Watch on Facebook",
+  "reels.watchOnInstagram": "Watch on Instagram",
+  "reels.watchOnTikTok": "Watch on TikTok",
   "legal.agreeTerms": "I agree to the Terms of Service and Privacy Policy",
   "legal.agreeRequired": "You must agree to the Terms of Service and Privacy Policy to continue."
 }

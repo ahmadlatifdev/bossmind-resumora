@@ -186,9 +186,15 @@
   line-height: 1.5;
 }
 
+.reel-card__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin-top: 1rem;
+}
+
 .reel-card__fb {
   display: inline-block;
-  margin-top: 1rem;
   font-family: 'Inter', system-ui, sans-serif;
   font-weight: 600;
   font-size: 0.9rem;

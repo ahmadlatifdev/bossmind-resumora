@@ -5,6 +5,10 @@
  * playback uses a local MP4 when one exists; otherwise the visitor is pointed
  * to Facebook via the "Watch on Facebook" link.
  *
+ * Each language version may also carry an `instagram` and/or `tiktok` URL once
+ * the reel is published on those platforms. These are nullable — until a URL is
+ * populated, the matching "Watch on Instagram / TikTok" button is hidden.
+ *
  * Language coverage is per-reel: `tailor-resume` has en/fr/es, while the
  * earlier reels are English-only. The UI must show a clear message when the
  * selected language has no version (see ReelsPage).
@@ -32,6 +36,8 @@ export const REELS = Object.freeze([
       en: {
         permalink: 'https://www.facebook.com/reel/1448885603614868',
         mp4: null,
+        instagram: null,
+        tiktok: null,
       },
     },
   },
@@ -47,6 +53,8 @@ export const REELS = Object.freeze([
       en: {
         permalink: 'https://www.facebook.com/reel/1949972216364602',
         mp4: null,
+        instagram: null,
+        tiktok: null,
       },
     },
   },
@@ -67,14 +75,20 @@ export const REELS = Object.freeze([
       en: {
         permalink: 'https://www.facebook.com/reel/1098157976587427',
         mp4: '/reels/tailor-en.mp4',
+        instagram: null,
+        tiktok: null,
       },
       fr: {
         permalink: 'https://www.facebook.com/reel/29547388424915598',
         mp4: '/reels/tailor-fr.mp4',
+        instagram: null,
+        tiktok: null,
       },
       es: {
         permalink: 'https://www.facebook.com/reel/1135004305977175',
         mp4: '/reels/tailor-es.mp4',
+        instagram: null,
+        tiktok: null,
       },
     },
   },
@@ -90,7 +104,7 @@ export function reelTitle(reel, lang) {
   return reel.title?.[lang] || reel.title?.en || reel.id;
 }
 
-/** @returns {{ permalink: string, mp4: string|null } | null} version for lang, or null. */
+/** @returns {{ permalink: string, mp4: string|null, instagram?: string|null, tiktok?: string|null } | null} version for lang, or null. */
 export function reelVersion(reel, lang) {
   return (reel.versions && reel.versions[lang]) || null;
 }
@@ -105,4 +119,26 @@ export function reelFacebookUrl(reel, lang) {
   if (direct) return direct.permalink;
   const first = availableLangs(reel)[0];
   return first ? reel.versions[first].permalink : null;
+}
+
+/**
+ * The "Watch on Instagram" URL for a reel, or null when it has not yet been
+ * published on Instagram. Falls back to the first available version.
+ */
+export function reelInstagramUrl(reel, lang) {
+  const direct = reelVersion(reel, lang);
+  if (direct && direct.instagram) return direct.instagram;
+  const first = availableLangs(reel)[0];
+  return first && reel.versions[first].instagram ? reel.versions[first].instagram : null;
+}
+
+/**
+ * The "Watch on TikTok" URL for a reel, or null when it has not yet been
+ * published on TikTok. Falls back to the first available version.
+ */
+export function reelTikTokUrl(reel, lang) {
+  const direct = reelVersion(reel, lang);
+  if (direct && direct.tiktok) return direct.tiktok;
+  const first = availableLangs(reel)[0];
+  return first && reel.versions[first].tiktok ? reel.versions[first].tiktok : null;
 }
