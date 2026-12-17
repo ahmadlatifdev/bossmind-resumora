@@ -700,7 +700,7 @@
       },
       "instagram": {
         "status": "blocked-token",
-        "detail": "INSTAGRAM_CREDENTIALS is {} — OAuth not completed. Login endpoint works (returns redirect_url); blocker = complete browser authorization. Public profile fallback https://www.instagram.com/resumora_global/ (footer icon)."
+        "detail": "INSTAGRAM_CREDENTIALS is {} — OAuth not completed. The Dec 17 Meta authorization succeeded but the callback failed the state check ('cross-session state') because login was initiated outside the browser session. The authorization code was recovered from the callback logs but had EXPIRED (OAuthException error_subcode 36007) before exchange. Root cause fixed: instagramOauthCore.js consume() now validates state solely from Firestore (single-use + TTL), dropping the __session cookie binding (commit 5784691). Remaining blocker: re-run the login flow in a browser and approve; the callback will now succeed. Public profile fallback https://www.instagram.com/resumora_global/ (footer icon)."
       },
       "tiktok": {
         "status": "blocked-review",
