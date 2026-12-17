@@ -107,3 +107,26 @@ Console: https://console.cloud.google.com/firestore/databases?project=resumora-l
 - The deploy is **targeted** (never deletes drift functions like `bossmindMemoryWorker`).
 
 View runs: `gh run list --workflow="Deploy to Production"`
+
+---
+
+## 7. TikTok & Instagram publishing (manual blocker)
+
+The Reels page (`https://resumora.net/reels`) shows Facebook "Watch on" links. Instagram and TikTok "Watch on" buttons are **built but hidden** until a per-reel URL is populated in `src/lib/reels.js` (nullable `instagram` / `tiktok` fields).
+
+**Public fallback profiles already configured (footer social icons):**
+
+- TikTok: `https://www.tiktok.com/@latif1674`
+- Instagram: `https://www.instagram.com/resumora_global/`
+
+**To enable per-reel Instagram/TikTok links, complete ONE action per platform:**
+
+- **TikTok (single blocker):** the Production app is in Draft/pending review, so `video.publish` is not approved. Either (a) submit the TikTok app for Production review, or (b) use Sandbox — add your account as a Sandbox **Target User** and set `TIKTOK_SANDBOX=1`, `TIKTOK_SANDBOX_CLIENT_KEY`/`SECRET` (the `sbaw…` pair from Sandbox → Credentials) on `tiktokOAuthStart`/`tiktokOAuthCallback`. NOTE: Sandbox cannot publish **public** videos — it only proves OAuth + token storage.
+- **Instagram:** open `https://resumora.net/api/instagram/oauth/login?admin=<url-encoded ADMIN_REFUND_PASSWORD>` in a browser, then open the returned `redirect_url` in the **same browser** and approve. The callback writes `INSTAGRAM_CREDENTIALS` (Secret Manager).
+
+Publish scripts (once tokens exist):
+
+```
+node scripts/publish-instagram.js --lang en --dry-run   # then en/fr/es
+node scripts/publish-tiktok.js --lang en --dry-run      # add --sandbox for sandbox token
+```

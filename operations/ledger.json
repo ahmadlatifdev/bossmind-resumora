@@ -674,6 +674,22 @@
         "detail": "deploy-prod.yml now runs post-deploy health check on resumora.net; auto-rolls back hosting to live-backup on non-2xx/3xx."
       }
     },
+    "socialPublishing": {
+      "recordedAt": "2026-12-17T00:00:00-05:00",
+      "facebook": {
+        "status": "live",
+        "detail": "3 reels published (welcome-resumora EN, duty-to-achievement EN, tailor-resume EN/FR/ES); Facebook 'Watch on' links live on /reels."
+      },
+      "instagram": {
+        "status": "blocked-token",
+        "detail": "INSTAGRAM_CREDENTIALS is {} — OAuth not completed. Login endpoint works (returns redirect_url); blocker = complete browser authorization. Public profile fallback https://www.instagram.com/resumora_global/ (footer icon)."
+      },
+      "tiktok": {
+        "status": "blocked-review",
+        "detail": "No TIKTOK_ACCESS_TOKEN/TIKTOK_SANDBOX_ACCESS_TOKEN and no tiktokOAuth/current. Production app is Draft/pending review (video.publish not approved). Single blocker: submit Production app for review OR add Sandbox Target User + set sbaw… sandbox key/secret. Sandbox cannot publish PUBLIC videos. Public profile fallback https://www.tiktok.com/@latif1674 (footer icon)."
+      },
+      "ui": "Reels page /reels (+ /fr/reels, /es/reels) live with EN/FR/ES switcher, 3 reels, Facebook links; Instagram/TikTok buttons hidden until URLs populated (nullable fields in src/lib/reels.js)."
+    },
     "runbook": "docs/RUNBOOK.md"
   }
 }
