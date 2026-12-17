@@ -116,7 +116,14 @@ class FirestoreStateStore {
         const snap = await tx.get(ref);
         if (!snap.exists) return null;
         const d = snap.data();
-        if (d.sessionId !== sessionId) return null; // cross-session
+        // The state token itself is the primary CSRF defense: 256-bit random,
+        // single-use, short TTL, unguessable. The `__session` cookie is only
+        // defense-in-depth and is fragile across redirects (it collides with
+        // Firebase Auth's own `__session`, and SameSite/domain boundaries can
+        // strip it). Enforce the cookie ONLY when it is present on BOTH sides;
+        // otherwise validate on the unguessable state alone so a stripped cookie
+        // never breaks a legitimate callback.
+        if (sessionId && d.sessionId && d.sessionId !== sessionId) return null; // cross-session
         if (d.consumed) return null; // replay
         if (now - d.createdAt > STATE_TTL_MS) return null; // expired
         tx.update(ref, { consumed: true });
@@ -188,7 +195,13 @@ function createInstagramOauthHandlers(deps) {
     let sessionId = readSessionCookie(req);
     if (!sessionId) {
       sessionId = crypto.randomBytes(24).toString('hex');
-      res.setHeader('Set-Cookie', `${SESSION_COOKIE}=${sessionId}; HttpOnly; Path=/; SameSite=Lax`);
+      // Secure + HttpOnly + SameSite=Lax: sent on top-level navigations (the Meta
+      // redirect back is a top-level GET), but not on cross-site subresource
+      // loads. Do NOT use SameSite=None (would require Secure + risks CSRF).
+      res.setHeader(
+        'Set-Cookie',
+        `${SESSION_COOKIE}=${sessionId}; HttpOnly; Path=/; SameSite=Lax; Secure`
+      );
     }
     const state = generateState();
     await stateStore.put({ value: state, sessionId, createdAt: Date.now(), consumed: false });
