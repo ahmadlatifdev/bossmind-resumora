@@ -11,7 +11,10 @@ import { createRequire } from 'node:module';
 import { buildSubscriptionParams } from '../src/billing/retry-config.ts';
 
 const require = createRequire(import.meta.url);
-const { processStripeEvent } = require('../functions/lib/stripeEventProcessor.js');
+const {
+  processStripeEvent,
+  resolvePlanIdFromSession,
+} = require('../functions/lib/stripeEventProcessor.js');
 const { resolveDunningPhase } = require('../functions/lib/stripeDunning.js');
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -24,6 +27,21 @@ const hasRealKey = Boolean(secret && !secret.includes('PLACEHOLDER'));
 test('dunning phase schedule', () => {
   assert.equal(resolveDunningPhase(1), 'early_4_over_30d');
   assert.equal(resolveDunningPhase(5), 'extended_45_50d_smart');
+});
+
+test('Payment Link amount_total resolves to canonical plan', async () => {
+  assert.equal(await resolvePlanIdFromSession({ amount_total: 2900 }, null), 'basic');
+  assert.equal(await resolvePlanIdFromSession({ amount_total: 4900 }, null), 'balanced');
+  assert.equal(await resolvePlanIdFromSession({ amount_total: 7900 }, null), 'professional');
+});
+
+test('metadata.planId takes priority over amount_total', async () => {
+  const session = { metadata: { planId: 'balanced' }, amount_total: 2900 };
+  assert.equal(await resolvePlanIdFromSession(session, null), 'balanced');
+});
+
+test('unknown amount_total resolves to empty string', async () => {
+  assert.equal(await resolvePlanIdFromSession({ amount_total: 9999 }, null), '');
 });
 
 test('subscription params include smart retry prerequisites', () => {

@@ -6,7 +6,6 @@ import {
   getStripePaymentLinkForPlan,
   getPlanById,
   getExpectedCentsForPlan,
-  isStripeTestMode,
 } from './plans.js';
 
 let stripePromise = null;
@@ -25,11 +24,38 @@ export function getStripe() {
 }
 
 /**
+ * Build a Payment Link URL carrying the buyer's identity. When signed in,
+ * `client_reference_id` holds the Firebase UID and `prefilled_email` holds the
+ * account email, so the webhook can attach the purchase to the right user even
+ * though Payment Links carry no `metadata.planId`.
+ */
+export function buildPaymentLinkUrl(baseUrl, { clientReferenceId = '', prefilledEmail = '' } = {}) {
+  if (!baseUrl) return '';
+  try {
+    const url = new URL(baseUrl);
+    if (clientReferenceId) url.searchParams.set('client_reference_id', String(clientReferenceId));
+    if (prefilledEmail) url.searchParams.set('prefilled_email', String(prefilledEmail));
+    return url.toString();
+  } catch (_) {
+    return baseUrl;
+  }
+}
+
+/** Current signed-in identity (empty strings when anonymous). */
+export function getCurrentUserIdentity() {
+  const u = auth.currentUser;
+  if (!u) return { clientReferenceId: '', prefilledEmail: '' };
+  return { clientReferenceId: u.uid || '', prefilledEmail: u.email || '' };
+}
+
+/**
  * Start checkout for a selected plan.
  *
  * Priority:
- * 1) Checkout Session API with planId + verified priceId + expectedCents + firebaseUid
- * 2) Amount-matched Payment Link — ONLY in explicit test mode (never in live production)
+ * 1) Amount-matched Payment Link carrying client_reference_id + prefilled_email
+ *    (the webhook resolves plan from amount_total and UID from client_reference_id).
+ * 2) Checkout Session API with planId + verified priceId + expectedCents + firebaseUid
+ *    (fallback when no Payment Link is configured).
  */
 export async function startStripeCheckoutForPlan(planId) {
   const plan = getPlanById(planId);
@@ -45,6 +71,15 @@ export async function startStripeCheckoutForPlan(planId) {
     throw new Error('Please sign in to continue to checkout.');
   }
 
+  // Primary: the verified amount-matched Payment Link.
+  const paymentLink = getStripePaymentLinkForPlan(planId);
+  if (paymentLink) {
+    const url = buildPaymentLinkUrl(paymentLink, getCurrentUserIdentity());
+    window.location.assign(url);
+    return { redirected: true, planId, via: 'payment_link' };
+  }
+
+  // Fallback: Checkout Session API (only when no Payment Link is configured).
   const priceId = getStripePriceIdForPlan(planId);
   const expectedCents = getExpectedCentsForPlan(planId);
   const origin = window.location.origin;
@@ -110,20 +145,6 @@ export async function startStripeCheckoutForPlan(planId) {
       priceId,
       sessionId: payload.sessionId,
       via: 'redirectToCheckout',
-    };
-  }
-
-  // Fall back to a Payment Link ONLY in explicit test mode (never in live production).
-  const paymentLink = getStripePaymentLinkForPlan(planId);
-  if (paymentLink && isStripeTestMode()) {
-    window.location.assign(paymentLink);
-    return {
-      redirected: true,
-      planId,
-      priceId,
-      via: 'payment_link',
-      expectedCents,
-      testMode: true,
     };
   }
 

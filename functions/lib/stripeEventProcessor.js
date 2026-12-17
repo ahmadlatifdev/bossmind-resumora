@@ -5,12 +5,32 @@
 const { sendDunningEmail, resolveDunningPhase } = require('./stripeDunning');
 const { dunningReminder, queueEmail } = require('./emailTemplates');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
-const { canonicalizePlanId } = require('./checkoutPricing');
+const { getAuth } = require('firebase-admin/auth');
+const { canonicalizePlanId, APPROVED_PLANS } = require('./checkoutPricing');
 
 const PROCESSED_COLLECTION = 'stripe_processed_events';
 
 // Plan tier rank for the downgrade guard (higher rank = higher tier).
 const PLAN_RANK = Object.freeze({ basic: 1, balanced: 2, professional: 3, advanced: 4 });
+
+// Payment Links carry no `metadata.planId`, so resolve the plan from the charged
+// amount_total (2900/4900/7900/11000) when the event lacks explicit metadata.
+const AMOUNT_CENTS_TO_PLAN = Object.freeze({
+  2900: 'basic',
+  4900: 'balanced',
+  7900: 'professional',
+  11000: 'advanced',
+});
+
+// Reverse map of the approved Stripe Price ID → canonical plan, used to resolve
+// a plan from a Payment Link's line-item price (covers discounted checkouts where
+// amount_total no longer matches a full plan price).
+const PRICE_ID_TO_PLAN = Object.freeze(
+  Object.entries(APPROVED_PLANS).reduce((acc, [planId, plan]) => {
+    if (plan && plan.priceId) acc[plan.priceId] = planId;
+    return acc;
+  }, {})
+);
 
 /** @type {Map<string, number>} */
 const invoiceFailureAttempts = new Map();
@@ -50,6 +70,65 @@ function resolveFirebaseUid(obj) {
     obj.client_reference_id || m.firebaseUid || m.firebaseUID || m.uid || m.firebase_uid || ''
   ).trim();
   return val || null;
+}
+
+/**
+ * Resolve the buyer's Firebase UID. Payment Links pass the UID via the
+ * `client_reference_id` URL param; when that is absent (e.g. a returning buyer
+ * via a saved link), fall back to the customer email → Firebase Auth lookup.
+ */
+async function resolveUidFromSession(session) {
+  const uid = resolveFirebaseUid(session);
+  if (uid) return uid;
+  const email = String(
+    (session.customer_details && session.customer_details.email) || session.customer_email || ''
+  )
+    .trim()
+    .toLowerCase();
+  if (!email) return null;
+  try {
+    const user = await getAuth().getUserByEmail(email);
+    return user && user.uid ? String(user.uid) : null;
+  } catch (err) {
+    reportError({ eventType: 'checkout.session.completed', email }, err);
+    return null;
+  }
+}
+
+/**
+ * Resolve the canonical plan for a Checkout Session, in priority order:
+ *   1) metadata.planId (Checkout Session API path)
+ *   2) Payment Link line-item price → approved price ID → plan
+ *   3) amount_total → plan (29/49/79/110)
+ * Returns '' when the plan cannot be determined.
+ */
+async function resolvePlanIdFromSession(session, stripe) {
+  // 1. Explicit metadata (Checkout Session API writes this).
+  const metaPlan = canonicalizePlanId(
+    String((session.metadata && session.metadata.planId) || '').trim()
+  );
+  if (metaPlan) return metaPlan;
+
+  // 2. Payment Link line-item price.
+  if (session.payment_link && stripe) {
+    try {
+      const pl = await stripe.paymentLinks.retrieve(String(session.payment_link), {
+        expand: ['line_items'],
+      });
+      const lineItem = pl && pl.line_items && pl.line_items.data && pl.line_items.data[0];
+      const priceId = lineItem && lineItem.price ? String(lineItem.price.id || '') : '';
+      if (priceId && PRICE_ID_TO_PLAN[priceId]) return PRICE_ID_TO_PLAN[priceId];
+    } catch (err) {
+      reportError(
+        { eventType: 'checkout.session.completed', paymentLink: session.payment_link },
+        err
+      );
+    }
+  }
+
+  // 3. amount_total.
+  const amount = Number(session.amount_total);
+  return AMOUNT_CENTS_TO_PLAN[amount] || '';
 }
 
 /** Persistent idempotency: has this Stripe event.id already been processed? */
@@ -95,14 +174,16 @@ async function handlePaymentIntentSucceeded(event) {
   return { action: 'fulfillment_triggered', paymentIntentId: pi.id };
 }
 
-async function handleCheckoutSessionCompleted(event) {
+async function handleCheckoutSessionCompleted(event, stripe) {
   const session = event.data.object;
+  const planId = await resolvePlanIdFromSession(session, stripe);
   console.info('[stripe] checkout.session.completed', {
     id: session.id,
     mode: session.mode,
     paymentStatus: session.payment_status || null,
     livemode: session.livemode,
-    planId: session.metadata?.planId || null,
+    planId: planId || session.metadata?.planId || null,
+    paymentLink: session.payment_link || null,
     customer: session.customer || null,
   });
 
@@ -125,7 +206,7 @@ async function handleCheckoutSessionCompleted(event) {
     };
   }
 
-  const uid = resolveFirebaseUid(session);
+  const uid = await resolveUidFromSession(session);
   if (!uid) {
     return { action: 'no_uid', sessionId: session.id, subscriptionActive: false };
   }
@@ -152,7 +233,7 @@ async function handleCheckoutSessionCompleted(event) {
       const existingPlanId = canonicalizePlanId(
         String((userSnap.exists && userSnap.data() && userSnap.data().planId) || '').trim()
       );
-      const newPlanId = canonicalizePlanId(String(session.metadata?.planId || '').trim());
+      const newPlanId = canonicalizePlanId(planId || '');
       const downgrade =
         !!existingPlanId &&
         PLAN_RANK[newPlanId] !== undefined &&
@@ -425,12 +506,12 @@ async function dispatchStripeEvent(event, stripe) {
     case 'payment_intent.succeeded':
       return handlePaymentIntentSucceeded(event);
     case 'checkout.session.completed':
-      return handleCheckoutSessionCompleted(event);
+      return handleCheckoutSessionCompleted(event, stripe);
     case 'checkout.session.async_payment_succeeded':
       // Delayed payment methods (Klarna/Afterpay/SEPA…) complete the session as
       // 'unpaid', then succeed later. Route the success through the same paid
       // fulfillment path so the plan is granted exactly once.
-      return handleCheckoutSessionCompleted(event);
+      return handleCheckoutSessionCompleted(event, stripe);
     case 'checkout.session.async_payment_failed':
       return { action: 'ignored', sessionId: event.data.object.id, reason: 'async_payment_failed' };
     case 'charge.refunded':
@@ -493,4 +574,10 @@ async function processStripeEvent(event, stripe = null) {
   return result;
 }
 
-module.exports = { processStripeEvent };
+module.exports = {
+  processStripeEvent,
+  resolvePlanIdFromSession,
+  resolveUidFromSession,
+  AMOUNT_CENTS_TO_PLAN,
+  PRICE_ID_TO_PLAN,
+};

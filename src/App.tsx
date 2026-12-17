@@ -23,8 +23,8 @@ import {
   CANONICAL_STRIPE_PRICE_IDS,
   getExpectedCentsForPlan,
   getStripePaymentLinkForPlan,
-  isStripeTestMode,
 } from './lib/plans.js';
+import { buildPaymentLinkUrl } from './lib/stripeCheckout.js';
 import './styles/tokens.css';
 import './v6-luxury.css';
 import './app-shell.css';
@@ -127,8 +127,11 @@ function HomePage() {
       }
 
       const paymentLink = getStripePaymentLinkForPlan(planId);
-      if (paymentLink && isStripeTestMode()) {
-        window.location.href = paymentLink;
+      if (paymentLink) {
+        window.location.href = buildPaymentLinkUrl(paymentLink, {
+          clientReferenceId: user?.uid || '',
+          prefilledEmail: user?.email || '',
+        });
         return;
       }
 
@@ -139,7 +142,10 @@ function HomePage() {
         const planId = PLAN_ID_MAP[selectedStripePriceId];
         const paymentLink = getStripePaymentLinkForPlan(planId);
         if (paymentLink) {
-          window.location.href = paymentLink;
+          window.location.href = buildPaymentLinkUrl(paymentLink, {
+            clientReferenceId: user?.uid || '',
+            prefilledEmail: user?.email || '',
+          });
           return;
         }
       } catch {
