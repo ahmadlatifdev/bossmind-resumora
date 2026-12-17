@@ -116,14 +116,12 @@ class FirestoreStateStore {
         const snap = await tx.get(ref);
         if (!snap.exists) return null;
         const d = snap.data();
-        // The state token itself is the primary CSRF defense: 256-bit random,
-        // single-use, short TTL, unguessable. The `__session` cookie is only
-        // defense-in-depth and is fragile across redirects (it collides with
-        // Firebase Auth's own `__session`, and SameSite/domain boundaries can
-        // strip it). Enforce the cookie ONLY when it is present on BOTH sides;
-        // otherwise validate on the unguessable state alone so a stripped cookie
-        // never breaks a legitimate callback.
-        if (sessionId && d.sessionId && d.sessionId !== sessionId) return null; // cross-session
+        // Validate the OAuth state SOLELY from Firestore: single-use + unexpired +
+        // matching state token. The 256-bit random state is unguessable and is the
+        // complete CSRF defense. We deliberately do NOT bind to the `__session`
+        // cookie — it collides with Firebase Auth's own `__session` and is stripped
+        // across redirects/SameSite boundaries, which broke legitimate callbacks
+        // ("cross-session state"). sessionId is ignored for validation.
         if (d.consumed) return null; // replay
         if (now - d.createdAt > STATE_TTL_MS) return null; // expired
         tx.update(ref, { consumed: true });
