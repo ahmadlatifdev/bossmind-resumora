@@ -137,6 +137,8 @@ services:
       - TEMPORAL_NAMESPACE=default
     networks:
       - temporal-network
+    volumes:
+      - ./dynamicconfig:/etc/temporal/config/dynamicconfig
 
 volumes:
   postgres-volume:
