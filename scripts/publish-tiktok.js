@@ -21,8 +21,13 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
 const PROJECT = 'resumora-live';
-const INIT_URL = 'https://open.tiktokapis.com/v2/post/publish/video/init/';
-const STATUS_URL = 'https://open.tiktokapis.com/v2/post/publish/status/fetch/';
+
+// Production Content Posting API endpoints.
+const PROD_INIT_URL = 'https://open.tiktokapis.com/v2/post/publish/video/init/';
+const PROD_STATUS_URL = 'https://open.tiktokapis.com/v2/post/publish/status/fetch/';
+// Sandbox endpoints (TikTok issues separate sandbox client credentials).
+const SANDBOX_INIT_URL = 'https://open-sandbox.tiktokapis.com/v2/post/publish/video/init/';
+const SANDBOX_STATUS_URL = 'https://open-sandbox.tiktokapis.com/v2/post/publish/status/fetch/';
 
 const LANGS = {
   en: { url: 'https://resumora.net/reels/tailor-en.mp4', captionFile: 'tiktok-tailor-en.txt' },
@@ -35,6 +40,20 @@ function flag(name) {
   return i >= 0 ? process.argv[i + 1] : '';
 }
 const has = (n) => process.argv.includes('--' + n);
+
+function isSandbox() {
+  const v = String(process.env.TIKTOK_SANDBOX || '')
+    .trim()
+    .toLowerCase();
+  return v === '1' || v === 'true' || v === 'yes' || v === 'on' || has('sandbox');
+}
+
+function initUrl() {
+  return isSandbox() ? SANDBOX_INIT_URL : PROD_INIT_URL;
+}
+function statusUrl() {
+  return isSandbox() ? SANDBOX_STATUS_URL : PROD_STATUS_URL;
+}
 
 function adcToken() {
   // `shell: true` is required on Windows where gcloud is a .cmd shim; args are
@@ -59,6 +78,9 @@ async function readFirestoreToken() {
 }
 
 async function resolveToken() {
+  if (isSandbox() && process.env.TIKTOK_SANDBOX_ACCESS_TOKEN) {
+    return { token: process.env.TIKTOK_SANDBOX_ACCESS_TOKEN, source: 'env:sandbox' };
+  }
   if (process.env.TIKTOK_ACCESS_TOKEN) {
     return { token: process.env.TIKTOK_ACCESS_TOKEN, source: 'env' };
   }
@@ -101,14 +123,16 @@ async function main() {
 
   if (dryRun) {
     console.log('DRY RUN — nothing published.');
-    console.log(`  video_url: ${videoUrl}`);
-    console.log(`  title:     ${title.slice(0, 80)}…`);
+    console.log(`  sandbox:    ${isSandbox()}`);
+    console.log(`  init_url:   ${initUrl()}`);
+    console.log(`  video_url:  ${videoUrl}`);
+    console.log(`  title:      ${title.slice(0, 80)}…`);
     return;
   }
 
   // Step 1 — initialize upload.
-  console.log('Step 1/3: initializing upload (PULL_FROM_URL)…');
-  const initRes = await fetch(INIT_URL, {
+  console.log(`Step 1/3: initializing upload (PULL_FROM_URL) — ${initUrl()}`);
+  const initRes = await fetch(initUrl(), {
     method: 'POST',
     headers: { Authorization: `Bearer ${creds.token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -137,7 +161,7 @@ async function main() {
   let status = '';
   let failReason = '';
   for (let i = 0; i < 40; i++) {
-    const stRes = await fetch(STATUS_URL, {
+    const stRes = await fetch(statusUrl(), {
       method: 'POST',
       headers: { Authorization: `Bearer ${creds.token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ publish_id: publishId }),

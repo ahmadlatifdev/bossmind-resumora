@@ -25,11 +25,61 @@ const tiktokClientKey = defineSecret('TIKTOK_CLIENT_KEY');
 const tiktokClientSecret = defineSecret('TIKTOK_CLIENT_SECRET');
 
 const REDIRECT_URI = 'https://resumora.net/auth/tiktok/callback';
+
+// Production OAuth endpoints.
 const AUTHORIZE_URL = 'https://www.tiktok.com/v2/auth/authorize/';
 const TOKEN_URL = 'https://open.tiktokapis.com/v2/oauth/token/';
 const USER_INFO_URL = 'https://open.tiktokapis.com/v2/user/info/';
+
+// Sandbox OAuth endpoints — TikTok issues SEPARATE client key/secret for the
+// sandbox (the "client_key" error is almost always a sandbox↔production
+// credential/endpoint mismatch). Sandbox authorize/token/user-info live on
+// different hosts.
+const SANDBOX_AUTHORIZE_URL = 'https://sandbox.tiktok.com/v2/auth/authorize/';
+const SANDBOX_TOKEN_URL = 'https://open-sandbox.tiktokapis.com/v2/oauth/token/';
+const SANDBOX_USER_INFO_URL = 'https://open-sandbox.tiktokapis.com/v2/user/info/';
+
 const SCOPES = 'video.publish,user.info.basic';
 const STATE_TTL_MS = 10 * 60 * 1000; // 10 minutes, single-use
+
+function env(name) {
+  return String(process.env[name] || '').trim();
+}
+
+function isSandbox() {
+  const v = env('TIKTOK_SANDBOX').toLowerCase();
+  return v === '1' || v === 'true' || v === 'yes' || v === 'on';
+}
+
+/** Client key for the active environment (sandbox env var overrides production secret). */
+function resolveClientKey() {
+  if (isSandbox()) {
+    const k = env('TIKTOK_SANDBOX_CLIENT_KEY');
+    if (k) return k;
+  }
+  return String(tiktokClientKey.value()).trim();
+}
+
+/** Client secret for the active environment. */
+function resolveClientSecret() {
+  if (isSandbox()) {
+    const s = env('TIKTOK_SANDBOX_CLIENT_SECRET');
+    if (s) return s;
+  }
+  return String(tiktokClientSecret.value()).trim();
+}
+
+function authorizeUrl() {
+  return isSandbox() ? SANDBOX_AUTHORIZE_URL : AUTHORIZE_URL;
+}
+
+function tokenUrl() {
+  return isSandbox() ? SANDBOX_TOKEN_URL : TOKEN_URL;
+}
+
+function userInfoUrl() {
+  return isSandbox() ? SANDBOX_USER_INFO_URL : USER_INFO_URL;
+}
 
 function db() {
   return getFirestore();
@@ -44,18 +94,18 @@ async function startHandler(req, res) {
   try {
     const state = randomBytes(24).toString('hex');
     await db().collection('tiktokOAuthStates').doc(state).set({ createdAt: Date.now() });
-    // .trim() is required: the stored secrets may carry a trailing CRLF (Secret
-    // Manager stores the raw bytes), which would otherwise be URL-encoded into
-    // the authorize URL and break the OAuth handshake.
-    const clientKey = String(tiktokClientKey.value()).trim();
+    // resolveClientKey() .trim()s (required: the stored secrets may carry a
+    // trailing CRLF from Secret Manager, which would otherwise be URL-encoded
+    // into the authorize URL and break the OAuth handshake).
+    const clientKey = resolveClientKey();
     const url =
-      AUTHORIZE_URL +
+      authorizeUrl() +
       `?client_key=${encodeURIComponent(clientKey)}` +
       `&scope=${encodeURIComponent(SCOPES)}` +
       '&response_type=code' +
       `&redirect_uri=${encodeURIComponent(REDIRECT_URI)}` +
       `&state=${state}`;
-    logSafe('start', { redirected: true });
+    logSafe('start', { redirected: true, sandbox: isSandbox() });
     res.redirect(302, url);
   } catch (err) {
     logSafe('start_error', { error: String((err && err.message) || err).slice(0, 160) });
@@ -92,9 +142,9 @@ async function callbackHandler(req, res) {
   // 2) Exchange the code on the server. Code is used here and nowhere else.
   let tokenData;
   try {
-    const clientKey = String(tiktokClientKey.value()).trim();
-    const clientSecret = String(tiktokClientSecret.value()).trim();
-    const tokenRes = await fetch(TOKEN_URL, {
+    const clientKey = resolveClientKey();
+    const clientSecret = resolveClientSecret();
+    const tokenRes = await fetch(tokenUrl(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
@@ -116,7 +166,7 @@ async function callbackHandler(req, res) {
   // 3) Verify the connected account (open_id + username) and store everything.
   try {
     const userRes = await fetch(
-      `${USER_INFO_URL}?fields=open_id,union_id,avatar_url,display_name,username`,
+      `${userInfoUrl()}?fields=open_id,union_id,avatar_url,display_name,username`,
       { headers: { Authorization: `Bearer ${tokenData.access_token}` } }
     );
     const userData = await userRes.json().catch(() => ({}));
