@@ -6,7 +6,7 @@ Quick reference for keeping resumora.net safe, up, and earning. Last updated: 20
 
 ## 1. If the site goes down
 
-1. **Check the uptime alert** — you should receive an email from `owner@resumora.net` (GCP Monitoring) titled _"Resumora homepage down (uptime)"_.
+1. **Check the uptime alert** — you should receive an email from `bossmind369@gmail.com` (GCP Monitoring) titled _"Resumora homepage down (uptime)"_.
 2. **Confirm manually** in a browser or terminal:
    ```
    curl -I https://resumora.net/
@@ -90,13 +90,13 @@ Console: https://console.cloud.google.com/firestore/databases?project=resumora-l
 
 ## 5. Monitoring / alerting map
 
-| Alert                           | Trigger                                             | Destination        |
-| ------------------------------- | --------------------------------------------------- | ------------------ |
-| Resumora homepage down (uptime) | Uptime check fails (1-min checks)                   | owner@resumora.net |
-| Cloud Function errors / 500s    | Any runtime ERROR/CRITICAL log from Cloud Functions | owner@resumora.net |
-| Stripe webhook failures         | stripewebhook ERROR logs                            | owner@resumora.net |
+| Alert                           | Trigger                                             | Destination           |
+| ------------------------------- | --------------------------------------------------- | --------------------- |
+| Resumora homepage down (uptime) | Uptime check fails (1-min checks)                   | bossmind369@gmail.com |
+| Cloud Function errors / 500s    | Any runtime ERROR/CRITICAL log from Cloud Functions | bossmind369@gmail.com |
+| Stripe webhook failures         | stripewebhook ERROR logs                            | bossmind369@gmail.com |
 
-**⚠️ Action required:** the alert email channel `owner@resumora.net` must be **verified once** (GCP sends a confirmation link to that address the first time). Without verification, no alerts will be delivered. Verify at: https://console.cloud.google.com/monitoring/alerting → Notification channels.
+**⚠️ Action required:** the alert email channel `bossmind369@gmail.com` must be **verified once** (GCP sends a confirmation link to that address the first time). Without verification, no alerts will be delivered. Verify at: https://console.cloud.google.com/monitoring/alerting → Notification channels.
 
 ---
 
@@ -122,7 +122,7 @@ The Reels page (`https://resumora.net/reels`) shows Facebook "Watch on" links. I
 **To enable per-reel Instagram/TikTok links, complete ONE action per platform:**
 
 - **TikTok (single blocker):** the Production app is in Draft/pending review, so `video.publish` is not approved. Either (a) submit the TikTok app for Production review, or (b) use Sandbox — add your account as a Sandbox **Target User** and set `TIKTOK_SANDBOX=1`, `TIKTOK_SANDBOX_CLIENT_KEY`/`SECRET` (the `sbaw…` pair from Sandbox → Credentials) on `tiktokOAuthStart`/`tiktokOAuthCallback`. NOTE: Sandbox cannot publish **public** videos — it only proves OAuth + token storage.
-- **Instagram:** open `https://resumora.net/api/instagram/oauth/login?admin=<url-encoded ADMIN_REFUND_PASSWORD>` in a browser, then open the returned `redirect_url` in the **same browser** and approve. The callback writes `INSTAGRAM_CREDENTIALS` (Secret Manager).
+- **Instagram (two-step prerequisite):** (1) link the Instagram Business Account to the Resumora Facebook Page (`1029999840194518`) in Meta Business Suite, and (2) obtain a Meta Business Manager **System User token** with `instagram_basic`, `instagram_content_publish`, `pages_show_list`, `pages_read_engagement` — or complete the one-time OAuth consent at `https://resumora.net/api/instagram/oauth/login?admin=<url-encoded ADMIN_REFUND_PASSWORD>`. The callback writes `INSTAGRAM_CREDENTIALS` (Secret Manager). **Manual fallback (no token):** upload `public/social-ready/tailor-{en,fr,es}.mp4` + matching caption `.txt` via Meta Business Suite → Create reel on `@resumora_global`.
 
 Publish scripts (once tokens exist):
 
@@ -130,3 +130,7 @@ Publish scripts (once tokens exist):
 node scripts/publish-instagram.js --lang en --dry-run   # then en/fr/es
 node scripts/publish-tiktok.js --lang en --dry-run      # add --sandbox for sandbox token
 ```
+
+**Scheduler (deployed, idle):** Postiz self-hosted scheduler runs via Docker Compose (`scheduler/postiz/`, commits `ba056fe` + `ae85a45`) on port 4007; it will refresh tokens and auto-publish once the first Instagram/TikTok token is connected.
+
+**Support/ops email:** `bossmind369@gmail.com` (changed from `bossmind@gmail.com`; the GCP monitoring notification channel and the $100 CAD budget alert channel were updated to it — a new verification link is pending in `bossmind369@gmail.com`).

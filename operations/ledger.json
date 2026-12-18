@@ -733,7 +733,7 @@
       },
       "notificationChannel": {
         "status": "pending-verification",
-        "detail": "email channel owner@resumora.net created; must be verified once in GCP console before alerts deliver."
+        "detail": "email channel bossmind369@gmail.com (channel 5491478409625234422), updated 2026-12-17 from bossmind@gmail.com. enabled=true, verificationStatus UNVERIFIED — owner must click the new GCP confirmation link sent to bossmind369@gmail.com. The $100 CAD budget alert 'Resumora Monthly Budget' references the same channel."
       }
     },
     "resilience": {
@@ -747,19 +747,24 @@
       }
     },
     "socialPublishing": {
-      "recordedAt": "2026-12-17T00:00:00-05:00",
+      "recordedAt": "2026-12-17T23:00:00-05:00",
       "facebook": {
         "status": "live",
-        "detail": "3 reels published (welcome-resumora EN, duty-to-achievement EN, tailor-resume EN/FR/ES); Facebook 'Watch on' links live on /reels."
+        "detail": "3 reels published. Facebook 'Watch on' links live on /reels: EN https://www.facebook.com/reel/1098157976587427, FR https://www.facebook.com/reel/29547388424915598, ES https://www.facebook.com/reel/1135004305977175 (+ welcome-resumora EN 1448885603614868, duty-to-achievement EN 1949972216364602)."
       },
       "instagram": {
         "status": "blocked-token",
-        "detail": "INSTAGRAM_CREDENTIALS is {} — OAuth not completed. Existing FACEBOOK_PAGE_ACCESS_TOKEN tested against Graph v21.0: type=PAGE valid=true for page 1029999840194518 ('Resumora'), scopes=[pages_show_list,pages_read_engagement,pages_manage_posts,public_profile] — NO instagram_basic/instagram_manage_insights/instagram_content_publish, and the page has NO instagram_business_account linked. So the stored Page token cannot publish Instagram (REELS) content. FACEBOOK_PAGE_ID secret (612581318818344) is stale — 'Object with ID does not exist'. Dec 17 Meta authorization code EXPIRED (error_subcode 36007) before exchange; state-bug fixed in consume() (commit 5784691). Exact external blocker: Instagram content publishing requires a linked IG Business Account + instagram_content_publish scope. The stored Page token was never granted any instagram_* scope, so it cannot publish REELS. Required: a Meta Business Manager System User token with instagram_basic + instagram_content_publish, linked to the Resumora page's Instagram Business Account (this path avoids browser OAuth). Browser/CDP consent is permanently blocked (auth code expired + logged-in browser locked by ABE). Public profile fallback https://www.instagram.com/resumora_global/."
+        "detail": "INSTAGRAM_CREDENTIALS is {} — OAuth not completed. Two-step prerequisite: (1) link an Instagram Business Account to the Resumora Facebook Page (1029999840194518) in Meta Business Suite, and (2) obtain a Meta Business Manager System User token with instagram_basic + instagram_content_publish + pages_show_list + pages_read_engagement (or complete the one-time OAuth consent). Manual fallback: upload public/social-ready/tailor-{en,fr,es}.mp4 + caption .txt via Meta Business Suite -> Create reel on @resumora_global. FACEBOOK_PAGE_ACCESS_TOKEN lacks instagram_* scopes and the page has no instagram_business_account, so no API publish is possible today. Public fallback https://www.instagram.com/resumora_global/."
       },
       "tiktok": {
         "status": "blocked-review",
-        "detail": "No TIKTOK_ACCESS_TOKEN/TIKTOK_SANDBOX_ACCESS_TOKEN and no tiktokOAuth/current. Production app is Draft/pending review (video.publish not approved). Single blocker: submit Production app for review OR add Sandbox Target User + set sbaw… sandbox key/secret. Sandbox cannot publish PUBLIC videos. Public profile fallback https://www.tiktok.com/@latif1674 (footer icon)."
+        "detail": "No TIKTOK_ACCESS_TOKEN/TIKTOK_SANDBOX_ACCESS_TOKEN and no tiktokOAuth/current. Production app is Draft/pending review (video.publish not approved). Single blocker: submit Production app for review. Public profile fallback https://www.tiktok.com/@latif1674 (footer icon)."
       },
+      "scheduler": {
+        "status": "deployed-idle",
+        "detail": "Postiz self-hosted scheduler deployed via Docker Compose (scheduler/postiz/) — commit ba056fe + temporal fix ae85a45. All 6 containers healthy (postiz, postgres, redis, temporal, elasticsearch, temporal-postgres), HTTP 200 on :4007. Secrets POSTIZ_JWT_SECRET/POSTIZ_ENCRYPTION_KEY/POSTIZ_DB_PASSWORD in Secret Manager. Idle awaiting first Instagram/TikTok tokens (no accounts connected)."
+      },
+      "supportEmail": "Global support/ops email changed bossmind@gmail.com -> bossmind369@gmail.com across 14 files (locales, support libs, terms/privacy, tests, docs). GCP monitoring + budget channel updated to match.",
       "ui": "Reels page /reels (+ /fr/reels, /es/reels) live with EN/FR/ES switcher, 3 reels, Facebook links; Instagram/TikTok buttons hidden until URLs populated (nullable fields in src/lib/reels.js)."
     },
     "runbook": "docs/RUNBOOK.md"

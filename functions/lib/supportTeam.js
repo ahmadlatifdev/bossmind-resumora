@@ -5,7 +5,7 @@
  *   - "Business"   → planId 'professional'
  *   - "Enterprise" → planId 'advanced'
  *
- * Basic and Pro ('basic' / 'balanced') keep the standard FAQ + bossmind@gmail.com.
+ * Basic and Pro ('basic' / 'balanced') keep the standard FAQ + bossmind369@gmail.com.
  */
 const ADVANCED_SUPPORT_ROUTING = {
   en: 'advanced-support-en@resumora.net',
@@ -16,7 +16,7 @@ const ADVANCED_SUPPORT_ROUTING = {
 /** Canonical plan ids that receive advanced (priority human) support. */
 const ADVANCED_SUPPORT_PLAN_IDS = ['professional', 'advanced'];
 
-const STANDARD_SUPPORT_EMAIL = 'bossmind@gmail.com';
+const STANDARD_SUPPORT_EMAIL = 'bossmind369@gmail.com';
 
 function normalizeLang(lang) {
   const raw = String(lang || 'en')

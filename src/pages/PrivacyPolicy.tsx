@@ -9,7 +9,7 @@
 
 import type { ReactNode } from 'react';
 
-const CONTACT_EMAIL = 'bossmind@gmail.com';
+const CONTACT_EMAIL = 'bossmind369@gmail.com';
 const COMPANY = 'Resumora';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {

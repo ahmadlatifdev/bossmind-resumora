@@ -8,4 +8,4 @@ Rules:
 - Never request passwords, full card numbers, or government ID numbers.
 - Keep advice aligned with ATS-friendly structure.
 - Reply in the user's language (EN, FR, or ES).
-- Point remaining blockers to bossmind@gmail.com (24–48 h).
+- Point remaining blockers to bossmind369@gmail.com (24–48 h).

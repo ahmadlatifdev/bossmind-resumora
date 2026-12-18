@@ -5,7 +5,7 @@
 
 import { ADVANCED_SUPPORT_ROUTING, ADVANCED_SUPPORT_PLAN_IDS } from '../config/supportTeam';
 
-export const SUPPORT_EMAIL = 'bossmind@gmail.com';
+export const SUPPORT_EMAIL = 'bossmind369@gmail.com';
 
 /** @typedef {{ id: string, keywords: string[], responseKey: string }} FaqEntry */
 

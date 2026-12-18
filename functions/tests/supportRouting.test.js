@@ -18,10 +18,10 @@ function check(name, actual, expected) {
 
 console.log('supportTeam.resolveSupportEmail:');
 // Standard plans keep the default inbox regardless of language.
-check('basic/en -> standard', resolveSupportEmail('basic', 'en'), 'bossmind@gmail.com');
-check('balanced/fr -> standard', resolveSupportEmail('balanced', 'fr'), 'bossmind@gmail.com');
-check('basic/es -> standard', resolveSupportEmail('basic', 'es'), 'bossmind@gmail.com');
-check('(none)/en -> standard', resolveSupportEmail(undefined, 'en'), 'bossmind@gmail.com');
+check('basic/en -> standard', resolveSupportEmail('basic', 'en'), 'bossmind369@gmail.com');
+check('balanced/fr -> standard', resolveSupportEmail('balanced', 'fr'), 'bossmind369@gmail.com');
+check('basic/es -> standard', resolveSupportEmail('basic', 'es'), 'bossmind369@gmail.com');
+check('(none)/en -> standard', resolveSupportEmail(undefined, 'en'), 'bossmind369@gmail.com');
 // Advanced plans (Business=professional, Enterprise=advanced) route per language.
 check(
   'professional/en -> advanced-en',
