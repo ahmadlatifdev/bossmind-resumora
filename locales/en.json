@@ -760,6 +760,8 @@
   "nav.dashboard": "Dashboard",
   "footer.privacy": "Privacy Policy",
   "footer.terms": "Terms of Service",
+  "footer.cookiePolicy": "Cookie Policy",
+  "footer.refundPolicy": "Refund Policy",
   "reels.title": "Resumora Reels",
   "reels.langAria": "Choose a reel language",
   "reels.someUnavailable": "Some reels are not available in every language — see each reel for the available versions.",

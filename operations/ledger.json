@@ -785,6 +785,15 @@
       "supportEmail": "Global support/ops email changed bossmind@gmail.com -> bossmind369@gmail.com across 14 files (locales, support libs, terms/privacy, tests, docs). GCP monitoring + budget channel updated to match.",
       "ui": "Reels page /reels (+ /fr/reels, /es/reels) live with EN/FR/ES switcher, 3 reels, Facebook links; Instagram/TikTok buttons hidden until URLs populated (nullable fields in src/lib/reels.js)."
     },
+    "legalCompliance": {
+      "recordedAt": "2026-12-18T00:00:00-05:00",
+      "termly": {
+        "status": "blocked-missing-assets",
+        "detail": "Termly integration pending owner values: PRIVACY_URL_OR_HTML, TERMS_URL_OR_HTML, COOKIE_URL_OR_HTML, REFUND_URL_OR_HTML, TERMLY_CMP_SCRIPT (or 'none'), TERMLY_CUSTOM_DOMAIN (or 'none'). None present in repo/env/Secret Manager."
+      },
+      "routes": "/privacy, /terms, /cookie-policy, /refund-policy live (EN-only inline content, draft-flagged for counsel review). Footer links all four via SiteFooter.tsx with i18n keys footer.privacy/terms/cookiePolicy/refundPolicy (EN/FR/ES).",
+      "cmp": "Homegrown consent banner (CookieConsent.tsx + consent.js + analytics gating); Google Analytics gtag disabled by default in index.html pending consent. Essential-only cookies (Firebase auth + Stripe checkout) never blocked. No Termly CMP installed until script/site ID is provided by owner."
+    },
     "runbook": "docs/RUNBOOK.md"
   }
 }

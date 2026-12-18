@@ -16,6 +16,8 @@ import BlogPage from './pages/BlogPage';
 import BlogPostPage from './pages/BlogPostPage';
 import PrivacyPolicy from './pages/PrivacyPolicy';
 import TermsOfService from './pages/TermsOfService';
+import CookiePolicy from './pages/CookiePolicy';
+import RefundPolicy from './pages/RefundPolicy';
 import ReelPlayerPage from './pages/ReelPlayerPage';
 import { useLang } from './i18n/LangContext';
 import { t, tFormat } from './lib/i18n.js';
@@ -286,6 +288,8 @@ function AppRoutes() {
           <Route path="/es/blog/:slug" element={<BlogPostPage />} />
           <Route path="/privacy" element={<PrivacyPolicy />} />
           <Route path="/terms" element={<TermsOfService />} />
+          <Route path="/cookie-policy" element={<CookiePolicy />} />
+          <Route path="/refund-policy" element={<RefundPolicy />} />
           <Route path="/reels" element={<ReelPlayerPage />} />
           <Route path="/fr/reels" element={<ReelPlayerPage />} />
           <Route path="/es/reels" element={<ReelPlayerPage />} />

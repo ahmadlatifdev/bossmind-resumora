@@ -80,6 +80,8 @@ export default function SiteFooter({ lang = 'en' }: SiteFooterProps) {
           <a href={`${langPrefix}/account`}>{t(lang, 'nav.account')}</a>
           <a href={`${langPrefix}/privacy`}>{t(lang, 'footer.privacy')}</a>
           <a href={`${langPrefix}/terms`}>{t(lang, 'footer.terms')}</a>
+          <a href={`${langPrefix}/cookie-policy`}>{t(lang, 'footer.cookiePolicy')}</a>
+          <a href={`${langPrefix}/refund-policy`}>{t(lang, 'footer.refundPolicy')}</a>
         </nav>
         {social.length > 0 ? (
           <nav className="site-footer__social" aria-label={t(lang, 'footer.socialNav')}>

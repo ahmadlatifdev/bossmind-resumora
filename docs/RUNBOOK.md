@@ -134,3 +134,20 @@ node scripts/publish-tiktok.js --lang en --dry-run      # add --sandbox for sand
 **Scheduler (deployed, idle):** Postiz self-hosted scheduler runs via Docker Compose (`scheduler/postiz/`, commits `ba056fe` + `ae85a45`) on port 4007; it will refresh tokens and auto-publish once the first Instagram/TikTok token is connected.
 
 **Support/ops email:** `bossmind369@gmail.com` (changed from `bossmind@gmail.com`; the GCP monitoring notification channel and the $100 CAD budget alert channel were updated to it — a new verification link is pending in `bossmind369@gmail.com`).
+
+---
+
+## 8. Legal pages & Termly compliance
+
+**Live legal routes (EN-only inline content, draft-flagged for counsel review):**
+
+- `/privacy` — Privacy Policy (`src/pages/PrivacyPolicy.tsx`)
+- `/terms` — Terms of Service (`src/pages/TermsOfService.tsx`)
+- `/cookie-policy` — Cookie Policy (`src/pages/CookiePolicy.tsx`)
+- `/refund-policy` — Refund Policy (`src/pages/RefundPolicy.tsx`)
+
+Footer links to all four are wired in `src/components/SiteFooter.tsx` with i18n keys `footer.privacy`, `footer.terms`, `footer.cookiePolicy`, `footer.refundPolicy` (EN/FR/ES).
+
+**Cookie consent (homegrown, essential-only):** `src/components/CookieConsent.tsx` + `src/lib/consent.js` gate non-essential analytics on `hasCookieConsent()`. Google Analytics `gtag` is disabled by default in `index.html`. Firebase auth and Stripe checkout are essential and never blocked. No third-party CMP is installed.
+
+**Termly (pending owner values):** integration is blocked until the owner provides the 6 Termly assets — `PRIVACY_URL_OR_HTML`, `TERMS_URL_OR_HTML`, `COOKIE_URL_OR_HTML`, `REFUND_URL_OR_HTML`, `TERMLY_CMP_SCRIPT` (or `none`), and `TERMLY_CUSTOM_DOMAIN` (or `none`). Once provided: replace inline pages with Termly embeds, install the CMP script once in `index.html` (gating non-essential tags only), and update this section.
