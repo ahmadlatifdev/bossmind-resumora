@@ -112,7 +112,7 @@ View runs: `gh run list --workflow="Deploy to Production"`
 
 ## 7. TikTok & Instagram publishing (manual blocker)
 
-The Reels page (`https://resumora.net/reels`) shows Facebook "Watch on" links. Instagram and TikTok "Watch on" buttons are **built but hidden** until a per-reel URL is populated in `src/lib/reels.js` (nullable `instagram` / `tiktok` fields).
+The Reels page (`https://resumora.net/reels`) shows Facebook and Instagram "Watch on" links (both live for EN/FR/ES). The TikTok "Watch on" button is **built but hidden** until a per-reel URL is populated in `src/lib/reels.js` (nullable `tiktok` field). Live Instagram URLs: EN `https://www.instagram.com/reel/DhF-m2jhy7k/`, FR `https://www.instagram.com/reel/DhGY7a0O6XM/`, ES `https://www.instagram.com/reel/DhGazyoqROC/`.
 
 **Public fallback profiles already configured (footer social icons):**
 
@@ -122,7 +122,7 @@ The Reels page (`https://resumora.net/reels`) shows Facebook "Watch on" links. I
 **To enable per-reel Instagram/TikTok links, complete ONE action per platform:**
 
 - **TikTok (single blocker):** the Production app is in Draft/pending review, so `video.publish` is not approved. Either (a) submit the TikTok app for Production review, or (b) use Sandbox — add your account as a Sandbox **Target User** and set `TIKTOK_SANDBOX=1`, `TIKTOK_SANDBOX_CLIENT_KEY`/`SECRET` (the `sbaw…` pair from Sandbox → Credentials) on `tiktokOAuthStart`/`tiktokOAuthCallback`. NOTE: Sandbox cannot publish **public** videos — it only proves OAuth + token storage.
-- **Instagram (two-step prerequisite):** (1) link the Instagram Business Account to the Resumora Facebook Page (`1029999840194518`) in Meta Business Suite, and (2) obtain a Meta Business Manager **System User token** with `instagram_basic`, `instagram_content_publish`, `pages_show_list`, `pages_read_engagement` — or complete the one-time OAuth consent at `https://resumora.net/api/instagram/oauth/login?admin=<url-encoded ADMIN_REFUND_PASSWORD>`. The callback writes `INSTAGRAM_CREDENTIALS` (Secret Manager). **Manual fallback (no token):** upload `public/social-ready/tailor-{en,fr,es}.mp4` + matching caption `.txt` via Meta Business Suite → Create reel on `@resumora_global`.
+- **Instagram (LIVE — manual upload done):** the 3 EN/FR/ES Reels are published and wired into `src/lib/reels.js` (see URLs above). For **future** reels, API auto-publish still requires a Meta Business Manager **System User token** with `instagram_basic`, `instagram_content_publish`, `pages_show_list`, `pages_read_engagement` (or a one-time OAuth consent), which writes `INSTAGRAM_CREDENTIALS` (Secret Manager). Otherwise, repeat the manual upload of `public/social-ready/tailor-{en,fr,es}.mp4` + caption `.txt` via Meta Business Suite → Create reel on `@resumora_global`.
 
 Publish scripts (once tokens exist):
 
@@ -133,7 +133,7 @@ node scripts/publish-tiktok.js --lang en --dry-run      # add --sandbox for sand
 
 **Scheduler (deployed, idle):** Postiz self-hosted scheduler runs via Docker Compose (`scheduler/postiz/`, commits `ba056fe` + `ae85a45`) on port 4007; it will refresh tokens and auto-publish once the first Instagram/TikTok token is connected.
 
-**Support/ops email:** `bossmind369@gmail.com` (changed from `bossmind@gmail.com`; the GCP monitoring notification channel and the $100 CAD budget alert channel were updated to it — a new verification link is pending in `bossmind369@gmail.com`).
+**Support/ops email:** `bossmind369@gmail.com` (changed from `bossmind@gmail.com`; the GCP monitoring notification channel and the $100 CAD budget alert channel were updated to it — **verificationStatus VERIFIED** on 2026-12-18).
 
 ---
 
@@ -168,6 +168,4 @@ Footer links to all four are wired in `src/components/SiteFooter.tsx` with i18n 
 
 **Owner-side pending (3 external gates — cannot be automated):**
 
-1. **GCP email verification** — click the confirmation link sent to `bossmind369@gmail.com` (monitoring + $100 CAD budget channel; currently `UNVERIFIED`).
-2. **Instagram** — link an Instagram Business Account to FB Page `1029999840194518` + obtain a Meta System User token (`instagram_basic`, `instagram_content_publish`, `pages_show_list`, `pages_read_engagement`), or manually upload `public/social-ready/tailor-{en,fr,es}.mp4` via Meta Business Suite → Create reel on `@resumora_global`.
-3. **TikTok** — submit the Production app for `video.publish` review.
+1. **TikTok** — submit the Production app for `video.publish` review (last remaining external social gate; GCP email is now VERIFIED and Instagram reels are LIVE).

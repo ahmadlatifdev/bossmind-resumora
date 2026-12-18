@@ -895,8 +895,8 @@
         "detail": "3 alert policies: homepage down, cloud function ERROR/500s, stripe webhook failures."
       },
       "notificationChannel": {
-        "status": "pending-verification",
-        "detail": "email channel bossmind369@gmail.com (channel 5491478409625234422), updated 2026-12-17 from bossmind@gmail.com. enabled=true, verificationStatus UNVERIFIED — owner must click the new GCP confirmation link sent to bossmind369@gmail.com. The $100 CAD budget alert 'Resumora Monthly Budget' references the same channel."
+        "status": "verified",
+        "detail": "email channel bossmind369@gmail.com (channel 5491478409625234422), enabled=true, verificationStatus VERIFIED (owner clicked the confirmation link on 2026-12-18). The $100 CAD budget alert 'Resumora Monthly Budget' references the same channel."
       }
     },
     "resilience": {
@@ -916,8 +916,8 @@
         "detail": "3 reels published. Facebook 'Watch on' links live on /reels: EN https://www.facebook.com/reel/1098157976587427, FR https://www.facebook.com/reel/29547388424915598, ES https://www.facebook.com/reel/1135004305977175 (+ welcome-resumora EN 1448885603614868, duty-to-achievement EN 1949972216364602)."
       },
       "instagram": {
-        "status": "blocked-token",
-        "detail": "INSTAGRAM_CREDENTIALS is {} — OAuth not completed. Two-step prerequisite: (1) link an Instagram Business Account to the Resumora Facebook Page (1029999840194518) in Meta Business Suite, and (2) obtain a Meta Business Manager System User token with instagram_basic + instagram_content_publish + pages_show_list + pages_read_engagement (or complete the one-time OAuth consent). Manual fallback: upload public/social-ready/tailor-{en,fr,es}.mp4 + caption .txt via Meta Business Suite -> Create reel on @resumora_global. FACEBOOK_PAGE_ACCESS_TOKEN lacks instagram_* scopes and the page has no instagram_business_account, so no API publish is possible today. Public fallback https://www.instagram.com/resumora_global/."
+        "status": "live-manual",
+        "detail": "3 Instagram Reels published (manual Meta Business Suite upload) and wired into src/lib/reels.js: EN https://www.instagram.com/reel/DhF-m2jhy7k/, FR https://www.instagram.com/reel/DhGY7a0O6XM/, ES https://www.instagram.com/reel/DhGazyoqROC/. API auto-publish remains blocked (INSTAGRAM_CREDENTIALS is {} and no Meta System User token) — future reels need the token or another manual upload."
       },
       "tiktok": {
         "status": "blocked-review",
@@ -954,14 +954,12 @@
         "Stripe LIVE payments + 3 Payment Links ($29/$49/$79) + CAD payouts + webhook fulfillment/revocation",
         "Legal pages /privacy /terms /cookie-policy /refund-policy (EN/FR/ES footer links) + CookieConsent gating",
         "Support email bossmind369@gmail.com globally + advanced-support routing",
-        "Facebook reels EN/FR/ES live on /reels (Instagram/TikTok buttons correctly hidden)",
+        "Facebook + Instagram reels EN/FR/ES live on /reels (Instagram buttons render; TikTok hidden)",
         "Postiz scheduler deployed (6 containers healthy, HTTP 200 :4007), idle awaiting tokens",
         "SEO + performance: robots/sitemap/canonical/meta/favicon 200, security headers, brotli, immutable cache"
       ],
       "ownerPending": [
-        "GCP verification click for bossmind369@gmail.com (monitoring + $100 CAD budget channel)",
-        "Instagram: link IG Business Account to FB Page 1029999840194518 + Meta System User token (or manual Meta Business Suite upload of public/social-ready/tailor-{en,fr,es}.mp4)",
-        "TikTok: Production app review for video.publish"
+        "TikTok: Production app review for video.publish (last remaining external social gate)"
       ]
     }
   }
