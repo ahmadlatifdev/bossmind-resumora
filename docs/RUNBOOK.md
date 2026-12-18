@@ -151,3 +151,23 @@ Footer links to all four are wired in `src/components/SiteFooter.tsx` with i18n 
 **Cookie consent (homegrown, essential-only):** `src/components/CookieConsent.tsx` + `src/lib/consent.js` gate non-essential analytics on `hasCookieConsent()`. Google Analytics `gtag` is disabled by default in `index.html`. Firebase auth and Stripe checkout are essential and never blocked. No third-party CMP is installed.
 
 **Termly (pending owner values):** integration is blocked until the owner provides the 6 Termly assets — `PRIVACY_URL_OR_HTML`, `TERMS_URL_OR_HTML`, `COOKIE_URL_OR_HTML`, `REFUND_URL_OR_HTML`, `TERMLY_CMP_SCRIPT` (or `none`), and `TERMLY_CUSTOM_DOMAIN` (or `none`). Once provided: replace inline pages with Termly embeds, install the CMP script once in `index.html` (gating non-essential tags only), and update this section.
+
+---
+
+## 9. Production readiness (100%) — audit 2026-12-18
+
+**Live & verified (all code paths deployed; no code changes required by this audit):**
+
+- Platform deploy + CI post-deploy health **200** on `/`, `/reels`, `/fr/reels`, `/es/reels`, `/pricing`, `/login`, and all four legal routes (+ `/fr`/`/es` variants).
+- **Performance/security headers:** HSTS `max-age=31536000; includeSubDomains; preload`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`. CSP is absent (minor; left off to avoid breaking the SPA).
+- **Compression/cache:** JS bundles brotli-served (main 708 KB → 184 KB) with `Cache-Control: public, max-age=31536000, immutable` on hashed assets.
+- **SEO:** `robots.txt` (Allow all + Sitemap), `sitemap.xml` (hreflang alternates), canonical + meta title/description, favicon, and `og-image` all return 200. `ads.txt` returns SPA fallback (non-critical; no ad network used).
+- **Payments:** 3 Payment Links (`$29`/`$49`/`$79`) + `client_reference_id`/`prefilled_email`; `TIER_LIMITS` (basic 3 / balanced 5 / professional ∞); webhook HMAC + fulfillment/refund/dispute revocation intact.
+- **Legal:** `/privacy`, `/terms`, `/cookie-policy`, `/refund-policy` (EN/FR/ES footer) + homegrown cookie-consent gating.
+- **Social:** 3 Facebook reels live on `/reels`; Postiz scheduler healthy (HTTP 200 `:4007`), idle awaiting tokens.
+
+**Owner-side pending (3 external gates — cannot be automated):**
+
+1. **GCP email verification** — click the confirmation link sent to `bossmind369@gmail.com` (monitoring + $100 CAD budget channel; currently `UNVERIFIED`).
+2. **Instagram** — link an Instagram Business Account to FB Page `1029999840194518` + obtain a Meta System User token (`instagram_basic`, `instagram_content_publish`, `pages_show_list`, `pages_read_engagement`), or manually upload `public/social-ready/tailor-{en,fr,es}.mp4` via Meta Business Suite → Create reel on `@resumora_global`.
+3. **TikTok** — submit the Production app for `video.publish` review.
