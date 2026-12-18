@@ -811,8 +811,8 @@
         "detail": "3 Instagram Reels published (manual Meta Business Suite upload) and wired into src/lib/reels.js: EN https://www.instagram.com/reel/DhF-m2jhy7k/, FR https://www.instagram.com/reel/DhGY7a0O6XM/, ES https://www.instagram.com/reel/DhGazyoqROC/. API auto-publish remains blocked (INSTAGRAM_CREDENTIALS is {} and no Meta System User token) — future reels need the token or another manual upload."
       },
       "tiktok": {
-        "status": "blocked-review",
-        "detail": "No TIKTOK_ACCESS_TOKEN/TIKTOK_SANDBOX_ACCESS_TOKEN and no tiktokOAuth/current. Production app is Draft/pending review (video.publish not approved). Single blocker: submit Production app for review. Public profile fallback https://www.tiktok.com/@latif1674 (footer icon)."
+        "status": "submission-ready",
+        "detail": "Submission assets prepared: docs/tiktok-app-review-submission.md + 1024x1024 app icon (public/tiktok-app-icon-1024.png, also social-ready/tiktok-app-icon-1024.png). Scopes video.publish,user.info.basic + redirect https://resumora.net/auth/tiktok/callback verified (firebase.json rewrite -> tiktokOAuthCallback). Still blocked on owner: upload icon + fill form + demo video + click 'Submit for review' in TikTok portal (app id 7598567792329377803, client key awls4yqtnm5hgd09). No access token until approved. Public profile fallback https://www.tiktok.com/@latif1674 (footer icon)."
       },
       "scheduler": {
         "status": "deployed-idle",
