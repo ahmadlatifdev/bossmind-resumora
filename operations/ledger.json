@@ -895,7 +895,8 @@
         "detail": "Postiz self-hosted scheduler deployed via Docker Compose (scheduler/postiz/) — commit ba056fe + temporal fix ae85a45. All 6 containers healthy (postiz, postgres, redis, temporal, elasticsearch, temporal-postgres), HTTP 200 on :4007. Secrets POSTIZ_JWT_SECRET/POSTIZ_ENCRYPTION_KEY/POSTIZ_DB_PASSWORD in Secret Manager. Idle awaiting first Instagram/TikTok tokens (no accounts connected)."
       },
       "supportEmail": "Global support/ops email changed bossmind@gmail.com -> bossmind369@gmail.com across 14 files (locales, support libs, terms/privacy, tests, docs). GCP monitoring + budget channel updated to match.",
-      "ui": "Reels page /reels (+ /fr/reels, /es/reels) live with EN/FR/ES switcher, 3 reels, Facebook links; Instagram/TikTok buttons hidden until URLs populated (nullable fields in src/lib/reels.js)."
+      "ui": "Reels page /reels (+ /fr/reels, /es/reels) live with EN/FR/ES switcher, 3 reels, Facebook links; Instagram/TikTok buttons hidden until URLs populated (nullable fields in src/lib/reels.js).",
+      "socialFollowBar": "Homepage SocialFollowBar (src/components/SocialFollowBar.tsx) centered at bottom: Facebook, Instagram, LinkedIn, TikTok brand logos with hover/glow/focus/active/reduced-motion; accessible aria-labels; centralized config src/lib/social.js (SOCIAL_PROFILES + SOCIAL_ICON_PATHS) shared by footer + bar + Organization JSON-LD sameAs (2026-12-19)."
     },
     "legalCompliance": {
       "recordedAt": "2026-12-18T00:00:00-05:00",

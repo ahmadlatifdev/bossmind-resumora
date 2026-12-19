@@ -19,6 +19,7 @@ import TermsOfService from './pages/TermsOfService';
 import CookiePolicy from './pages/CookiePolicy';
 import RefundPolicy from './pages/RefundPolicy';
 import ReelPlayerPage from './pages/ReelPlayerPage';
+import SocialFollowBar from './components/SocialFollowBar';
 import { useLang } from './i18n/LangContext';
 import { t, tFormat } from './lib/i18n.js';
 import {
@@ -247,6 +248,7 @@ function HomePage() {
           {t(lang, 'home.createResume')}
         </a>
       </div>
+      <SocialFollowBar lang={lang} />
     </section>
   );
 }

@@ -1,0 +1,91 @@
+/* SocialFollowBar — centered brand follow links on the homepage. */
+
+.social-follow-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  padding: 2.5rem 1rem;
+  text-align: center;
+}
+
+.social-follow-bar__heading {
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-gold, #c9a24b);
+  margin: 0;
+}
+
+.social-follow-bar__list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.social-follow-bar__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.5rem 0.9rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(201, 162, 75, 0.35);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease,
+    color 0.18s ease,
+    border-color 0.18s ease,
+    background-color 0.18s ease;
+}
+
+.social-follow-bar__link svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.social-follow-bar__label {
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.social-follow-bar__link:hover {
+  transform: translateY(-2px) scale(1.06);
+  border-color: var(--color-gold, #c9a24b);
+  color: var(--color-gold, #c9a24b);
+  box-shadow: 0 6px 18px rgba(201, 162, 75, 0.28);
+}
+
+.social-follow-bar__link:active {
+  transform: translateY(0) scale(0.97);
+}
+
+.social-follow-bar__link:focus-visible {
+  outline: 2px solid var(--color-gold, #c9a24b);
+  outline-offset: 2px;
+}
+
+/* Hide text label on very narrow screens to keep the bar compact. */
+@media (max-width: 480px) {
+  .social-follow-bar__label {
+    display: none;
+  }
+  .social-follow-bar__link {
+    padding: 0.55rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .social-follow-bar__link,
+  .social-follow-bar__link:hover,
+  .social-follow-bar__link:active {
+    transition: none;
+    transform: none;
+  }
+}

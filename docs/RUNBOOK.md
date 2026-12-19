@@ -146,6 +146,8 @@ node scripts/publish-tiktok.js --lang en --dry-run      # add --sandbox for sand
 
 **LinkedIn (Company Page live, footer wired):** https://www.linkedin.com/company/resumora369 (admin id 144269826; EN/FR/ES taglines). Footer link + Organization JSON-LD `sameAs` wired in `SiteFooter.tsx` / `index.html`. Postiz LinkedIn API not yet configured — needs `LINKEDIN_CLIENT_ID`/`LINKEDIN_CLIENT_SECRET` + callback `{MAIN_URL}/integrations/social/linkedin`. Launch pack (captions + 2-week schedule + Developer App steps): `docs/linkedin-global-launch.md`. Custom CTA/featured media skipped (LinkedIn Premium).
 
+**Homepage social follow bar (added 2026-12-19):** `src/components/SocialFollowBar.tsx` renders centered Facebook/Instagram/LinkedIn/TikTok brand logos at the bottom of the homepage (above the footer) with hover/glow/focus/active/reduced-motion and localized `footer.followUs` heading. Social URLs are centralized in `src/lib/social.js` (`SOCIAL_PROFILES` + `SOCIAL_ICON_PATHS`), shared by the footer, follow bar, and the Organization JSON-LD `sameAs`.
+
 **Support/ops email:** `bossmind369@gmail.com` (changed from `bossmind@gmail.com`; the GCP monitoring notification channel and the $100 CAD budget alert channel were updated to it — **verificationStatus VERIFIED** on 2026-12-18).
 
 ---
