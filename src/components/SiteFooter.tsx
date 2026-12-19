@@ -51,7 +51,7 @@ const SOCIAL_DEFS: SocialLink[] = [
   { id: 'tiktok', href: import.meta.env.VITE_SOCIAL_TIKTOK, labelKey: 'footer.social.tiktok' },
   {
     id: 'linkedin',
-    href: import.meta.env.VITE_SOCIAL_LINKEDIN,
+    href: import.meta.env.VITE_SOCIAL_LINKEDIN || 'https://www.linkedin.com/company/resumora369',
     labelKey: 'footer.social.linkedin',
   },
   { id: 'x', href: import.meta.env.VITE_SOCIAL_X, labelKey: 'footer.social.x' },

@@ -133,6 +133,8 @@ node scripts/publish-tiktok.js --lang en --dry-run      # add --sandbox for sand
 
 **Scheduler (deployed, idle):** Postiz self-hosted scheduler runs via Docker Compose (`scheduler/postiz/`, commits `ba056fe` + `ae85a45`) on port 4007; it will refresh tokens and auto-publish once the first Instagram/TikTok token is connected.
 
+**LinkedIn (Company Page live, footer wired):** https://www.linkedin.com/company/resumora369 (admin id 144269826; EN/FR/ES taglines). Footer link + Organization JSON-LD `sameAs` wired in `SiteFooter.tsx` / `index.html`. Postiz LinkedIn API not yet configured — needs `LINKEDIN_CLIENT_ID`/`LINKEDIN_CLIENT_SECRET` + callback `{MAIN_URL}/integrations/social/linkedin`. Launch pack (captions + 2-week schedule + Developer App steps): `docs/linkedin-global-launch.md`. Custom CTA/featured media skipped (LinkedIn Premium).
+
 **Support/ops email:** `bossmind369@gmail.com` (changed from `bossmind@gmail.com`; the GCP monitoring notification channel and the $100 CAD budget alert channel were updated to it — **verificationStatus VERIFIED** on 2026-12-18).
 
 ---

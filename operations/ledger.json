@@ -946,6 +946,10 @@
         "status": "submission-ready",
         "detail": "Submission assets prepared: docs/tiktok-app-review-submission.md + 1024x1024 app icon (public/tiktok-app-icon-1024.png, also social-ready/tiktok-app-icon-1024.png). Scopes video.publish,user.info.basic + redirect https://resumora.net/auth/tiktok/callback verified (firebase.json rewrite -> tiktokOAuthCallback). Still blocked on owner: upload icon + fill form + demo video + click 'Submit for review' in TikTok portal (app id 7598567792329377803, client key awls4yqtnm5hgd09). No access token until approved. Public profile fallback https://www.tiktok.com/@latif1674 (footer icon)."
       },
+      "linkedin": {
+        "status": "page-live-footer-wired",
+        "detail": "Company Page https://www.linkedin.com/company/resumora369 live (EN/FR/ES taglines). Footer link wired via SiteFooter.tsx (fallback to company URL) + Organization JSON-LD sameAs in index.html + VITE_SOCIAL_LINKEDIN secret updated. Postiz LinkedIn API NOT configured (missing LINKEDIN_CLIENT_ID/SECRET; callback {MAIN_URL}/integrations/social/linkedin). Launch pack: docs/linkedin-global-launch.md (EN/FR/ES captions + 2-week schedule + Developer App steps). Custom CTA/featured media skipped (LinkedIn Premium)."
+      },
       "scheduler": {
         "status": "deployed-idle",
         "detail": "Postiz self-hosted scheduler deployed via Docker Compose (scheduler/postiz/) — commit ba056fe + temporal fix ae85a45. All 6 containers healthy (postiz, postgres, redis, temporal, elasticsearch, temporal-postgres), HTTP 200 on :4007. Secrets POSTIZ_JWT_SECRET/POSTIZ_ENCRYPTION_KEY/POSTIZ_DB_PASSWORD in Secret Manager. Idle awaiting first Instagram/TikTok tokens (no accounts connected)."
