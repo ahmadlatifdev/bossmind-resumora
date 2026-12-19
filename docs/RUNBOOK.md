@@ -122,6 +122,17 @@ The Reels page (`https://resumora.net/reels`) shows Facebook and Instagram "Watc
 **To enable per-reel Instagram/TikTok links, complete ONE action per platform:**
 
 - **TikTok (single blocker — submission assets ready):** the Production app is in Draft/pending review, so `video.publish` is not approved. A complete submission sheet is in `docs/tiktok-app-review-submission.md` (app id `7598567792329377803`, client key `awls4yqtnm5hgd09`, all form values ready to paste). App icon: `public/tiktok-app-icon-1024.png` (1024×1024) — upload manually in the portal. Remaining owner action: upload icon + fill form + demo video + click "Submit for review". Sandbox alternative (Sandbox Target User + `TIKTOK_SANDBOX=1` + `sbaw…` key/secret) cannot publish **public** videos.
+
+  **Post-approval runbook (once `video.publish` is approved):**
+  1. Owner authorizes: open `https://resumora.net/auth/tiktok/start` → completes the TikTok consent (scopes `video.publish,user.info.basic`, redirect `https://resumora.net/auth/tiktok/callback`). The callback writes the token to Firestore `tiktokOAuth/current`.
+  2. Publish the 3 reels:
+     ```
+     node scripts/publish-tiktok.js --lang en
+     node scripts/publish-tiktok.js --lang fr
+     node scripts/publish-tiktok.js --lang es
+     ```
+  3. Copy the 3 public TikTok URLs, set `tiktok` in `src/lib/reels.js` (EN/FR/ES), commit + push (no `[skip ci]`), verify health 200.
+
 - **Instagram (LIVE — manual upload done):** the 3 EN/FR/ES Reels are published and wired into `src/lib/reels.js` (see URLs above). For **future** reels, API auto-publish still requires a Meta Business Manager **System User token** with `instagram_basic`, `instagram_content_publish`, `pages_show_list`, `pages_read_engagement` (or a one-time OAuth consent), which writes `INSTAGRAM_CREDENTIALS` (Secret Manager). Otherwise, repeat the manual upload of `public/social-ready/tailor-{en,fr,es}.mp4` + caption `.txt` via Meta Business Suite → Create reel on `@resumora_global`.
 
 Publish scripts (once tokens exist):

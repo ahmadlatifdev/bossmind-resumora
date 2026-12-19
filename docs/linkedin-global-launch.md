@@ -84,6 +84,23 @@ Custom CTA button and featured media are locked behind LinkedIn Premium — **no
    ```
 5. Restart Postiz, open Settings → Channels → LinkedIn, connect the personal account (admin) and the `resumora369` Company Page.
 
+## Publishing via the ready script (no Postiz login needed)
+
+`scripts/publish-linkedin.mjs` posts a native video directly via the LinkedIn v2 UGC API. It is **ready but requires a token** — no LinkedIn token is stored yet (owner action: obtain an OAuth2 token with `w_organization_social`, or connect Postiz and export its token).
+
+```powershell
+# One-time (owner): export a valid token + the author URN, then publish each reel
+$env:LINKEDIN_ACCESS_TOKEN = "<paste OAuth2 token>"
+$env:LINKEDIN_AUTHOR_URN  = "urn:li:organization:144269826"   # Resumora Company Page
+
+node scripts/publish-linkedin.mjs --lang en --dry-run
+node scripts/publish-linkedin.mjs --lang en
+node scripts/publish-linkedin.mjs --lang fr
+node scripts/publish-linkedin.mjs --lang es
+```
+
+The script: (1) `registerUpload` → uploadUrl + asset URN, (2) PUT the MP4, (3) create a `ugcPosts` VIDEO post. It reads `tailor-{en,fr,es}.mp4` + captions from `public/social-ready/`, enforces the 200 MB limit, and supports `--video`/`--caption` overrides. Dry-run validates paths without posting.
+
 ## Staged assets (reference)
 
 - MP4: `tailor-en.mp4`, `tailor-fr.mp4`, `tailor-es.mp4` (in `public/social-ready/`).
