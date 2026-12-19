@@ -121,7 +121,13 @@ The Reels page (`https://resumora.net/reels`) shows Facebook and Instagram "Watc
 
 **To enable per-reel Instagram/TikTok links, complete ONE action per platform:**
 
-- **TikTok (submitted — In Review):** Production app `7598567792329377803` (client key `awls4yqtnm5hgd09`) is **submitted and In Review**, pending `video.publish` approval. Scopes + redirect verified; post-approval runbook below. Sandbox alternative (Sandbox Target User + `TIKTOK_SANDBOX=1` + `sbaw…` key/secret) cannot publish **public** videos.
+- **TikTok (rejected — resubmission-ready):** Production app `7598567792329377803` (client key `awls4yqtnm5hgd09`) was **rejected on first submission**, likely because the `tailor-en.mp4` promo was uploaded instead of a UI/OAuth/`video.publish` demo. Scopes + redirect verified. Sandbox alternative (Sandbox Target User + `TIKTOK_SANDBOX=1` + `sbaw…` key/secret) cannot publish **public** videos.
+
+  **Resubmission checklist (owner, TikTok Developer Portal):**
+  1. Record a **30–60s screen demo (<50 MB)** showing: (a) the resumora.net UI, (b) `https://resumora.net/auth/tiktok/start` OAuth consent (`video.publish,user.info.basic`), and (c) the Direct Post (`video.publish`) publish flow.
+  2. Upload the demo video + the `public/tiktok-app-icon-1024.png` icon.
+  3. Re-verify the form fields (ToS/Privacy/Website URLs, redirect URI `https://resumora.net/auth/tiktok/callback`, scopes).
+  4. Click **Submit for review** again.
 
   **Post-approval runbook (once `video.publish` is approved):**
   1. Owner authorizes: open `https://resumora.net/auth/tiktok/start` → completes the TikTok consent (scopes `video.publish,user.info.basic`, redirect `https://resumora.net/auth/tiktok/callback`). The callback writes the token to Firestore `tiktokOAuth/current`.
@@ -183,7 +189,7 @@ Footer links to all four are wired in `src/components/SiteFooter.tsx` with i18n 
 
 **Owner-side pending (3 external gates — cannot be automated):**
 
-1. **TikTok** — Production app **submitted / In Review** for `video.publish` (awaiting approval; LinkedIn videos are posted, Instagram reels live, GCP email VERIFIED).
+1. **TikTok** — Production app **rejected on first submission** → record a 30–60s demo (<50 MB) showing the UI + `/auth/tiktok/start` consent + Direct Post flow, then **resubmit** for `video.publish` (see section 7 resubmission checklist).
 
 ---
 
