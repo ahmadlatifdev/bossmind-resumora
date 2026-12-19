@@ -205,6 +205,8 @@ Footer links to all four are wired in `src/components/SiteFooter.tsx` with i18n 
 - **Tests**: `tests/entitlement-legacy-price.test.mjs` (8 assertions) passes.
 - Fixed 2026-12-19: Business plan copy now shows "Unlimited video downloads"; Basic/Pro list their download counts (3/5).
 
+**Launch promo (2026-12-19):** promo code `LAUNCH20` (20% off, once, max 20) live in Stripe; all 3 Payment Links have promotion codes enabled. **Critical fix** — Basic + Business Payment Link URLs in `src/lib/plans.js` had single-character typos (corrected to match Stripe's active links). Launch copy + DM pack: `docs/income-launch-week.md` (UTM links, EN/FR/ES posts, DM templates, ad specs).
+
 ---
 
 ## 11. Master Admin architecture & access (verified 2026-12-19)

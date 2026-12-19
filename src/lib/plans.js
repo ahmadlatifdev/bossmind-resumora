@@ -30,9 +30,9 @@ export const PRICE_ALIASES = Object.freeze({
 
 /** Verified Live Payment Links matching the same amounts (fallback if Checkout API is blocked). */
 export const CANONICAL_STRIPE_PAYMENT_LINKS = Object.freeze({
-  basic: 'https://buy.stripe.com/3cI00k6Pn61h6FweXyg7e05',
+  basic: 'https://buy.stripe.com/3cI00k6Pn6ih6FweXyg7e05',
   balanced: 'https://buy.stripe.com/5kQeVec9H7ml2pg16Ig7e00',
-  professional: 'https://buy.stripe.com/fZu6oIa1z7m17JA3eQg7e06',
+  professional: 'https://buy.stripe.com/fZu6oIa1z7ml7JA3eQg7e06',
   advanced: 'https://buy.stripe.com/14AbJ27TreONe7Y5mYg7e04',
 });
 
