@@ -114,10 +114,10 @@ View runs: `gh run list --workflow="Deploy to Production"`
 
 The Reels page (`https://resumora.net/reels`) shows Facebook and Instagram "Watch on" links (both live for EN/FR/ES). The TikTok "Watch on" button is **built but hidden** until a per-reel URL is populated in `src/lib/reels.js` (nullable `tiktok` field). Live Instagram URLs: EN `https://www.instagram.com/reel/DhF-m2jhy7k/`, FR `https://www.instagram.com/reel/DhGY7a0O6XM/`, ES `https://www.instagram.com/reel/DhGazyoqROC/`.
 
-**Public fallback profiles already configured (footer social icons):**
+**Public fallback profiles (footer social icons):**
 
-- TikTok: `https://www.tiktok.com/@latif1674`
 - Instagram: `https://www.instagram.com/resumora_global/`
+- TikTok: **link removed** (profile not live yet — `@resumora_global` returned "Couldn't find this account"; re-add when the account exists or the first reel publishes).
 
 **To enable per-reel Instagram/TikTok links, complete ONE action per platform:**
 

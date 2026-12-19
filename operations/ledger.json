@@ -902,7 +902,7 @@
       },
       "tiktok": {
         "status": "in-review",
-        "detail": "Production app 7598567792329377803 (client key awls4yqtnm5hgd09) SUBMITTED and In Review — pending video.publish approval. Scopes video.publish,user.info.basic + redirect https://resumora.net/auth/tiktok/callback verified (firebase.json rewrite -> tiktokOAuthCallback). Post-approval runbook in docs/RUNBOOK.md (OAuth start https://resumora.net/auth/tiktok/start, then publish-tiktok.js --lang en|fr|es). No access token until approved. Footer/brand TikTok https://www.tiktok.com/@resumora_global."
+        "detail": "Production app 7598567792329377803 (client key awls4yqtnm5hgd09) SUBMITTED and In Review — pending video.publish approval. Scopes video.publish,user.info.basic + redirect https://resumora.net/auth/tiktok/callback verified (firebase.json rewrite -> tiktokOAuthCallback). Post-approval runbook in docs/RUNBOOK.md (OAuth start https://resumora.net/auth/tiktok/start, then publish-tiktok.js --lang en|fr|es). No access token until approved. TikTok profile link REMOVED from public site 2026-12-19 (https://www.tiktok.com/@resumora_global returned 'Couldn't find this account'); social.js/SiteFooter now conditional on VITE_SOCIAL_TIKTOK (empty) and JSON-LD sameAs omits TikTok until a real profile exists."
       },
       "linkedin": {
         "status": "live-videos-posted",
