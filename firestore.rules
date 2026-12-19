@@ -107,6 +107,11 @@ service cloud.firestore {
     allow write: if false;
   }
 
+    // Admin audit log — server-only (Admin SDK write; read only via gated getAdminAuditLogs)
+    match /admin_audit/{logId} {
+      allow read, write: if false;
+    }
+
     // Deny all other client access (Admin SDK / Cloud Functions bypass rules)
     // Includes: system_*, videos, projects (BossMind harness registry), admin_settings, etc.
     match /{document=**} {

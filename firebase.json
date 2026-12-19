@@ -230,6 +230,10 @@
         "function": "getMasterDashboard"
       },
       {
+        "source": "/api/admin/audit-logs",
+        "function": "getAdminAuditLogs"
+      },
+      {
         "source": "/api/admin/plans",
         "function": "savePlan"
       },

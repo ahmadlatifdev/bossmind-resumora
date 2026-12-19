@@ -72,6 +72,15 @@ export async function fetchMasterDashboard(password: string) {
   return data.dashboard;
 }
 
+export async function fetchAdminAuditLogs(password: string, limit = 100) {
+  const res = await fetch(`/api/admin/audit-logs?limit=${Math.min(Math.max(limit, 1), 200)}`, {
+    headers: adminHeaders(password),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data.entries || [];
+}
+
 export async function fetchHermesStatus(password: string) {
   const res = await fetch('/api/admin/hermes-status', {
     headers: adminHeaders(password),

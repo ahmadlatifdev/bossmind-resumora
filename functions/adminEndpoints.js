@@ -42,6 +42,8 @@ const {
 } = require('./lib/financeLedger');
 const { runDailyStockAllocation } = require('./lib/financeAllocation');
 const brocOps = require('./lib/brocOps');
+const { logAudit } = require('./lib/auditLog');
+const { clientIp } = require('./lib/rateLimit');
 
 const geminiApiKey = defineSecret('GEMINI_API_KEY');
 const adminRefundPassword = defineSecret('ADMIN_REFUND_PASSWORD');
@@ -105,6 +107,33 @@ function parseBody(req) {
   return body || {};
 }
 
+/** Build a redacted, non-blocking audit entry from a request + result metadata. */
+function auditEntry(
+  req,
+  {
+    actorLevel = 'admin',
+    endpoint,
+    action,
+    targetId = '',
+    summary = '',
+    success = true,
+    errorCode = '',
+  }
+) {
+  return {
+    actorLevel,
+    endpoint,
+    action,
+    targetId,
+    summary,
+    ip: clientIp(req),
+    userAgent: String((req && req.get && req.get('user-agent')) || '').slice(0, 200),
+    success,
+    errorCode,
+    requestId: String((req && req.get && req.get('x-request-id')) || '').slice(0, 80),
+  };
+}
+
 const adminHttpOpts = {
   region: 'us-central1',
   cors: false,
@@ -142,9 +171,27 @@ function registerAdminEndpoints(exportsObj) {
       await assertAdminAccess(req, db, readAdminPassword());
       const snapshot = await selfHeal.getHealthSnapshot(db);
       const documentation = await systemManual.getDocumentationStatus(db);
+      await logAudit(
+        db,
+        auditEntry(req, {
+          endpoint: 'getSystemHealth',
+          action: 'read',
+          summary: 'system health read',
+        })
+      );
       res.status(200).json({ ...snapshot, documentation });
     } catch (err) {
       const code = err.statusCode || 500;
+      await logAudit(
+        db,
+        auditEntry(req, {
+          endpoint: 'getSystemHealth',
+          action: 'read',
+          summary: 'system health read',
+          success: false,
+          errorCode: String(code),
+        })
+      );
       res.status(code).json({ error: err.message || 'Health load failed' });
     }
   });
@@ -162,9 +209,27 @@ function registerAdminEndpoints(exportsObj) {
     try {
       await assertAdminAccess(req, db, readAdminPassword());
       const summary = await selfHeal.runSelfHealCycle(db, getStripeClient(), { trigger: 'manual' });
+      await logAudit(
+        db,
+        auditEntry(req, {
+          endpoint: 'runSystemHealth',
+          action: 'run_self_heal',
+          summary: 'manual self-heal cycle',
+        })
+      );
       res.status(200).json(summary);
     } catch (err) {
       const code = err.statusCode || 500;
+      await logAudit(
+        db,
+        auditEntry(req, {
+          endpoint: 'runSystemHealth',
+          action: 'run_self_heal',
+          summary: 'manual self-heal cycle',
+          success: false,
+          errorCode: String(code),
+        })
+      );
       res.status(code).json({ error: err.message || 'Self-heal cycle failed' });
     }
   });
@@ -242,10 +307,56 @@ function registerAdminEndpoints(exportsObj) {
       await assertAdminAccess(req, db, readAdminPassword());
       const snapshot = await selfHeal.getHealthSnapshot(db);
       const dashboard = await getMasterDashboardData(db, snapshot);
+      await logAudit(
+        db,
+        auditEntry(req, {
+          endpoint: 'getMasterDashboard',
+          action: 'read',
+          summary: 'master dashboard read',
+        })
+      );
       res.status(200).json({ ok: true, dashboard });
     } catch (err) {
       const code = err.statusCode || 500;
+      await logAudit(
+        db,
+        auditEntry(req, {
+          endpoint: 'getMasterDashboard',
+          action: 'read',
+          summary: 'master dashboard read',
+          success: false,
+          errorCode: String(code),
+        })
+      );
       res.status(code).json({ error: err.message || 'Master dashboard failed' });
+    }
+  });
+
+  exportsObj.getAdminAuditLogs = onRequest(adminHttpOpts, async (req, res) => {
+    adminCors(res, req);
+    if (req.method === 'OPTIONS') {
+      res.status(204).send('');
+      return;
+    }
+    if (req.method !== 'GET') {
+      res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+    try {
+      await assertAdminAccess(req, db, readAdminPassword());
+      const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 200);
+      let query = db.collection('admin_audit').orderBy('createdAt', 'desc').limit(limit);
+      const startAfter = String(req.query.startAfter || '').trim();
+      if (startAfter) {
+        const cursor = await db.collection('admin_audit').doc(startAfter).get();
+        if (cursor.exists) query = query.startAfter(cursor);
+      }
+      const snap = await query.get();
+      const entries = snap.docs.map((d) => ({ id: d.id, ...(d.data() || {}) }));
+      res.status(200).json({ ok: true, entries, count: entries.length });
+    } catch (err) {
+      const code = err.statusCode || 500;
+      res.status(code).json({ error: err.message || 'Audit log load failed' });
     }
   });
 
@@ -311,9 +422,28 @@ function registerAdminEndpoints(exportsObj) {
         .trim()
         .slice(0, 40);
       const out = await setMasterProjectStatus(db, projectId, status, { source });
+      await logAudit(
+        db,
+        auditEntry(req, {
+          endpoint: 'updateMasterProjectStatus',
+          action: 'update',
+          targetId: projectId,
+          summary: `project status -> ${status}`,
+        })
+      );
       res.status(200).json(out);
     } catch (err) {
       const code = err.statusCode || 500;
+      await logAudit(
+        db,
+        auditEntry(req, {
+          endpoint: 'updateMasterProjectStatus',
+          action: 'update',
+          summary: 'project status update',
+          success: false,
+          errorCode: String(code),
+        })
+      );
       res.status(code).json({ error: err.message || 'Project status update failed' });
     }
   });

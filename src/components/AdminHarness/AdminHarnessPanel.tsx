@@ -14,6 +14,7 @@ import { isMutatingTool, listAllowedTools } from '../../lib/harness/harnessToolR
 import type { HarnessMessage, HarnessToolCall } from '../../lib/harness/harnessTypes';
 import AdminMarkdown from '../AdminMarkdown';
 import AdminHarnessToolbar from './AdminHarnessToolbar';
+import { fetchAdminAuditLogs } from '../../lib/adminApi';
 
 type AuditRow = {
   id: string;
@@ -22,6 +23,17 @@ type AuditRow = {
   actor?: string;
   createdAt?: string;
   resultSummary?: string;
+};
+
+type AdminAuditRow = {
+  id: string;
+  actorLevel?: string;
+  endpoint?: string;
+  action?: string;
+  targetId?: string;
+  summary?: string;
+  success?: boolean;
+  createdAt?: unknown;
 };
 
 type PendingMutation = {
@@ -58,7 +70,22 @@ export default function AdminHarnessPanel({ password }: Props) {
   const [error, setError] = useState('');
   const [pending, setPending] = useState<PendingMutation | null>(null);
   const [audit, setAudit] = useState<AuditRow[]>([]);
+  const [adminAudit, setAdminAudit] = useState<AdminAuditRow[]>([]);
   const logRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchAdminAuditLogs(password, 50)
+      .then((rows) => {
+        if (!cancelled) setAdminAudit(rows || []);
+      })
+      .catch(() => {
+        if (!cancelled) setAdminAudit([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [password]);
 
   const persistMessage = useCallback(
     async (msg: HarnessMessage) => {
@@ -310,10 +337,19 @@ export default function AdminHarnessPanel({ password }: Props) {
 
       <aside className="admin-harness-panel__audit" aria-label="Harness audit log">
         <h3>Audit log</h3>
-        {audit.length === 0 ? (
-          <p className="admin-master__lead">No audit entries yet (backend Phase D/E).</p>
+        {audit.length === 0 && adminAudit.length === 0 ? (
+          <p className="admin-master__lead">No audit entries yet.</p>
         ) : (
           <ul>
+            {adminAudit.map((row) => (
+              <li key={`admin-${row.id}`}>
+                <strong>{row.endpoint || '—'}</strong> · {row.action || '—'} ·{' '}
+                {row.actorLevel || 'admin'} · {row.success ? 'ok' : 'failed'}
+                {row.summary ? (
+                  <span className="admin-harness-panel__audit-result"> — {row.summary}</span>
+                ) : null}
+              </li>
+            ))}
             {audit.map((row) => (
               <li key={row.id}>
                 <strong>{row.tool || '—'}</strong> · {row.status || '—'} · {row.actor || 'admin'}
