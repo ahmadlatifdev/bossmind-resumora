@@ -53,11 +53,22 @@ export const SERVICE_PLANS = Object.freeze([
     badge: null,
     highlighted: false,
     features: {
-      en: ['Resume Studio — structured resume draft', 'ATS optimization', 'EN / FR / ES delivery'],
-      fr: ['Studio CV — brouillon de CV structuré', 'Optimisation ATS', 'Livraison EN / FR / ES'],
+      en: [
+        'Resume Studio — structured resume draft',
+        'ATS optimization',
+        '3 video downloads',
+        'EN / FR / ES delivery',
+      ],
+      fr: [
+        'Studio CV — brouillon de CV structuré',
+        'Optimisation ATS',
+        '3 téléchargements vidéo',
+        'Livraison EN / FR / ES',
+      ],
       es: [
         'Estudio de CV — borrador de CV estructurado',
         'Optimización ATS',
+        '3 descargas de video',
         'Entrega EN / FR / ES',
       ],
     },
@@ -105,9 +116,17 @@ export const SERVICE_PLANS = Object.freeze([
     badge: { en: 'Most Popular', fr: 'Le plus populaire', es: 'Más popular' },
     highlighted: true,
     features: {
-      en: ['Everything in Basic', 'Luxury PDF templates & career guides'],
-      fr: ['Tout le plan Basic', 'Modèles PDF premium et guides carrière'],
-      es: ['Todo el plan Básico', 'Plantillas PDF premium y guías de carrera'],
+      en: ['Everything in Basic', '5 video downloads', 'Luxury PDF templates & career guides'],
+      fr: [
+        'Tout le plan Basic',
+        '5 téléchargements vidéo',
+        'Modèles PDF premium et guides carrière',
+      ],
+      es: [
+        'Todo el plan Básico',
+        '5 descargas de video',
+        'Plantillas PDF premium y guías de carrera',
+      ],
     },
     servicesBreakdown: {
       en: [
@@ -148,34 +167,34 @@ export const SERVICE_PLANS = Object.freeze([
     stripePaymentLink: CANONICAL_STRIPE_PAYMENT_LINKS.professional,
     intervalLabel: { en: 'One-time', fr: 'Paiement unique', es: 'Pago único' },
     blurb: {
-      en: 'Everything in Pro, plus Luxury PDF templates and career guides.',
-      fr: 'Tout le plan Pro, plus modèles PDF premium et guides carrière.',
-      es: 'Todo el plan Pro, más plantillas PDF premium y guías de carrera.',
+      en: 'Everything in Pro, plus unlimited video downloads.',
+      fr: 'Tout le plan Pro, plus téléchargements vidéo illimités.',
+      es: 'Todo el plan Pro, más descargas de video ilimitadas.',
     },
     badge: null,
     highlighted: false,
     features: {
-      en: ['Everything in Pro', 'Luxury PDF templates & career guides'],
-      fr: ['Tout le plan Pro', 'Modèles PDF premium et guides carrière'],
-      es: ['Todo el plan Pro', 'Plantillas PDF premium y guías de carrera'],
+      en: ['Everything in Pro', 'Unlimited video downloads'],
+      fr: ['Tout le plan Pro', 'Téléchargements vidéo illimités'],
+      es: ['Todo el plan Pro', 'Descargas de video ilimitadas'],
     },
     servicesBreakdown: {
       en: [
         {
           title: 'Everything in Pro',
-          detail: 'Resume Studio plus Luxury PDFs.',
+          detail: 'Resume Studio plus unlimited video downloads.',
         },
       ],
       fr: [
         {
           title: 'Tout le plan Pro',
-          detail: 'Studio CV plus PDF premium.',
+          detail: 'Studio CV plus téléchargements vidéo illimités.',
         },
       ],
       es: [
         {
           title: 'Todo el plan Pro',
-          detail: 'Estudio de CV más PDF premium.',
+          detail: 'Estudio de CV más descargas de video ilimitadas.',
         },
       ],
     },

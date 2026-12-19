@@ -171,3 +171,18 @@ Footer links to all four are wired in `src/components/SiteFooter.tsx` with i18n 
 **Owner-side pending (3 external gates — cannot be automated):**
 
 1. **TikTok** — submit the Production app for `video.publish` review (last remaining external social gate; GCP email is now VERIFIED and Instagram reels are LIVE).
+
+---
+
+## 10. Plan tiers & enforcement (verified 2026-12-19)
+
+| Plan                      | Price | Video downloads | Luxury PDFs |
+| ------------------------- | ----- | --------------- | ----------- |
+| Basic (`basic`)           | $29   | 3               | No          |
+| Pro (`balanced`)          | $49   | 5               | Yes         |
+| Business (`professional`) | $79   | **Unlimited**   | Yes         |
+
+- **Enforcement is server-side and matches the `/pricing` copy** — `src/lib/plans.js` `TIER_LIMITS` == `functions/index.js` `TIER_MAX_DOWNLOADS` (basic 3 / balanced 5 / professional ∞ / advanced 5) + `hasLuxuryPdfAccess` (balanced/professional/advanced). Every download/PDF request is gated via `getMaxDownloads`/`hasLuxuryPdfAccess` — no client-only bypass.
+- **AI pipeline** (`resumeIngest.js`): Zod-validated structured JSON, lenient fallbacks, 60s timeout, raw-text fallback, privacy-safe logging (no resume/JD content logged).
+- **Tests**: `tests/entitlement-legacy-price.test.mjs` (8 assertions) passes.
+- Fixed 2026-12-19: Business plan copy now shows "Unlimited video downloads"; Basic/Pro list their download counts (3/5).
