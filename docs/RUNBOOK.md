@@ -121,7 +121,7 @@ The Reels page (`https://resumora.net/reels`) shows Facebook and Instagram "Watc
 
 **To enable per-reel Instagram/TikTok links, complete ONE action per platform:**
 
-- **TikTok (rejected — resubmission-ready):** Production app `7598567792329377803` (client key `awls4yqtnm5hgd09`) was **rejected on first submission** ("your app was not approved. After you make the required changes, resubmit for review."), likely because the `tailor-en.mp4` promo reel was uploaded instead of a screen recording showing the real integration flow. Scopes + redirect verified. Sandbox alternative (Sandbox Target User + `TIKTOK_SANDBOX=1` + `sbaw…` key/secret) cannot publish **public** videos.
+- **TikTok (resubmitted — In Review):** Production app `7598567792329377803` (client key `awls4yqtnm5hgd09`) was **rejected on first submission**, then **resubmitted 2026-12-19** with an updated demo video showing the Resumora.net UI, Login Kit consent (`user.info.basic`), and Content Posting API Direct Post (`video.publish`) flow. Scopes + redirect verified. Sandbox alternative (Sandbox Target User + `TIKTOK_SANDBOX=1` + `sbaw…` key/secret) cannot publish **public** videos.
 
   **Resubmission checklist (owner, TikTok Developer Portal):**
   1. Read the exact rejection reason in the TikTok portal / email.
@@ -188,7 +188,7 @@ Footer links to all four are wired in `src/components/SiteFooter.tsx` with i18n 
 
 **Owner-side pending (3 external gates — cannot be automated):**
 
-1. **TikTok** — Production app **rejected on first submission** → record a 30–60s demo (<50 MB) showing the UI + `/auth/tiktok/start` consent + Direct Post flow, then **resubmit** for `video.publish` (see section 7 resubmission checklist).
+1. **TikTok** — Production app **resubmitted (In Review)** with an updated demo (UI + Login Kit consent + Direct Post flow); awaiting `video.publish` approval (see section 7 post-approval runbook).
 
 ---
 
