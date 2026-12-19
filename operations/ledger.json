@@ -885,7 +885,7 @@
         "status": "blocked-missing-assets",
         "detail": "Termly integration pending owner values: PRIVACY_URL_OR_HTML, TERMS_URL_OR_HTML, COOKIE_URL_OR_HTML, REFUND_URL_OR_HTML, TERMLY_CMP_SCRIPT (or 'none'), TERMLY_CUSTOM_DOMAIN (or 'none'). None present in repo/env/Secret Manager."
       },
-      "routes": "/privacy, /terms, /cookie-policy, /refund-policy live (EN-only inline content, draft-flagged for counsel review). Footer links all four via SiteFooter.tsx with i18n keys footer.privacy/terms/cookiePolicy/refundPolicy (EN/FR/ES).",
+      "routes": "/privacy, /terms, /cookie-policy, /refund-policy live + FR/ES variants (/fr/*, /es/*) added 2026-12-19 so localized footer legal links render the page instead of redirecting home (EN-only inline content, draft-flagged for counsel review). Footer links all four via SiteFooter.tsx with i18n keys footer.privacy/terms/cookiePolicy/refundPolicy (EN/FR/ES).",
       "cmp": "Homegrown consent banner (CookieConsent.tsx + consent.js + analytics gating); Google Analytics gtag disabled by default in index.html pending consent. Essential-only cookies (Firebase auth + Stripe checkout) never blocked. No Termly CMP installed until script/site ID is provided by owner."
     },
     "runbook": "docs/RUNBOOK.md"

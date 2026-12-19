@@ -290,6 +290,14 @@ function AppRoutes() {
           <Route path="/terms" element={<TermsOfService />} />
           <Route path="/cookie-policy" element={<CookiePolicy />} />
           <Route path="/refund-policy" element={<RefundPolicy />} />
+          <Route path="/fr/privacy" element={<PrivacyPolicy />} />
+          <Route path="/es/privacy" element={<PrivacyPolicy />} />
+          <Route path="/fr/terms" element={<TermsOfService />} />
+          <Route path="/es/terms" element={<TermsOfService />} />
+          <Route path="/fr/cookie-policy" element={<CookiePolicy />} />
+          <Route path="/es/cookie-policy" element={<CookiePolicy />} />
+          <Route path="/fr/refund-policy" element={<RefundPolicy />} />
+          <Route path="/es/refund-policy" element={<RefundPolicy />} />
           <Route path="/reels" element={<ReelPlayerPage />} />
           <Route path="/fr/reels" element={<ReelPlayerPage />} />
           <Route path="/es/reels" element={<ReelPlayerPage />} />
