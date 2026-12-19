@@ -121,23 +121,22 @@ The Reels page (`https://resumora.net/reels`) shows Facebook and Instagram "Watc
 
 **To enable per-reel Instagram/TikTok links, complete ONE action per platform:**
 
-- **TikTok (rejected — resubmission-ready):** Production app `7598567792329377803` (client key `awls4yqtnm5hgd09`) was **rejected on first submission**, likely because the `tailor-en.mp4` promo was uploaded instead of a UI/OAuth/`video.publish` demo. Scopes + redirect verified. Sandbox alternative (Sandbox Target User + `TIKTOK_SANDBOX=1` + `sbaw…` key/secret) cannot publish **public** videos.
+- **TikTok (rejected — resubmission-ready):** Production app `7598567792329377803` (client key `awls4yqtnm5hgd09`) was **rejected on first submission** ("your app was not approved. After you make the required changes, resubmit for review."), likely because the `tailor-en.mp4` promo reel was uploaded instead of a screen recording showing the real integration flow. Scopes + redirect verified. Sandbox alternative (Sandbox Target User + `TIKTOK_SANDBOX=1` + `sbaw…` key/secret) cannot publish **public** videos.
 
   **Resubmission checklist (owner, TikTok Developer Portal):**
-  1. Record a **30–60s screen demo (<50 MB)** showing: (a) the resumora.net UI, (b) `https://resumora.net/auth/tiktok/start` OAuth consent (`video.publish,user.info.basic`), and (c) the Direct Post (`video.publish`) publish flow.
-  2. Upload the demo video + the `public/tiktok-app-icon-1024.png` icon.
-  3. Re-verify the form fields (ToS/Privacy/Website URLs, redirect URI `https://resumora.net/auth/tiktok/callback`, scopes).
-  4. Click **Submit for review** again.
+  1. Read the exact rejection reason in the TikTok portal / email.
+  2. Record a **30–60s screen demo (≤50 MB)** showing: resumora.net UI → `https://resumora.net/auth/tiktok/start` consent (`user.info.basic` + `video.publish`) → Direct Post (`video.publish`) publish flow.
+  3. Upload the demo video + `public/tiktok-app-icon-1024.png` icon, re-verify the form fields (ToS/Privacy/Website URLs, redirect URI `https://resumora.net/auth/tiktok/callback`, scopes), then click **Submit for review**.
 
   **Post-approval runbook (once `video.publish` is approved):**
-  1. Owner authorizes: open `https://resumora.net/auth/tiktok/start` → completes the TikTok consent (scopes `video.publish,user.info.basic`, redirect `https://resumora.net/auth/tiktok/callback`). The callback writes the token to Firestore `tiktokOAuth/current`.
+  1. Authorize: open `https://resumora.net/auth/tiktok/start` → consent (scopes `video.publish,user.info.basic`, redirect `https://resumora.net/auth/tiktok/callback`). The callback writes the token to Firestore `tiktokOAuth/current`.
   2. Publish the 3 reels:
      ```
      node scripts/publish-tiktok.js --lang en
      node scripts/publish-tiktok.js --lang fr
      node scripts/publish-tiktok.js --lang es
      ```
-  3. Copy the 3 public TikTok URLs, set `tiktok` in `src/lib/reels.js` (EN/FR/ES), commit + push (no `[skip ci]`), verify health 200.
+  3. Add the 3 TikTok reel URLs to `src/lib/reels.js` (EN/FR/ES), set `VITE_SOCIAL_TIKTOK` if the profile is live, commit + push (no `[skip ci]`), verify health 200.
 
 - **Instagram (LIVE — manual upload done):** the 3 EN/FR/ES Reels are published and wired into `src/lib/reels.js` (see URLs above). For **future** reels, API auto-publish still requires a Meta Business Manager **System User token** with `instagram_basic`, `instagram_content_publish`, `pages_show_list`, `pages_read_engagement` (or a one-time OAuth consent), which writes `INSTAGRAM_CREDENTIALS` (Secret Manager). Otherwise, repeat the manual upload of `public/social-ready/tailor-{en,fr,es}.mp4` + caption `.txt` via Meta Business Suite → Create reel on `@resumora_global`.
 

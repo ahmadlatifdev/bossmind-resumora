@@ -938,7 +938,7 @@
       },
       "tiktok": {
         "status": "rejected-first-submission",
-        "detail": "Production app 7598567792329377803 (client key awls4yqtnm5hgd09) REJECTED on first submission — likely because the tailor-en.mp4 promo was uploaded instead of a UI/OAuth/video.publish demo. Resubmission-ready: docs/RUNBOOK.md has a step-by-step checklist (record 30-60s screen demo <50MB showing resumora.net UI + /auth/tiktok/start consent + Direct Post flow; upload + resubmit). Scopes video.publish,user.info.basic + redirect https://resumora.net/auth/tiktok/callback verified. Post-approval runbook in docs/RUNBOOK.md. TikTok profile link REMOVED from public site (https://www.tiktok.com/@resumora_global returned 'Couldn't find this account'); social.js/SiteFooter conditional on VITE_SOCIAL_TIKTOK, JSON-LD sameAs omits TikTok."
+        "detail": "Production app 7598567792329377803 (client key awls4yqtnm5hgd09) REJECTED on first submission ('your app was not approved…') — likely because the tailor-en.mp4 promo was uploaded instead of a UI/OAuth/video.publish demo. Resubmission-ready: docs/RUNBOOK.md has a step-by-step checklist (read rejection reason; record 30-60s screen demo <=50MB showing resumora.net UI + /auth/tiktok/start consent + Direct Post flow; upload demo + icon public/tiktok-app-icon-1024.png; resubmit). Scopes video.publish,user.info.basic + redirect https://resumora.net/auth/tiktok/callback verified. Post-approval runbook in docs/RUNBOOK.md. TikTok profile link REMOVED from public site (https://www.tiktok.com/@resumora_global returned 'Couldn't find this account'); social.js/SiteFooter conditional on VITE_SOCIAL_TIKTOK, JSON-LD sameAs omits TikTok."
       },
       "linkedin": {
         "status": "live-videos-posted",
