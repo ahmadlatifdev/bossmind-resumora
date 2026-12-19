@@ -903,8 +903,8 @@
       "professional": "Everything in Pro + UNLIMITED video downloads + Luxury PDFs (unlimited tier)."
     },
     "enforcement": "client TIER_LIMITS (src/lib/plans.js) matches server TIER_MAX_DOWNLOADS (functions/index.js): basic 3 / balanced 5 / professional Infinity(9999) / advanced 5; hasLuxuryPdfAccess = balanced+professional+advanced. Enforced server-side on every download/PDF request via getMaxDownloads + hasLuxuryPdfAccess (no client-only bypass).",
-    "aiPipeline": "resumeIngest.js already has Zod schema (lenient .catch fallbacks), structured JSON with fence/fallback parsing, 60s timeout, EMPTY_RESUME + raw-text fallback, and privacy-safe logging (only err.message; no resume/JD content logged). No changes required.",
-    "security": "No plaintext resume/JD logging. Rate limit 5 req/min/IP on createCheckoutSession + sendChatMessage. Webhook HMAC + idempotent fulfillment + refund/dispute revocation intact.",
+    "aiPipeline": "resumeIngest.js has Zod schema (lenient .catch fallbacks), structured JSON with fence/fallback parsing, 60s timeout, EMPTY_RESUME + raw-text fallback, and privacy-safe logging (only err.message; no resume/JD content logged). 2026-12-19 added: retry on 429/5xx (3 attempts, 500ms/1000ms backoff).",
+    "security": "No plaintext resume/JD logging. Rate limit 5 req/min/IP on createCheckoutSession + sendChatMessage; parseResumeUpload now rate-limited 10/min/IP (2026-12-19). Webhook HMAC + idempotent fulfillment + refund/dispute revocation intact.",
     "fixes": "Business (professional) plan copy updated — features now 'Everything in Pro' + 'Unlimited video downloads' (was redundant 'Luxury PDFs'); Basic/Pro features now list their download counts (3/5).",
     "tests": "tests/entitlement-legacy-price.test.mjs (8 assertions) passes; mirrors server TIER_MAX_DOWNLOADS + hasLuxuryPdfAccess."
   }

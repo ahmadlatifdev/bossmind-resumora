@@ -183,6 +183,6 @@ Footer links to all four are wired in `src/components/SiteFooter.tsx` with i18n 
 | Business (`professional`) | $79   | **Unlimited**   | Yes         |
 
 - **Enforcement is server-side and matches the `/pricing` copy** — `src/lib/plans.js` `TIER_LIMITS` == `functions/index.js` `TIER_MAX_DOWNLOADS` (basic 3 / balanced 5 / professional ∞ / advanced 5) + `hasLuxuryPdfAccess` (balanced/professional/advanced). Every download/PDF request is gated via `getMaxDownloads`/`hasLuxuryPdfAccess` — no client-only bypass.
-- **AI pipeline** (`resumeIngest.js`): Zod-validated structured JSON, lenient fallbacks, 60s timeout, raw-text fallback, privacy-safe logging (no resume/JD content logged).
+- **AI pipeline** (`resumeIngest.js`): Zod-validated structured JSON, lenient fallbacks, 60s timeout, raw-text fallback, privacy-safe logging (no resume/JD content logged). Retry on 429/5xx (3 attempts). `parseResumeUpload` is rate-limited 10/min/IP.
 - **Tests**: `tests/entitlement-legacy-price.test.mjs` (8 assertions) passes.
 - Fixed 2026-12-19: Business plan copy now shows "Unlimited video downloads"; Basic/Pro list their download counts (3/5).

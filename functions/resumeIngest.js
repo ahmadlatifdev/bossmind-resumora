@@ -14,6 +14,7 @@
 const { onRequest } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
 const { z } = require('zod');
+const { rateLimit } = require('./lib/rateLimit');
 
 const geminiApiKey = defineSecret('GEMINI_API_KEY');
 
@@ -117,23 +118,39 @@ function resolveExtractor(mimeType, fileName) {
 async function askGemini(question) {
   const key = env('GEMINI_API_KEY');
   if (!key) throw new Error('GEMINI_API_KEY not configured');
-  const res = await fetch(`${GEMINI_URL}?key=${encodeURIComponent(key)}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: question }] }],
-      generationConfig: { temperature: 0.1, maxOutputTokens: 2048 },
-    }),
+  const body = JSON.stringify({
+    contents: [{ parts: [{ text: question }] }],
+    generationConfig: { temperature: 0.1, maxOutputTokens: 2048 },
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(`Gemini ${res.status}: ${JSON.stringify(data).slice(0, 200)}`);
-  return String(
-    data && data.candidates && data.candidates[0] && data.candidates[0].content
-      ? data.candidates[0].content.parts && data.candidates[0].content.parts[0]
-        ? data.candidates[0].content.parts[0].text
-        : ''
-      : ''
-  ).trim();
+
+  let lastStatus = 0;
+  let lastData = {};
+  // Retry transient failures (429 quota / 5xx server) up to 3 attempts, small backoff.
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const res = await fetch(`${GEMINI_URL}?key=${encodeURIComponent(key)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      return String(
+        data && data.candidates && data.candidates[0] && data.candidates[0].content
+          ? data.candidates[0].content.parts && data.candidates[0].content.parts[0]
+            ? data.candidates[0].content.parts[0].text
+            : ''
+          : ''
+      ).trim();
+    }
+    lastStatus = res.status;
+    lastData = data;
+    if (attempt < 3 && (res.status === 429 || res.status >= 500)) {
+      await new Promise((r) => setTimeout(r, 500 * attempt));
+      continue;
+    }
+    break;
+  }
+  throw new Error(`Gemini ${lastStatus}: ${JSON.stringify(lastData).slice(0, 200)}`);
 }
 
 /** Pull a JSON object out of a model response (handles ``` fences + surrounding text). */
@@ -207,6 +224,12 @@ exports.parseResumeUpload = onRequest(
     }
     if (req.method !== 'POST') {
       res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+
+    // Abuse guard: cap resume-parsing calls (expensive text extraction + Gemini).
+    if (!rateLimit('resume', req, { max: 10, windowMs: 60_000 })) {
+      res.status(429).json({ error: 'Too many uploads. Please wait a minute and try again.' });
       return;
     }
 
