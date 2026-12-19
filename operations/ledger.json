@@ -901,12 +901,12 @@
         "detail": "3 Instagram Reels published (manual Meta Business Suite upload) and wired into src/lib/reels.js: EN https://www.instagram.com/reel/DhF-m2jhy7k/, FR https://www.instagram.com/reel/DhGY7a0O6XM/, ES https://www.instagram.com/reel/DhGazyoqROC/. API auto-publish remains blocked (INSTAGRAM_CREDENTIALS is {} and no Meta System User token) — future reels need the token or another manual upload."
       },
       "tiktok": {
-        "status": "submission-ready",
-        "detail": "Submission assets prepared: docs/tiktok-app-review-submission.md + 1024x1024 app icon (public/tiktok-app-icon-1024.png, also social-ready/tiktok-app-icon-1024.png). Scopes video.publish,user.info.basic + redirect https://resumora.net/auth/tiktok/callback verified (firebase.json rewrite -> tiktokOAuthCallback). Still blocked on owner: upload icon + fill form + demo video + click 'Submit for review' in TikTok portal (app id 7598567792329377803, client key awls4yqtnm5hgd09). No access token until approved. Public profile fallback https://www.tiktok.com/@latif1674 (footer icon)."
+        "status": "in-review",
+        "detail": "Production app 7598567792329377803 (client key awls4yqtnm5hgd09) SUBMITTED and In Review — pending video.publish approval. Scopes video.publish,user.info.basic + redirect https://resumora.net/auth/tiktok/callback verified (firebase.json rewrite -> tiktokOAuthCallback). Post-approval runbook in docs/RUNBOOK.md (OAuth start https://resumora.net/auth/tiktok/start, then publish-tiktok.js --lang en|fr|es). No access token until approved. Footer/brand TikTok https://www.tiktok.com/@resumora_global."
       },
       "linkedin": {
-        "status": "page-live-footer-wired-script-ready",
-        "detail": "Company Page https://www.linkedin.com/company/resumora369 live (EN/FR/ES taglines). Footer link + Organization JSON-LD sameAs wired. Postiz LinkedIn env passthrough added (LINKEDIN_CLIENT_ID/SECRET in docker-compose.yml + .env.example; callback {MAIN_URL}/integrations/social/linkedin) — no credentials stored. Publisher script scripts/publish-linkedin.mjs ready (registerUpload -> PUT -> ugcPosts, org urn urn:li:organization:144269826); dry-run validated. BLOCKED on owner: no LINKEDIN_ACCESS_TOKEN (obtain via Developer App + OAuth, or connect Postiz). Launch pack: docs/linkedin-global-launch.md. Custom CTA/featured media skipped (LinkedIn Premium)."
+        "status": "live-videos-posted",
+        "detail": "Company Page https://www.linkedin.com/company/resumora369 live (EN/FR/ES taglines); 3 native videos EN/FR/ES ALREADY posted manually. Footer link + Organization JSON-LD sameAs wired + homepage SocialFollowBar. Optional API/Postiz auto-posting still pending: no LINKEDIN_ACCESS_TOKEN (obtain via Developer App + OAuth, or connect Postiz; scripts/publish-linkedin.mjs ready). Launch pack: docs/linkedin-global-launch.md. Custom CTA/featured media skipped (LinkedIn Premium)."
       },
       "scheduler": {
         "status": "deployed-idle",
