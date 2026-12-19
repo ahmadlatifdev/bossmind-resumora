@@ -199,3 +199,23 @@ Footer links to all four are wired in `src/components/SiteFooter.tsx` with i18n 
 - **AI pipeline** (`resumeIngest.js`): Zod-validated structured JSON, lenient fallbacks, 60s timeout, raw-text fallback, privacy-safe logging (no resume/JD content logged). Retry on 429/5xx (3 attempts). `parseResumeUpload` is rate-limited 10/min/IP.
 - **Tests**: `tests/entitlement-legacy-price.test.mjs` (8 assertions) passes.
 - Fixed 2026-12-19: Business plan copy now shows "Unlimited video downloads"; Basic/Pro list their download counts (3/5).
+
+---
+
+## 11. Master Admin architecture & access (verified 2026-12-19)
+
+**Two frontends:** public SPA (`src/App.tsx`, `#root`) and the Master Admin SPA (`src/admin-main.tsx`, `#admin-root`, English-only) served at `/admin/*` (+ `/bossmind` → `/admin/master`).
+
+**Admin routes:** `/admin/master`, `/admin/mission-control`, `/admin/global-chat`, `/admin/financials`, `/admin/refunds`, `/admin/videos`, `/admin/chat-history`, `/admin/scheduler`, `/admin/agent-swarm`, `/admin/plans`, `/admin/system-health`.
+
+**3-level server-side RBAC (deny-by-default, `functions/lib/adminGateAuth.js`):**
+
+| Level       | Credential                                                                              | Scope                                                                                |
+| ----------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| 1 Admin     | `ADMIN_REFUND_PASSWORD` (Secret Manager) or Firestore `admin_settings/gate` scrypt hash | health, self-heal, dashboard, videos, plans, feature flags, refunds, scheduler, chat |
+| 2 Owner     | `OWNER_PASSWORD` (independent)                                                          | owner/master projects CRUD + global status flips                                     |
+| 3 Hard Lock | `HARD_LOCK_PASSWORD` (independent)                                                      | BRoC quarantine enter/exit (destructive)                                             |
+
+**Security:** every admin endpoint (34 handlers in `adminEndpoints.js`) calls `assertAdminAccess`/`assertOwnerAccess`/`assertHardLockAccess` (only the 2 password-reset endpoints are intentionally public). Timing-safe compare, scrypt hashing, CORS allowlist, 6-digit OTP reset (15-min TTL + email + 60s cooldown), no plaintext password/OTP logging. No admin action can mutate Stripe Payment Links, TIER_LIMITS, or entitlements without an assert-gated endpoint.
+
+**Gap (remaining improvement):** admin **audit logging** (who/what/when) is not yet implemented (`AdminHarnessPanel` shows "No audit entries yet — backend Phase D/E"). Recommended follow-up: add a `admin_audit` Firestore collection and log every gated mutation.

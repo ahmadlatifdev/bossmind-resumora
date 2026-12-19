@@ -962,5 +962,20 @@
     "security": "No plaintext resume/JD logging. Rate limit 5 req/min/IP on createCheckoutSession + sendChatMessage; parseResumeUpload now rate-limited 10/min/IP (2026-12-19). Webhook HMAC + idempotent fulfillment + refund/dispute revocation intact.",
     "fixes": "Business (professional) plan copy updated — features now 'Everything in Pro' + 'Unlimited video downloads' (was redundant 'Luxury PDFs'); Basic/Pro features now list their download counts (3/5).",
     "tests": "tests/entitlement-legacy-price.test.mjs (8 assertions) passes; mirrors server TIER_MAX_DOWNLOADS + hasLuxuryPdfAccess."
+  },
+  "adminSecurityAudit20261219": {
+    "recordedAt": "2026-12-19T00:00:00-05:00",
+    "verdict": "Master Admin is server-side protected (3-level RBAC); audit logging is the only remaining gap",
+    "accessModel": {
+      "publicWebsite": "src/App.tsx (#root) — public routes; no auth; Stripe checkout, reels, legal, pricing, studio.",
+      "masterAdminSpa": "src/admin-main.tsx (#admin-root) — separate password-gated SPA at /admin/* (+ /bossmind alias); client gate (AdminAuthGate) + server assert on every data call.",
+      "level1Admin": "ADMIN_REFUND_PASSWORD (Secret Manager) or Firestore admin_settings/gate scrypt hash — admin endpoints (health, self-heal, dashboard, videos, plans, feature flags, refunds, scheduler, chat).",
+      "level2Owner": "OWNER_PASSWORD (independent) — owner/master projects CRUD + global status flips.",
+      "level3HardLock": "HARD_LOCK_PASSWORD (independent) — BRoC quarantine enter/exit (destructive)."
+    },
+    "routes": "/admin/master, /admin/mission-control, /admin/global-chat, /admin/financials, /admin/refunds, /admin/videos, /admin/chat-history, /admin/scheduler, /admin/agent-swarm, /admin/plans, /admin/system-health, /bossmind -> /admin/master.",
+    "security": "Deny-by-default: 34 admin endpoint handlers in adminEndpoints.js, 32 call assertAdminAccess/OwnerAccess/HardLockAccess (2 public = requestAdminPasswordReset/confirmAdminPasswordReset by design). Timing-safe string compare (timingSafeEqualString), scrypt password hashing, CORS allowlist (resumora.net + localhost), 6-digit OTP reset (15-min TTL + email + 60s cooldown), password >=12 chars, no plaintext password/OTP logging. No admin action can mutate Stripe Payment Links / TIER_LIMITS / entitlements without an assert-gated endpoint.",
+    "gap": "Admin AUDIT LOGGING (who/what/when) is NOT yet implemented — AdminHarnessPanel shows 'No audit entries yet (backend Phase D/E)'. Remaining owner-side improvement: implement admin audit trail (Firestore admin_audit collection + log every gated mutation).",
+    "uiUx": "Dark professional design system (admin-master.css), sidebar nav, responsive breakpoints, loading/empty/error states, owner-mode toggle, English-only admin."
   }
 }
