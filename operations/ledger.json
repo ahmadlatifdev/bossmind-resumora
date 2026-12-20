@@ -1068,5 +1068,14 @@
     "trackingScaffolding": "trackPurchase() added to src/lib/analytics.js (consent-gated GA4 purchase + Meta fbq Purchase); docs/campaigns/tracking-setup.md documents consent-gated Meta Pixel/CAPI + Google Ads tag setup (no IDs yet).",
     "budget": "Meta total $10/day, Google $10/day. Break-even CPA after LAUNCH20: Pro $39, Business $63. Pause rule: 0 purchases after $70-100 or CPA > plan price.",
     "ownerActions": "add Meta Pixel + Google Ads conversion tracking (consent-gated) + ad account billing, then flip campaigns Active (never without explicit approval)."
+  },
+  "adsBudgetGuardrail20261219": {
+    "recordedAt": "2026-12-19T00:00:00-05:00",
+    "verdict": "20%-of-net daily guardrail implemented (compute + script + admin endpoints + tests); enforcement is report/manual (no Ads API creds)",
+    "formula": "net_usd = gross - fees - refunds - disputes - tax; dailyCap = max(0, floor(20% x net)); weeklyCap = max(0, floor(20% x trailing 7d net)); effective = min(hardCeiling, min(daily,weekly)); net<=0 => $0 + paused. Hard ceiling $10/day until owner approval.",
+    "components": "functions/lib/adsGuardrail.js (pure math), scripts/ads-budget-guardrail.mjs (Stripe balance-transaction read, dry-run default + --apply -> Firestore ads_guardrails/{date}), admin endpoints getAdsGuardrailStatus (admin) + setAdsHardCeiling (owner, audited), docs/campaigns/budget-guardrail.md.",
+    "tests": "functions/tests/adsGuardrail.test.js (9 assertions) passes — 20% floor, net<=0 pause, weekly cap, hard ceiling, no auto-scale.",
+    "dryRun": "script dry-run verified: 2026-12-19 net $0 => cap $0 => paused (correct, no sales yet).",
+    "ownerActions": "add Meta/Google Ads API creds to auto-apply budgets/pause; otherwise manually set the reported effective budgets in Ads Manager + Google Ads and pause when net<=0; raise hard ceiling only via setAdsHardCeiling."
   }
 }

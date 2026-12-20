@@ -234,6 +234,14 @@
         "function": "getAdminAuditLogs"
       },
       {
+        "source": "/api/admin/ads-guardrail-status",
+        "function": "getAdsGuardrailStatus"
+      },
+      {
+        "source": "/api/admin/ads-hard-ceiling",
+        "function": "setAdsHardCeiling"
+      },
+      {
         "source": "/api/admin/plans",
         "function": "savePlan"
       },

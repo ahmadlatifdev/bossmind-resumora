@@ -44,6 +44,7 @@ const { runDailyStockAllocation } = require('./lib/financeAllocation');
 const brocOps = require('./lib/brocOps');
 const { logAudit } = require('./lib/auditLog');
 const { clientIp } = require('./lib/rateLimit');
+const { computeGuardrail } = require('./lib/adsGuardrail');
 
 const geminiApiKey = defineSecret('GEMINI_API_KEY');
 const adminRefundPassword = defineSecret('ADMIN_REFUND_PASSWORD');
@@ -357,6 +358,86 @@ function registerAdminEndpoints(exportsObj) {
     } catch (err) {
       const code = err.statusCode || 500;
       res.status(code).json({ error: err.message || 'Audit log load failed' });
+    }
+  });
+
+  exportsObj.getAdsGuardrailStatus = onRequest(adminHttpOpts, async (req, res) => {
+    adminCors(res, req);
+    if (req.method === 'OPTIONS') {
+      res.status(204).send('');
+      return;
+    }
+    if (req.method !== 'GET') {
+      res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+    try {
+      await assertAdminAccess(req, db, readAdminPassword());
+      const snap = await db.collection('ads_guardrails').orderBy('date', 'desc').limit(8).get();
+      const days = [];
+      snap.forEach((d) => {
+        const data = d.data() || {};
+        if (data.date) days.push(data);
+      });
+      const latest = days[0] || { net_usd: 0, date: null };
+      const netUsd = Number(latest.net_usd) || 0;
+      const weeklyNetUsd = days.reduce((a, d) => a + (Number(d.net_usd) || 0), 0);
+      const settingsSnap = await db.collection('ads_guardrails').doc('settings').get();
+      const settings = settingsSnap.exists ? settingsSnap.data() || {} : {};
+      const hardCeiling = Number(settings.hardCeilingUsd) || 10;
+      const guard = computeGuardrail({ netUsd, weeklyNetUsd, hardCeilingUsd: hardCeiling });
+      res.status(200).json({
+        ok: true,
+        today: latest,
+        weeklyNetUsd,
+        guard,
+        hardCeiling,
+        lastRun: days[0] ? days[0].computed_at || null : null,
+      });
+    } catch (err) {
+      const code = err.statusCode || 500;
+      res.status(code).json({ error: err.message || 'Guardrail status failed' });
+    }
+  });
+
+  exportsObj.setAdsHardCeiling = onRequest(adminHttpOpts, async (req, res) => {
+    adminCors(res, req);
+    if (req.method === 'OPTIONS') {
+      res.status(204).send('');
+      return;
+    }
+    if (req.method !== 'POST') {
+      res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+    try {
+      assertOwnerAccess(req, readOwnerPassword());
+      const body = parseBody(req);
+      const ceiling = Number(body.hardCeilingUsd);
+      if (!Number.isFinite(ceiling) || ceiling < 0) {
+        res.status(400).json({ error: 'hardCeilingUsd must be a non-negative number' });
+        return;
+      }
+      await db
+        .collection('ads_guardrails')
+        .doc('settings')
+        .set(
+          { hardCeilingUsd: ceiling, updatedAt: FieldValue.serverTimestamp(), updatedBy: 'owner' },
+          { merge: true }
+        );
+      await logAudit(
+        db,
+        auditEntry(req, {
+          actorLevel: 'owner',
+          endpoint: 'setAdsHardCeiling',
+          action: 'update',
+          summary: `ads hard ceiling -> $${ceiling}`,
+        })
+      );
+      res.status(200).json({ ok: true, hardCeilingUsd: ceiling });
+    } catch (err) {
+      const code = err.statusCode || 500;
+      res.status(code).json({ error: err.message || 'Set hard ceiling failed' });
     }
   });
 

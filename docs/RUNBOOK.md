@@ -209,6 +209,8 @@ Footer links to all four are wired in `src/components/SiteFooter.tsx` with i18n 
 
 **Paid campaigns (prepared PAUSED, 2026-12-19):** no Meta/Google Ads API credentials exist, so campaigns are docs + importable CSVs only. `docs/campaigns/meta-launch.md` (+ CSV) — Meta Conversions $10/day (Canada + EU), EN/FR/ES video/static. `docs/campaigns/google-search-launch.md` (+ keywords CSV) — Google Search $10/day, Brand + EN/FR/ES phrase keywords, negatives, RSAs. `docs/campaigns/tracking-setup.md` — consent-gated Meta Pixel/CAPI + Google Ads tag (no IDs yet). Break-even CPA: Pro $39 / Business $63; pause at 0 purchases after $70–$100. Activation requires owner billing + credentials + explicit approval.
 
+**Ads budget guardrail (2026-12-19):** daily ad spend (Meta + Google) capped at **20% of net earnings**. `functions/lib/adsGuardrail.js` (pure math) + `scripts/ads-budget-guardrail.mjs` (dry-run default → Firestore `ads_guardrails/{date}`) + admin endpoints `getAdsGuardrailStatus`/`setAdsHardCeiling` (owner). net ≤ $0 ⇒ $0 cap + pause; hard ceiling $10/day. Formula + examples: `docs/campaigns/budget-guardrail.md`. Tests: `functions/tests/adsGuardrail.test.js` (9 assertions).
+
 ---
 
 ## 11. Master Admin architecture & access (verified 2026-12-19)
