@@ -84,10 +84,43 @@ function computeGuardrail({
   };
 }
 
+/**
+ * Split a ceiling by target channel share (default 60% Google / 40% Meta).
+ * @param {number} ceiling total daily budget
+ * @param {number} [googleShare] 0..1
+ */
+function computeChannelSplit(ceiling, googleShare = 0.6) {
+  const cap = floorUsd(ceiling);
+  const share = Math.min(1, Math.max(0, Number(googleShare) || 0));
+  const google = Math.floor(cap * share);
+  const meta = cap - google;
+  return { googleEffective: google, metaEffective: meta, total: cap };
+}
+
+/**
+ * Break-even / kill rules. Prices after LAUNCH20 (20% off): Basic $23.20, Pro $39.20, Business $63.20.
+ * @param {{ cpaUsd: number, spendUsd: number, purchases: number, roas: number, planPriceUsd: number }} k
+ */
+function computeKillRules({ cpaUsd, spendUsd, purchases, roas, planPriceUsd }) {
+  const reasons = [];
+  const spend = Number(spendUsd) || 0;
+  const buys = Number(purchases) || 0;
+  const cpa = Number(cpaUsd) || 0;
+  const r = Number(roas) || 0;
+  const price = Number(planPriceUsd) || 39.2;
+
+  if (buys === 0 && spend >= 70) reasons.push(`no_purchases_after_$${spend.toFixed(0)}`);
+  if (buys > 0 && cpa > price) reasons.push(`cpa_$${cpa.toFixed(2)}_gt_plan_$${price.toFixed(2)}`);
+  if (buys > 0 && r < 2.5) reasons.push(`roas_${r.toFixed(2)}_lt_2.5x`);
+  return { pause: reasons.length > 0, reasons };
+}
+
 module.exports = {
   HARD_CEILING_USD,
   floorUsd,
   percent20,
   computeNetEarnings,
   computeGuardrail,
+  computeChannelSplit,
+  computeKillRules,
 };

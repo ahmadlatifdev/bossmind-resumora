@@ -52,3 +52,24 @@ When Meta/Google Ads API credentials are added, the `--apply` path can also call
 ## Changing the hard ceiling
 
 - Owner: `POST /api/admin/ads-hard-ceiling` with `{ "hardCeilingUsd": <n> }` (owner password) — audited.
+
+## Channel allocation (default 60/40)
+
+`computeChannelSplit(ceiling, googleShare=0.6)` — Google Search 60%, Meta 40% by default; adjustable per CPA/ROAS. Split floors to whole dollars and never exceeds the ceiling.
+
+## Break-even & kill rules (prices after LAUNCH20)
+
+- Basic $29 → **$23.20** · Pro $49 → **$39.20** · Business $79 → **$63.20** (net after 20% off).
+- `computeKillRules()` pauses a channel/ad set when ANY of: **0 purchases after $70–$100** spend, **7-day CPA > plan price**, or **ROAS < 2.5×**.
+- Reallocate budget to the winning channel within the same 20% ceiling (never exceed cap).
+
+## Google $500 credit (tracked separately)
+
+- Apply manually: Google Ads → Billing → Promotions (the promo code Google emailed).
+- Track credit burn separately from cash spend; credit-funded spend still obeys pause/kill rules and folds into the 20% cash cap once exhausted. Prioritize the credit on Google Search Brand + high-intent exact/phrase (lowest CAC).
+
+## Attribution
+
+- `src/lib/attribution.js` captures `utm_*`, `gclid`, `fbclid`, `msclkid` to localStorage/sessionStorage on landing (wired in `App.tsx` `AnalyticsRouteTracker`).
+- Checkout keeps `client_reference_id` + `prefilled_email` intact; UTM passthrough on `/pricing` unchanged.
+- Server-side revenue ledger is computed from Stripe balance transactions by `scripts/ads-budget-guardrail.mjs`; offline purchase sync (CAPI + Google Ads offline conversion) is documented in `docs/campaigns/tracking-setup.md` (IDs/tokens still missing).

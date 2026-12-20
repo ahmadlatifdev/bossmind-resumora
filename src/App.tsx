@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { trackPageView } from './lib/analytics.js';
+import { captureAttribution } from './lib/attribution.js';
 import { ThemeProvider } from './theme/ThemeContext';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -257,6 +258,7 @@ function AnalyticsRouteTracker() {
   const location = useLocation();
   const skipInitial = useRef(true);
   useEffect(() => {
+    captureAttribution();
     if (skipInitial.current) {
       skipInitial.current = false;
       return;

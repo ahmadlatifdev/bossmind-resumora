@@ -6,6 +6,8 @@ const {
   percent20,
   computeNetEarnings,
   computeGuardrail,
+  computeChannelSplit,
+  computeKillRules,
   HARD_CEILING_USD,
 } = require('../lib/adsGuardrail');
 
@@ -83,4 +85,63 @@ test('custom hard ceiling honored (owner override)', () => {
   const g = computeGuardrail({ netUsd: 1000, weeklyNetUsd: 7000, hardCeilingUsd: 50 });
   assert.equal(g.ceiling, 50);
   assert.equal(g.totalEffective, 50);
+});
+
+test('channel split defaults 60/40 Google/Meta', () => {
+  const s = computeChannelSplit(10, 0.6);
+  assert.equal(s.googleEffective, 6);
+  assert.equal(s.metaEffective, 4);
+  assert.equal(s.total, 10);
+});
+
+test('channel split floors to whole dollars and never exceeds ceiling', () => {
+  const s = computeChannelSplit(9, 0.6); // 5.4 -> google 5, meta 4
+  assert.equal(s.googleEffective, 5);
+  assert.equal(s.metaEffective, 4);
+  assert.equal(s.total, 9);
+});
+
+test('kill rules: 0 purchases after $70 => pause', () => {
+  const k = computeKillRules({
+    spendUsd: 70,
+    purchases: 0,
+    roas: 0,
+    cpaUsd: 0,
+    planPriceUsd: 39.2,
+  });
+  assert.equal(k.pause, true);
+  assert.ok(k.reasons.some((r) => r.includes('no_purchases')));
+});
+
+test('kill rules: CPA > plan price => pause', () => {
+  const k = computeKillRules({
+    spendUsd: 80,
+    purchases: 2,
+    roas: 1,
+    cpaUsd: 40,
+    planPriceUsd: 39.2,
+  });
+  assert.equal(k.pause, true);
+});
+
+test('kill rules: ROAS < 2.5x => pause', () => {
+  const k = computeKillRules({
+    spendUsd: 40,
+    purchases: 1,
+    roas: 1.2,
+    cpaUsd: 40,
+    planPriceUsd: 39.2,
+  });
+  assert.equal(k.pause, true);
+});
+
+test('kill rules: healthy (CPA < price, ROAS >= 2.5) => no pause', () => {
+  const k = computeKillRules({
+    spendUsd: 100,
+    purchases: 4,
+    roas: 3,
+    cpaUsd: 25,
+    planPriceUsd: 39.2,
+  });
+  assert.equal(k.pause, false);
 });

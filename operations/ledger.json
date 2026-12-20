@@ -1092,8 +1092,9 @@
     "verdict": "20%-of-net daily guardrail implemented (compute + script + admin endpoints + tests); enforcement is report/manual (no Ads API creds)",
     "formula": "net_usd = gross - fees - refunds - disputes - tax; dailyCap = max(0, floor(20% x net)); weeklyCap = max(0, floor(20% x trailing 7d net)); effective = min(hardCeiling, min(daily,weekly)); net<=0 => $0 + paused. Hard ceiling $10/day until owner approval.",
     "components": "functions/lib/adsGuardrail.js (pure math), scripts/ads-budget-guardrail.mjs (Stripe balance-transaction read, dry-run default + --apply -> Firestore ads_guardrails/{date}), admin endpoints getAdsGuardrailStatus (admin) + setAdsHardCeiling (owner, audited), docs/campaigns/budget-guardrail.md.",
-    "tests": "functions/tests/adsGuardrail.test.js (9 assertions) passes — 20% floor, net<=0 pause, weekly cap, hard ceiling, no auto-scale.",
+    "tests": "functions/tests/adsGuardrail.test.js (15 assertions) passes — 20% floor, net<=0 pause, weekly cap, hard ceiling, no auto-scale, 60/40 channel split, kill rules (0-purchases/CPA/ROAS).",
     "dryRun": "script dry-run verified: 2026-12-19 net $0 => cap $0 => paused (correct, no sales yet).",
-    "ownerActions": "add Meta/Google Ads API creds to auto-apply budgets/pause; otherwise manually set the reported effective budgets in Ads Manager + Google Ads and pause when net<=0; raise hard ceiling only via setAdsHardCeiling."
+    "advanced": "computeChannelSplit (60% Google / 40% Meta default) + computeKillRules (pause at 0 purchases after $70-100, 7d CPA > plan price, or ROAS < 2.5x). Break-even after LAUNCH20: Basic $23.20 / Pro $39.20 / Business $63.20. src/lib/attribution.js captures utm_*/gclid/fbclid/msclkid to localStorage (wired in App.tsx). Google $500 credit tracked separately (apply via Google Ads Billing -> Promotions), folds into 20% cash cap once exhausted.",
+    "ownerActions": "add Meta/Google Ads API creds to auto-apply budgets/pause; otherwise manually set the reported effective budgets in Ads Manager + Google Ads and pause when net<=0; raise hard ceiling only via setAdsHardCeiling; apply the Google $500 credit."
   }
 }
