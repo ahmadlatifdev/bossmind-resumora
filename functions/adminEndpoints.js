@@ -44,7 +44,7 @@ const { runDailyStockAllocation } = require('./lib/financeAllocation');
 const brocOps = require('./lib/brocOps');
 const { logAudit } = require('./lib/auditLog');
 const { clientIp } = require('./lib/rateLimit');
-const { computeGuardrail } = require('./lib/adsGuardrail');
+const { computeGuardrail, HARD_CEILING_USD } = require('./lib/adsGuardrail');
 
 const geminiApiKey = defineSecret('GEMINI_API_KEY');
 const adminRefundPassword = defineSecret('ADMIN_REFUND_PASSWORD');
@@ -384,14 +384,41 @@ function registerAdminEndpoints(exportsObj) {
       const weeklyNetUsd = days.reduce((a, d) => a + (Number(d.net_usd) || 0), 0);
       const settingsSnap = await db.collection('ads_guardrails').doc('settings').get();
       const settings = settingsSnap.exists ? settingsSnap.data() || {} : {};
-      const hardCeiling = Number(settings.hardCeilingUsd) || 10;
-      const guard = computeGuardrail({ netUsd, weeklyNetUsd, hardCeilingUsd: hardCeiling });
+      const hcRaw = Number(settings.hardCeilingUsd);
+      const hardCeiling = Number.isFinite(hcRaw) ? Math.max(0, hcRaw) : HARD_CEILING_USD;
+      const fundingMode = settings.fundingMode === 'owner_funded' ? 'owner_funded' : 'net20';
+      const extRaw = Number(settings.externalDailyBudgetUsd);
+      const externalDailyBudgetUsd = Number.isFinite(extRaw) ? Math.max(0, extRaw) : 0;
+      const linkedinEnabled =
+        settings.linkedinEnabled === true || Number(settings.linkedinDailyBudgetUsd) > 0;
+      const guard = computeGuardrail({
+        netUsd,
+        weeklyNetUsd,
+        hardCeilingUsd: hardCeiling,
+        fundingMode,
+        externalDailyBudgetUsd,
+        explicitPause: settings.paused === true,
+        linkedinEnabled,
+      });
       res.status(200).json({
         ok: true,
         today: latest,
         weeklyNetUsd,
-        guard,
+        netUsd,
+        fundingMode: guard.fundingMode,
+        externalDailyBudgetUsd: guard.externalDailyBudgetUsd,
         hardCeiling,
+        linkedinEnabled: guard.linkedinEnabled,
+        googleEffective: guard.googleEffective,
+        metaEffective: guard.metaEffective,
+        linkedinEffective: guard.linkedinEffective,
+        channels: {
+          google: guard.googleEffective,
+          meta: guard.metaEffective,
+          linkedin: guard.linkedinEffective,
+        },
+        paused: guard.paused,
+        guard,
         lastRun: days[0] ? days[0].computed_at || null : null,
       });
     } catch (err) {
@@ -438,6 +465,95 @@ function registerAdminEndpoints(exportsObj) {
     } catch (err) {
       const code = err.statusCode || 500;
       res.status(code).json({ error: err.message || 'Set hard ceiling failed' });
+    }
+  });
+
+  /**
+   * Owner-mode funding override (audited).
+   * Body: { fundingMode?: "net20"|"owner_funded", externalDailyBudgetUsd?: number,
+   *         hardCeilingUsd?: number, paused?: boolean, linkedinEnabled?: boolean }
+   * Stored in ads_guardrails/settings. net20 remains the default and unchanged.
+   */
+  exportsObj.setAdsFundingMode = onRequest(adminHttpOpts, async (req, res) => {
+    adminCors(res, req);
+    if (req.method === 'OPTIONS') {
+      res.status(204).send('');
+      return;
+    }
+    if (req.method !== 'POST') {
+      res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+    try {
+      assertOwnerAccess(req, readOwnerPassword());
+      const body = parseBody(req);
+      const patch = {};
+
+      if (body.fundingMode !== undefined) {
+        const mode = String(body.fundingMode || '').trim();
+        if (mode !== 'net20' && mode !== 'owner_funded') {
+          res.status(400).json({ error: 'fundingMode must be "net20" or "owner_funded"' });
+          return;
+        }
+        patch.fundingMode = mode;
+      }
+      if (body.externalDailyBudgetUsd !== undefined) {
+        const ext = Number(body.externalDailyBudgetUsd);
+        if (!Number.isFinite(ext) || ext < 0) {
+          res.status(400).json({ error: 'externalDailyBudgetUsd must be a non-negative number' });
+          return;
+        }
+        patch.externalDailyBudgetUsd = ext;
+      }
+      if (body.hardCeilingUsd !== undefined) {
+        const ceiling = Number(body.hardCeilingUsd);
+        if (!Number.isFinite(ceiling) || ceiling < 0) {
+          res.status(400).json({ error: 'hardCeilingUsd must be a non-negative number' });
+          return;
+        }
+        patch.hardCeilingUsd = ceiling;
+      }
+      if (body.paused !== undefined) patch.paused = Boolean(body.paused);
+      if (body.linkedinEnabled !== undefined) {
+        patch.linkedinEnabled = Boolean(body.linkedinEnabled);
+      }
+      if (Object.keys(patch).length === 0) {
+        res.status(400).json({ error: 'No funding settings provided' });
+        return;
+      }
+
+      await db
+        .collection('ads_guardrails')
+        .doc('settings')
+        .set(
+          { ...patch, updatedAt: FieldValue.serverTimestamp(), updatedBy: 'owner' },
+          { merge: true }
+        );
+      const summaryParts = [];
+      if (patch.fundingMode !== undefined) summaryParts.push(`mode=${patch.fundingMode}`);
+      if (patch.externalDailyBudgetUsd !== undefined) {
+        summaryParts.push(`external=$${patch.externalDailyBudgetUsd}`);
+      }
+      if (patch.hardCeilingUsd !== undefined) {
+        summaryParts.push(`hardCeiling=$${patch.hardCeilingUsd}`);
+      }
+      if (patch.paused !== undefined) summaryParts.push(`paused=${patch.paused}`);
+      if (patch.linkedinEnabled !== undefined) {
+        summaryParts.push(`linkedinEnabled=${patch.linkedinEnabled}`);
+      }
+      await logAudit(
+        db,
+        auditEntry(req, {
+          actorLevel: 'owner',
+          endpoint: 'setAdsFundingMode',
+          action: 'update',
+          summary: `ads funding settings -> ${summaryParts.join(' ')}`,
+        })
+      );
+      res.status(200).json({ ok: true, settings: patch });
+    } catch (err) {
+      const code = err.statusCode || 500;
+      res.status(code).json({ error: err.message || 'Set ads funding mode failed' });
     }
   });
 

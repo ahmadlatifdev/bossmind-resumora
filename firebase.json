@@ -242,6 +242,10 @@
         "function": "setAdsHardCeiling"
       },
       {
+        "source": "/api/admin/ads-funding-mode",
+        "function": "setAdsFundingMode"
+      },
+      {
         "source": "/api/admin/plans",
         "function": "savePlan"
       },

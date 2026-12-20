@@ -82,6 +82,8 @@ jobs:
           VITE_META_PIXEL_ID: ${{ secrets.VITE_META_PIXEL_ID }}
           VITE_GOOGLE_ADS_ID: ${{ secrets.VITE_GOOGLE_ADS_ID }}
           VITE_GOOGLE_ADS_CONVERSION_LABEL: ${{ secrets.VITE_GOOGLE_ADS_CONVERSION_LABEL }}
+          VITE_LINKEDIN_PARTNER_ID: ${{ secrets.VITE_LINKEDIN_PARTNER_ID }}
+          VITE_LINKEDIN_CONVERSION_ID: ${{ secrets.VITE_LINKEDIN_CONVERSION_ID }}
 
       - name: Install functions deps
         run: npm ci --prefix functions

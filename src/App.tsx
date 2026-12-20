@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { trackPageView, ensureMetaPixelLoaded } from './lib/analytics.js';
+import {
+  trackPageView,
+  ensureMetaPixelLoaded,
+  ensureLinkedInInsightLoaded,
+} from './lib/analytics.js';
 import { captureAttribution } from './lib/attribution.js';
 import { ThemeProvider } from './theme/ThemeContext';
 import { AuthProvider, useAuth } from './auth/AuthContext';
@@ -260,6 +264,7 @@ function AnalyticsRouteTracker() {
   useEffect(() => {
     captureAttribution();
     ensureMetaPixelLoaded();
+    ensureLinkedInInsightLoaded();
     if (skipInitial.current) {
       skipInitial.current = false;
       return;

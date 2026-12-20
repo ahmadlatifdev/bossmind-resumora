@@ -1,6 +1,12 @@
 #!/usr/bin/env node
 /**
- * Ads budget guardrail — compute the 20%-of-net daily ad cap from Stripe.
+ * Ads budget guardrail — compute the 3-channel (Google/Meta/LinkedIn) daily ad
+ * budget from Stripe net earnings + owner funding settings.
+ *
+ * Supports:
+ *   - net20 (default): 20% of net income, net<=0 => $0 + paused
+ *   - owner_funded: owner externalDailyBudgetUsd capped by hardCeilingUsd
+ *     (net income still tracked; pause if external budget is 0 or paused=true)
  *
  * Read-only by default (dry-run): prints net earnings + computed caps.
  * Pass --apply to write today's entry to Firestore `ads_guardrails/{date}`.
@@ -16,7 +22,11 @@ import { join } from 'node:path';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { computeNetEarnings, computeGuardrail, HARD_CEILING_USD } = require('../functions/lib/adsGuardrail.js');
+const {
+  computeNetEarnings,
+  computeGuardrail,
+  HARD_CEILING_USD,
+} = require('../functions/lib/adsGuardrail.js');
 
 const PROJECT = 'resumora-live';
 const APPLY = process.argv.includes('--apply');
@@ -53,12 +63,38 @@ async function stripeList(path, params) {
   return r.json();
 }
 
+function parseFirestoreValue(v) {
+  if (!v || typeof v !== 'object') return undefined;
+  if ('stringValue' in v) return v.stringValue;
+  if ('doubleValue' in v) return Number(v.doubleValue);
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('booleanValue' in v) return Boolean(v.booleanValue);
+  return undefined;
+}
+
+async function readSettings() {
+  const H = { Authorization: 'Bearer ' + gcloudToken() };
+  const url = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/ads_guardrails/settings`;
+  try {
+    const r = await fetch(url, { headers: H });
+    if (!r.ok) return {};
+    const j = await r.json();
+    const out = {};
+    for (const [k, v] of Object.entries(j.fields || {})) out[k] = parseFirestoreValue(v);
+    return out;
+  } catch {
+    return {};
+  }
+}
+
 async function firestoreWrite(date, doc) {
   const H = { Authorization: 'Bearer ' + gcloudToken(), 'Content-Type': 'application/json' };
   const url = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/ads_guardrails/${date}`;
   const body = { fields: {} };
   for (const [k, v] of Object.entries(doc)) {
-    if (typeof v === 'number') body.fields[k] = { doubleValue: v };
+    if (v === undefined || v === null) continue;
+    if (typeof v === 'boolean') body.fields[k] = { booleanValue: v };
+    else if (typeof v === 'number') body.fields[k] = { doubleValue: v };
     else body.fields[k] = { stringValue: String(v) };
   }
   const r = await fetch(url, { method: 'PATCH', headers: H, body: JSON.stringify(body) });
@@ -81,21 +117,58 @@ async function main() {
     const type = tx.type || '';
     if (type === 'charge') { totals.grossUsd += amt; totals.feesUsd += fee; }
     else if (type === 'refund') totals.refundsUsd += Math.abs(amt);
-    else if (type === 'dispute' || type === 'adjustment' && amt < 0) totals.disputesUsd += Math.abs(amt);
+    else if (type === 'dispute' || (type === 'adjustment' && amt < 0)) totals.disputesUsd += Math.abs(amt);
   }
 
+  const settings = await readSettings();
+  const hcRaw = Number(settings.hardCeilingUsd);
+  const hardCeiling = Number.isFinite(hcRaw) ? Math.max(0, hcRaw) : HARD_CEILING_USD;
+  const fundingMode = settings.fundingMode === 'owner_funded' ? 'owner_funded' : 'net20';
+  const extRaw = Number(settings.externalDailyBudgetUsd);
+  const externalDailyBudgetUsd = Number.isFinite(extRaw) ? Math.max(0, extRaw) : 0;
+  const linkedinEnabled =
+    settings.linkedinEnabled === true || Number(settings.linkedinDailyBudgetUsd) > 0;
+
   const net = computeNetEarnings(totals);
-  const guard = computeGuardrail({ netUsd: net.netUsd, weeklyNetUsd: net.netUsd * 1 }); // weekly = 7d history (see Firestore)
+  const guard = computeGuardrail({
+    netUsd: net.netUsd,
+    weeklyNetUsd: net.netUsd, // single-day approximation; admin endpoint totals trailing 8 stored days
+    hardCeilingUsd: hardCeiling,
+    fundingMode,
+    externalDailyBudgetUsd,
+    explicitPause: settings.paused === true,
+    linkedinEnabled,
+  });
 
   console.log(`Day (UTC): ${day}`);
-  console.log(`gross=$${net.grossUsd.toFixed(2)} fees=$${net.feesUsd.toFixed(2)} refunds=$${net.refundsUsd.toFixed(2)} disputes=$${net.disputesUsd.toFixed(2)} => net=$${net.netUsd.toFixed(2)}`);
-  console.log(`20% daily cap = $${guard.dailyCap}; guardrail cap = $${guard.guardrailCap}; hard ceiling = $${guard.hardCeilingUsd}`);
-  console.log(`effective: Meta $${guard.metaEffective}/day, Google $${guard.googleEffective}/day (total $${guard.totalEffective})`);
-  console.log(`paused: ${guard.paused}`);
+  console.log(
+    `gross=$${net.grossUsd.toFixed(2)} fees=$${net.feesUsd.toFixed(2)} refunds=$${net.refundsUsd.toFixed(2)} disputes=$${net.disputesUsd.toFixed(2)} => net=$${net.netUsd.toFixed(2)}`
+  );
+  console.log(
+    `fundingMode=${guard.fundingMode} externalBudget=$${guard.externalDailyBudgetUsd} hardCeiling=$${guard.hardCeilingUsd}`
+  );
+  console.log(
+    `20% daily cap = $${guard.dailyCap}; guardrail cap = $${guard.guardrailCap}; effective ceiling = $${guard.ceiling}`
+  );
+  console.log(
+    `effective: Google $${guard.googleEffective}/day, Meta $${guard.metaEffective}/day, LinkedIn $${guard.linkedinEffective}/day (total $${guard.totalEffective})`
+  );
+  console.log(`paused: ${guard.paused}${guard.explicitPause ? ' (explicit owner pause)' : ''}`);
 
   if (APPLY) {
     const ok = await firestoreWrite(day, {
-      date: day, ...net, computed_at: new Date().toISOString(), source: 'stripe_balance_transactions',
+      date: day,
+      ...net,
+      fundingMode: guard.fundingMode,
+      externalDailyBudgetUsd: guard.externalDailyBudgetUsd,
+      hardCeilingUsd: guard.hardCeilingUsd,
+      googleEffective: guard.googleEffective,
+      metaEffective: guard.metaEffective,
+      linkedinEffective: guard.linkedinEffective,
+      totalEffective: guard.totalEffective,
+      paused: guard.paused,
+      computed_at: new Date().toISOString(),
+      source: 'stripe_balance_transactions',
     });
     console.log(ok ? `\nWrote ads_guardrails/${day} to Firestore.` : '\nFirestore write FAILED.');
   } else {

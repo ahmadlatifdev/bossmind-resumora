@@ -14,6 +14,44 @@ function getGtag() {
 
 let measurementConfigured = false;
 let metaPixelLoaded = false;
+let linkedinInsightLoaded = false;
+
+/**
+ * Load the LinkedIn Insight Tag ONLY after cookie consent and only when a valid
+ * public Partner ID (`VITE_LINKEDIN_PARTNER_ID`) is configured. No-op without
+ * consent or ID.
+ */
+export function ensureLinkedInInsightLoaded() {
+  if (typeof window === 'undefined') return false;
+  if (!hasCookieConsent()) return false;
+  if (typeof window.lintrk === 'function') return true;
+  if (linkedinInsightLoaded) return false;
+  const partnerId = String(import.meta.env.VITE_LINKEDIN_PARTNER_ID || '').trim();
+  if (!/^\d{4,12}$/.test(partnerId)) return false;
+  try {
+    const w = window;
+    w._linkedin_partner_id = partnerId;
+    w._linkedin_data_partner_ids = w._linkedin_data_partner_ids || [];
+    if (!w._linkedin_data_partner_ids.includes(partnerId)) {
+      w._linkedin_data_partner_ids.push(partnerId);
+    }
+    w.lintrk = function (a, b) {
+      w.lintrk.q.push([a, b]);
+    };
+    w.lintrk.q = [];
+    const s = document.createElement('script');
+    s.type = 'text/javascript';
+    s.async = true;
+    s.src = 'https://snap.licdn.com/li.lms-analytics/insight.min.js';
+    const first = document.getElementsByTagName('script')[0];
+    if (first && first.parentNode) first.parentNode.insertBefore(s, first);
+    else document.head.appendChild(s);
+    linkedinInsightLoaded = true;
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Load the Meta Pixel base code ONLY after cookie consent and only when a valid
@@ -114,6 +152,7 @@ export function trackPageView(pagePath) {
   ensureGtagLoaded();
   ensureGaConfigured();
   ensureMetaPixelLoaded();
+  ensureLinkedInInsightLoaded();
   const gtag = getGtag();
   if (!gtag) return;
   const path =
@@ -196,6 +235,7 @@ export function trackPurchase(payload = {}) {
   ensureGtagLoaded();
   ensureGaConfigured();
   ensureMetaPixelLoaded();
+  ensureLinkedInInsightLoaded();
   const gtag = getGtag();
   if (gtag) {
     gtag('event', 'purchase', {
@@ -225,5 +265,11 @@ export function trackPurchase(payload = {}) {
       currency: payload.currency || 'USD',
       value: payload.amountUsd || 0,
     });
+  }
+  // Optional LinkedIn conversion event (Insight Tag conversion_id) when configured.
+  const lintrk = typeof window !== 'undefined' ? window.lintrk : null;
+  const linkedinConversionId = String(import.meta.env.VITE_LINKEDIN_CONVERSION_ID || '').trim();
+  if (typeof lintrk === 'function' && /^\d{4,15}$/.test(linkedinConversionId)) {
+    lintrk('track', { conversion_id: Number(linkedinConversionId) });
   }
 }
