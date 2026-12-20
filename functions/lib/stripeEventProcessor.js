@@ -62,14 +62,113 @@ function reportError(context, err) {
   );
 }
 
+// Attribution keys persisted to the revenue ledger (no PII — click IDs + UTMs only).
+const ATTRIBUTION_KEYS = Object.freeze([
+  'utm_source',
+  'utm_medium',
+  'utm_campaign',
+  'utm_content',
+  'utm_term',
+  'gclid',
+  'fbclid',
+  'msclkid',
+]);
+
+/**
+ * Split a compound `client_reference_id` ("uid|utm_source=...&fbclid=...")
+ * on the FIRST `|`. A plain UID (no `|`) returns the whole value as uid.
+ */
+function splitClientReference(raw) {
+  const s = String(raw == null ? '' : raw).trim();
+  if (!s) return { uid: '', attribution: '' };
+  const i = s.indexOf('|');
+  if (i < 0) return { uid: s, attribution: '' };
+  return { uid: s.slice(0, i).trim(), attribution: s.slice(i + 1).trim() };
+}
+
+/** Parse an allow-listed attribution query fragment into a plain object. */
+function parseAttributionQuery(query) {
+  const out = {};
+  if (!query) return out;
+  try {
+    const p = new URLSearchParams(String(query));
+    for (const k of ATTRIBUTION_KEYS) {
+      const v = p.get(k);
+      if (v) out[k] = String(v).slice(0, 120);
+    }
+  } catch (_) {
+    /* malformed query — ignore */
+  }
+  return out;
+}
+
+/** Resolve attribution from `client_reference_id` suffix and/or metadata.attribution. */
+function resolveAttribution(obj) {
+  if (!obj) return {};
+  const m = obj.metadata && typeof obj.metadata === 'object' ? obj.metadata : {};
+  const { attribution } = splitClientReference(obj.client_reference_id);
+  const fromMeta = parseAttributionQuery(m.attribution);
+  const fromRef = parseAttributionQuery(attribution);
+  return { ...fromMeta, ...fromRef };
+}
+
+/** Map attribution to a coarse channel label for the revenue ledger. */
+function channelFromAttribution(a) {
+  const attr = a && typeof a === 'object' ? a : {};
+  const src = String(attr.utm_source || '').toLowerCase();
+  if (attr.fbclid || /facebook|instagram|\bmeta\b/.test(src)) return 'meta';
+  if (attr.gclid || /google|adwords/.test(src)) return 'google';
+  if (/linkedin/.test(src)) return 'linkedin';
+  if (/tiktok/.test(src)) return 'tiktok';
+  if (String(attr.utm_medium || '').toLowerCase() === 'paid') return 'paid_other';
+  return src ? src.slice(0, 40) : 'direct';
+}
+
 /** Resolve Firebase UID from a Stripe object (session / charge / metadata). */
 function resolveFirebaseUid(obj) {
   if (!obj) return null;
   const m = obj.metadata && typeof obj.metadata === 'object' ? obj.metadata : {};
-  const val = String(
-    obj.client_reference_id || m.firebaseUid || m.firebaseUID || m.uid || m.firebase_uid || ''
-  ).trim();
-  return val || null;
+  const raw =
+    obj.client_reference_id || m.firebaseUid || m.firebaseUID || m.uid || m.firebase_uid || '';
+  const { uid } = splitClientReference(raw);
+  return uid || null;
+}
+
+/**
+ * Write a redacted revenue-ledger row keyed by Checkout Session ID.
+ * Never stores email, name, Firebase UID, or Stripe customer ID.
+ */
+async function writeRevenueLedger({ eventId, eventType, session, planId, paymentStatus }) {
+  if (!session || !session.id) return;
+  try {
+    const attribution = resolveAttribution(session);
+    const grossCents = Math.max(0, Math.round(Number(session.amount_total) || 0));
+    await db()
+      .collection('revenue_ledger')
+      .doc(String(session.id))
+      .set(
+        {
+          sessionId: String(session.id),
+          eventId: eventId ? String(eventId) : null,
+          eventType: eventType ? String(eventType) : null,
+          planId: planId || '',
+          grossCents,
+          grossUsd: grossCents / 100,
+          currency: String(session.currency || 'usd').toLowerCase(),
+          channel: channelFromAttribution(attribution),
+          campaign: attribution.utm_campaign || '',
+          attribution,
+          paymentStatus: paymentStatus || null,
+          livemode: Boolean(session.livemode),
+          source: 'stripe_webhook',
+          recordedAt: FieldValue.serverTimestamp(),
+        },
+        { merge: true }
+      );
+  } catch (err) {
+    // Non-blocking: ledger write failure must never break entitlement fulfillment.
+    reportError({ eventId, eventType: eventType || 'revenue_ledger' }, err);
+  }
 }
 
 /**
@@ -258,6 +357,17 @@ async function handleCheckoutSessionCompleted(event, stripe) {
       tx.set(userRef, grant, { merge: true });
       return downgrade ? 'checkout_fulfilled_downgrade_guarded' : 'checkout_fulfilled';
     });
+
+    if (outcome !== 'already_fulfilled') {
+      // Redacted revenue ledger (plan/gross/channel/UTMs/click IDs; no PII).
+      await writeRevenueLedger({
+        eventId: event && event.id,
+        eventType: event && event.type,
+        session,
+        planId,
+        paymentStatus,
+      });
+    }
 
     if (outcome === 'already_fulfilled') {
       return { action: 'already_fulfilled', sessionId: session.id, uid, subscriptionActive: true };
@@ -578,6 +688,10 @@ module.exports = {
   processStripeEvent,
   resolvePlanIdFromSession,
   resolveUidFromSession,
+  splitClientReference,
+  parseAttributionQuery,
+  resolveAttribution,
+  channelFromAttribution,
   AMOUNT_CENTS_TO_PLAN,
   PRICE_ID_TO_PLAN,
 };

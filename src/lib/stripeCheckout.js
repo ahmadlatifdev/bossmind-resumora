@@ -7,6 +7,7 @@ import {
   getPlanById,
   getExpectedCentsForPlan,
 } from './plans.js';
+import { attributionQuery } from './attribution.js';
 
 let stripePromise = null;
 
@@ -25,15 +26,22 @@ export function getStripe() {
 
 /**
  * Build a Payment Link URL carrying the buyer's identity. When signed in,
- * `client_reference_id` holds the Firebase UID and `prefilled_email` holds the
- * account email, so the webhook can attach the purchase to the right user even
- * though Payment Links carry no `metadata.planId`.
+ * `client_reference_id` holds the Firebase UID (optionally `uid|utm...` when
+ * attribution is present) and `prefilled_email` holds the account email, so the
+ * webhook can attach the purchase to the right user + attribute the channel.
  */
-export function buildPaymentLinkUrl(baseUrl, { clientReferenceId = '', prefilledEmail = '' } = {}) {
+export function buildPaymentLinkUrl(
+  baseUrl,
+  { clientReferenceId = '', prefilledEmail = '', attribution = '' } = {}
+) {
   if (!baseUrl) return '';
   try {
     const url = new URL(baseUrl);
-    if (clientReferenceId) url.searchParams.set('client_reference_id', String(clientReferenceId));
+    // Compound client_reference_id: "uid|attribution-query" (webhook splits on first `|`).
+    const ref = attribution
+      ? `${clientReferenceId}|${String(attribution)}`.slice(0, 200)
+      : clientReferenceId;
+    if (ref) url.searchParams.set('client_reference_id', String(ref));
     if (prefilledEmail) url.searchParams.set('prefilled_email', String(prefilledEmail));
     return url.toString();
   } catch (_) {
@@ -74,7 +82,13 @@ export async function startStripeCheckoutForPlan(planId) {
   // Primary: the verified amount-matched Payment Link.
   const paymentLink = getStripePaymentLinkForPlan(planId);
   if (paymentLink) {
-    const url = buildPaymentLinkUrl(paymentLink, getCurrentUserIdentity());
+    // Keep identity separate from attribution: `client_reference_id` becomes
+    // "uid|utm_source=...&fbclid=..." (webhook splits on first `|`).
+    const attribution = attributionQuery();
+    const url = buildPaymentLinkUrl(paymentLink, {
+      ...getCurrentUserIdentity(),
+      attribution,
+    });
     window.location.assign(url);
     return { redirected: true, planId, via: 'payment_link' };
   }
@@ -84,6 +98,7 @@ export async function startStripeCheckoutForPlan(planId) {
   const expectedCents = getExpectedCentsForPlan(planId);
   const origin = window.location.origin;
   const firebaseUid = auth.currentUser?.uid || null;
+  const attribution = attributionQuery();
 
   if (!priceId) {
     throw new Error(
@@ -109,6 +124,7 @@ export async function startStripeCheckoutForPlan(planId) {
           priceId,
           expectedCents,
           firebaseUid,
+          ...(attribution ? { attribution } : {}),
           successUrl: `${origin}/resume-studio?session_id={CHECKOUT_SESSION_ID}`,
           cancelUrl: `${origin}/pricing?checkout=canceled&plan=${encodeURIComponent(planId)}`,
         }),

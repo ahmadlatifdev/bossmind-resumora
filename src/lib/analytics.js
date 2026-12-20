@@ -13,20 +13,96 @@ function getGtag() {
 }
 
 let measurementConfigured = false;
+let metaPixelLoaded = false;
 
-/** Ensure gtag config uses Vite measurement ID when the HTML snippet is absent. */
+/**
+ * Load the Meta Pixel base code ONLY after cookie consent and only when a valid
+ * public Pixel ID (`VITE_META_PIXEL_ID`) is configured. Server-side CAPI token
+ * (`META_CAPI_TOKEN`) is never exposed here. No-op when consent is missing or
+ * the ID is unset.
+ */
+export function ensureMetaPixelLoaded() {
+  if (typeof window === 'undefined') return false;
+  if (!hasCookieConsent()) return false;
+  if (typeof window.fbq === 'function') return true;
+  if (metaPixelLoaded) return false;
+  const pixelId = String(import.meta.env.VITE_META_PIXEL_ID || '').trim();
+  if (!/^\d{10,20}$/.test(pixelId)) return false;
+  try {
+    const f = window;
+    const n = function (...args) {
+      if (n.callMethod) n.callMethod.apply(n, args);
+      else n.queue.push(args);
+    };
+    if (!f.fbq) f.fbq = n;
+    f._fbq = n;
+    n.push = n;
+    n.loaded = true;
+    n.version = '2.0';
+    n.queue = [];
+    const t = document.createElement('script');
+    t.async = true;
+    t.src = 'https://connect.facebook.net/en_US/fbevents.js';
+    const s = document.getElementsByTagName('script')[0];
+    if (s && s.parentNode) s.parentNode.insertBefore(t, s);
+    else document.head.appendChild(t);
+    window.fbq('init', pixelId);
+    window.fbq('track', 'PageView');
+    metaPixelLoaded = true;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+let gtagLoaded = false;
+
+/**
+ * Load gtag.js ONLY after cookie consent and only when a valid public GA4
+ * measurement ID (`VITE_GA_MEASUREMENT_ID`) is configured. Replaces the
+ * commented-out snippet in index.html; no-op without consent or ID.
+ */
+export function ensureGtagLoaded() {
+  if (typeof window === 'undefined') return false;
+  if (!hasCookieConsent()) return false;
+  if (typeof window.gtag === 'function') return true;
+  if (gtagLoaded) return false;
+  const mid = String(import.meta.env.VITE_GA_MEASUREMENT_ID || '').trim();
+  if (!/^G-[A-Z0-9]+$/i.test(mid)) return false;
+  try {
+    const w = window;
+    w.dataLayer = w.dataLayer || [];
+    w.gtag = function () {
+      w.dataLayer.push(arguments);
+    };
+    w.gtag('js', new Date());
+    const s = document.createElement('script');
+    s.async = true;
+    s.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(mid)}`;
+    document.head.appendChild(s);
+    gtagLoaded = true;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Configure GA4 (+ optional Google Ads ID) once gtag is available. */
 export function ensureGaConfigured() {
   if (measurementConfigured || typeof window === 'undefined') return;
   const gtag = getGtag();
+  if (!gtag) return;
   const mid = String(import.meta.env.VITE_GA_MEASUREMENT_ID || '').trim();
-  if (!gtag || !mid || !/^G-[A-Z0-9]+$/i.test(mid)) {
-    measurementConfigured = true;
-    return;
+  if (/^G-[A-Z0-9]+$/i.test(mid)) {
+    gtag('config', mid, {
+      cookie_domain: 'resumora.net',
+      linker: { domains: ['resumora.net', 'www.resumora.net'] },
+    });
   }
-  gtag('config', mid, {
-    cookie_domain: 'resumora.net',
-    linker: { domains: ['resumora.net', 'www.resumora.net'] },
-  });
+  const adsId = String(import.meta.env.VITE_GOOGLE_ADS_ID || '').trim();
+  if (/^AW-[A-Z0-9]+$/i.test(adsId)) {
+    gtag('config', adsId);
+  }
   measurementConfigured = true;
 }
 
@@ -35,7 +111,9 @@ export function ensureGaConfigured() {
  */
 export function trackPageView(pagePath) {
   if (!hasCookieConsent()) return;
+  ensureGtagLoaded();
   ensureGaConfigured();
+  ensureMetaPixelLoaded();
   const gtag = getGtag();
   if (!gtag) return;
   const path =
@@ -54,6 +132,7 @@ export function trackPageView(pagePath) {
  */
 export function trackSelectItem(payload) {
   if (!hasCookieConsent()) return;
+  ensureGtagLoaded();
   ensureGaConfigured();
   const gtag = getGtag();
   if (!gtag) return;
@@ -78,6 +157,7 @@ export function trackSelectItem(payload) {
  */
 export function trackGenerateLead(payload = {}) {
   if (!hasCookieConsent()) return;
+  ensureGtagLoaded();
   ensureGaConfigured();
   const gtag = getGtag();
   if (!gtag) return;
@@ -93,6 +173,7 @@ export function trackGenerateLead(payload = {}) {
  */
 export function trackVideoStart(payload = {}) {
   if (!hasCookieConsent()) return;
+  ensureGtagLoaded();
   ensureGaConfigured();
   const gtag = getGtag();
   if (!gtag) return;
@@ -112,7 +193,9 @@ export function trackVideoStart(payload = {}) {
  */
 export function trackPurchase(payload = {}) {
   if (!hasCookieConsent()) return;
+  ensureGtagLoaded();
   ensureGaConfigured();
+  ensureMetaPixelLoaded();
   const gtag = getGtag();
   if (gtag) {
     gtag('event', 'purchase', {
@@ -125,6 +208,16 @@ export function trackPurchase(payload = {}) {
         },
       ],
     });
+    // Optional Google Ads conversion (AW-<id>/<label>) when configured.
+    const adsId = String(import.meta.env.VITE_GOOGLE_ADS_ID || '').trim();
+    const label = String(import.meta.env.VITE_GOOGLE_ADS_CONVERSION_LABEL || '').trim();
+    if (/^AW-[A-Z0-9]+$/i.test(adsId) && label) {
+      gtag('event', 'conversion', {
+        send_to: `${adsId}/${label}`,
+        currency: payload.currency || 'USD',
+        value: payload.amountUsd || 0,
+      });
+    }
   }
   const fbq = typeof window !== 'undefined' ? window.fbq : null;
   if (typeof fbq === 'function') {

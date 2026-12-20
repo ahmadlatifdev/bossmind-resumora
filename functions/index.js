@@ -352,6 +352,12 @@ exports.createCheckoutSession = onRequest(
 
       const firebaseUid = String(body.firebaseUid || '').trim() || null;
       const clientReferenceId = firebaseUid || String(body.clientReferenceId || '').trim() || null;
+      // Attribution is a URL-encoded query fragment (utm_*/gclid/fbclid) — never PII.
+      // Stored in metadata so the webhook can write the revenue ledger without
+      // changing client_reference_id semantics.
+      const attribution = String(body.attribution || '')
+        .trim()
+        .slice(0, 160);
 
       const baseParams = {
         mode,
@@ -365,6 +371,7 @@ exports.createCheckoutSession = onRequest(
           expected_cents: String(expectedCents || price.unit_amount || ''),
           advisory_only_ui: 'true',
           ...(firebaseUid ? { firebaseUid } : {}),
+          ...(attribution ? { attribution } : {}),
         },
       };
       // Stripe rejects a null/empty client_reference_id — only attach when present.
