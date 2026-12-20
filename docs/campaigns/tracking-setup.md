@@ -1,4 +1,4 @@
-# Consent-Gated Ad Tracking Setup (Meta Pixel/CAPI + Google Ads/GA4)
+# Consent-Gated Ad Tracking Setup (Meta Pixel/CAPI + Google Ads/GA4 + LinkedIn Insight Tag)
 
 All tracking loads **only after cookie consent** (`src/components/CookieConsent.tsx` →
 `src/lib/consent.js` `hasCookieConsent()`), never blocks auth/Stripe, and never sends PII.
@@ -7,18 +7,23 @@ No-ops safely while IDs/tokens are empty (current state).
 ## Current state (2026-12-20)
 
 - **No real tracking IDs/tokens exist** — `VITE_META_PIXEL_ID`, `VITE_GA_MEASUREMENT_ID`,
-  `VITE_GOOGLE_ADS_ID`, `VITE_GOOGLE_ADS_CONVERSION_LABEL`, `META_CAPI_TOKEN`,
-  `META_ADS_ACCESS_TOKEN`, `META_AD_ACCOUNT_ID`, `GOOGLE_ADS_*` are unset/empty.
+  `VITE_GOOGLE_ADS_ID`, `VITE_GOOGLE_ADS_CONVERSION_LABEL`, `VITE_LINKEDIN_PARTNER_ID`,
+  `VITE_LINKEDIN_CONVERSION_ID`, `META_CAPI_TOKEN`, `META_ADS_ACCESS_TOKEN`,
+  `META_AD_ACCOUNT_ID`, `GOOGLE_ADS_*` are unset/empty.
 - **Consent-gated loaders now exist in code** (`src/lib/analytics.js`):
   - `ensureMetaPixelLoaded()` — injects `fbevents.js`, `fbq('init', VITE_META_PIXEL_ID)` +
     `PageView` only after consent + valid numeric Pixel ID.
   - `ensureGtagLoaded()` — injects `gtag.js` only after consent + valid `G-...` ID (replaces the
     commented-out snippet in `index.html`); `ensureGaConfigured()` configures GA4 and optional
     `AW-...` Google Ads ID.
-  - `trackPurchase()` — consent-gated GA4 `purchase`, Meta `fbq('track','Purchase')`, and
-    optional Google Ads `conversion` (`AW-<id>/<label>`), fired from checkout success.
+  - `ensureLinkedInInsightLoaded()` — sets `_linkedin_partner_id` and injects
+    `snap.licdn.com/li.lms-analytics/insight.min.js` only after consent + valid numeric Partner
+    ID.
+  - `trackPurchase()` — consent-gated GA4 `purchase`, Meta `fbq('track','Purchase')`, optional
+    Google Ads `conversion` (`AW-<id>/<label>`), and optional LinkedIn
+    `lintrk('track', { conversion_id })`, fired from checkout success.
   - `CookieConsent.tsx` accept → `trackPageView()` → loaders; `App.tsx` also calls
-    `ensureMetaPixelLoaded()` on mount when consent was already saved.
+    `ensureMetaPixelLoaded()` + `ensureLinkedInInsightLoaded()` on mount when consent was saved.
 - **Server-side Meta CAPI forwarder is NOT wired yet** (no `META_CAPI_TOKEN`). Add it in
   `functions/lib/stripeEventProcessor.js` (`handleCheckoutSessionCompleted`, after the paid
   check) once the token + hashed-email consent approach is approved — never expose the token
@@ -28,14 +33,16 @@ No-ops safely while IDs/tokens are empty (current state).
 
 ### Public, build-time (Vite — inlined into the frontend bundle, no secrets)
 
-| Variable                           | Example / format  | Where to add real value                                          |
-| ---------------------------------- | ----------------- | ---------------------------------------------------------------- |
-| `VITE_META_PIXEL_ID`               | `123456789012345` | GitHub repo **Secrets** (`gh secret set VITE_META_PIXEL_ID`)     |
-| `VITE_GA_MEASUREMENT_ID`           | `G-XXXXXXXXXX`    | GitHub repo **Secrets** (`gh secret set VITE_GA_MEASUREMENT_ID`) |
-| `VITE_GOOGLE_ADS_ID`               | `AW-123456789`    | GitHub repo **Secrets**                                          |
-| `VITE_GOOGLE_ADS_CONVERSION_LABEL` | `AbCdEfGhIjKlMn`  | GitHub repo **Secrets**                                          |
+| Variable                           | Example / format  | Where to add real value                                               |
+| ---------------------------------- | ----------------- | --------------------------------------------------------------------- |
+| `VITE_META_PIXEL_ID`               | `123456789012345` | GitHub repo **Secrets** (`gh secret set VITE_META_PIXEL_ID`)          |
+| `VITE_GA_MEASUREMENT_ID`           | `G-XXXXXXXXXX`    | GitHub repo **Secrets** (`gh secret set VITE_GA_MEASUREMENT_ID`)      |
+| `VITE_GOOGLE_ADS_ID`               | `AW-123456789`    | GitHub repo **Secrets**                                               |
+| `VITE_GOOGLE_ADS_CONVERSION_LABEL` | `AbCdEfGhIjKlMn`  | GitHub repo **Secrets**                                               |
+| `VITE_LINKEDIN_PARTNER_ID`         | `1234567`         | GitHub repo **Secrets** (`gh secret set VITE_LINKEDIN_PARTNER_ID`)    |
+| `VITE_LINKEDIN_CONVERSION_ID`      | `12345678`        | GitHub repo **Secrets** (`gh secret set VITE_LINKEDIN_CONVERSION_ID`) |
 
-`deploy-prod.yml` passes these four secrets into `npm run build`; for local testing copy them
+`deploy-prod.yml` passes these six secrets into `npm run build`; for local testing copy them
 into `.env.local`. Vite inlines them at build time — a rebuild/redeploy is required after change.
 
 ### Server-only secrets (Google Secret Manager, project `resumora-live`)
@@ -85,6 +92,32 @@ Never put these in `VITE_*` or commit them; functions read them from Secret Mana
 3. `trackPurchase()` fires `gtag('event','purchase',...)` (GA4) and
    `gtag('event','conversion',{ send_to: 'AW-.../<label>' })` when configured.
 
+## LinkedIn Insight Tag + conversion — adding real IDs
+
+1. **Campaign Manager** (linkedin.com/campaignmanager) → select the Resumora ad account →
+   **Measure** → **Conversion tracking** (also reachable via **Account Assets → Insight Tag**).
+2. **Create conversion** → Create conversion:
+   - Name: `Resumora_Purchase`
+   - Conversion type: **Purchase** (or Lead if tracking lead only) with a USD value and
+     attribution model (e.g. Last touch, 30-day click / 1-day view).
+   - Method: **Event-specific** (recommended — our app fires the event on checkout success).
+     Do **not** configure a URL conversion for a non-existent `/thank-you` page; the SPA has no
+     `/thank-you` route. The purchase conversion is fired client-side from `trackPurchase()`
+     in `src/lib/analytics.js` on the checkout success path.
+   - Copy the numeric **Conversion ID** from the generated Insight Tag/conversion snippet
+     (`conversion_id: XXXXXXXX`).
+3. **Insight Tag**: Account Assets → Insight Tag (or Measure → Conversion tracking → Insight
+   Tag) → copy the **Partner ID** from the snippet (`_linkedin_partner_id = "XXXXXXX"`).
+4. Add both as GitHub Secrets and redeploy (public IDs only — never secrets):
+   ```powershell
+   gh secret set VITE_LINKEDIN_PARTNER_ID --body "<partner-id>"
+   gh secret set VITE_LINKEDIN_CONVERSION_ID --body "<conversion-id>"
+   ```
+5. Verify: accept cookies on `https://resumora.net/pricing`, check the Insight Tag in
+   Campaign Manager → Measure → Insight Tag diagnostics, then complete a test checkout to see
+   the conversion event. Consent-gated: no tag loads before the visitor accepts cookies.
+   `lintrk('track', { conversion_id })` is called from `trackPurchase()` alongside GA4/Meta/Google.
+
 ## Attribution persistence (no PII) — verified
 
 - `src/lib/attribution.js` captures `utm_source/medium/campaign/content/term`, `gclid`,
@@ -105,17 +138,20 @@ Never put these in `VITE_*` or commit them; functions read them from Secret Mana
 - [ ] `VITE_META_PIXEL_ID` added (`gh secret set`) + consent-gated `PageView`/`Purchase` seen in Test Events.
 - [ ] (Recommended) `META_CAPI_TOKEN` + server-side Purchase forward configured.
 - [ ] `VITE_GA_MEASUREMENT_ID` / `VITE_GOOGLE_ADS_ID` + label added, `purchase`/`conversion` firing.
+- [ ] `VITE_LINKEDIN_PARTNER_ID` + `VITE_LINKEDIN_CONVERSION_ID` added, Insight Tag verified + `Resumora_Purchase` conversion firing.
 - [ ] Ad account billing (and credit) applied.
-- [ ] `node scripts/ads-budget-guardrail.mjs --apply` reports effective budget > 0.
+- [ ] `node scripts/ads-budget-guardrail.mjs --apply` reports effective budget > 0 (net20 net income > 0, or owner_funded with `externalDailyBudgetUsd` > 0 and `paused=false`).
 - [ ] Owner explicit approval — campaigns remain PAUSED until all of the above.
 
 ## Where the code lives
 
 - `src/components/CookieConsent.tsx` + `src/lib/consent.js` — consent gate.
 - `src/lib/analytics.js` — `ensureMetaPixelLoaded`, `ensureGtagLoaded`, `ensureGaConfigured`,
-  `trackPageView`, `trackSelectItem`, `trackGenerateLead`, `trackVideoStart`, `trackPurchase`.
+  `ensureLinkedInInsightLoaded`, `trackPageView`, `trackSelectItem`, `trackGenerateLead`,
+  `trackVideoStart`, `trackPurchase`.
 - `src/lib/attribution.js` — UTM/click-ID capture + `attributionQuery()`.
 - `src/lib/stripeCheckout.js` + `functions/index.js` — attribution → Stripe.
 - `functions/lib/stripeEventProcessor.js` — UID split + `revenue_ledger` write.
-- `.github/workflows/deploy-prod.yml` — build-time `VITE_*` secret passthrough.
-- `index.html` — legacy commented `gtag` snippet (superseded by `ensureGtagLoaded`).
+- `.github/workflows/deploy-prod.yml` — build-time `VITE_*` secret passthrough (including LinkedIn).
+- `.env.example` — public `VITE_*` tracking placeholders.
+- `index.html` — legacy commented `gtag` snippet (superseded by `ensureGtagLoaded`); no inline LinkedIn tag (loaded only post-consent by `ensureLinkedInInsightLoaded`).

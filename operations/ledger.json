@@ -11,9 +11,7 @@
       "gitCommit": "c8d09f8aa8172e002898403c80f6dc0ae20b2fd0",
       "deployMethod": "firebase-cli",
       "revision": "instagramoauthlogin-00005-yah",
-      "services": [
-        "instagramOauthLogin"
-      ],
+      "services": ["instagramOauthLogin"],
       "config": {
         "META_APP_ID": "2667063943813628",
         "IG_CONFIG_ID": "4628667120731059"
@@ -47,10 +45,7 @@
       "gitCommit": "3adf3280f68713c8553012523aed5245254a0573",
       "deployMethod": "ci",
       "revision": "3adf3280f68713c8553012523aed5245254a0573",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
@@ -68,10 +63,7 @@
       "gitCommit": "a7118a54d2950a5e214d264f2a37542a3361d06c",
       "deployMethod": "ci",
       "revision": "a7118a54d2950a5e214d264f2a37542a3361d06c",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
@@ -89,10 +81,7 @@
       "gitCommit": "16436e495c8b23a2995fac4a83e636a015e18459",
       "deployMethod": "ci",
       "revision": "16436e495c8b23a2995fac4a83e636a015e18459",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
@@ -110,10 +99,7 @@
       "gitCommit": "b1f3df7a041260244f0503e8836274a9a39a88a8",
       "deployMethod": "ci",
       "revision": "b1f3df7a041260244f0503e8836274a9a39a88a8",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
@@ -131,10 +117,7 @@
       "gitCommit": "3fd98b16d40910b17aac1aafcc136bf08c7f26c9",
       "deployMethod": "ci",
       "revision": "3fd98b16d40910b17aac1aafcc136bf08c7f26c9",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
@@ -152,10 +135,7 @@
       "gitCommit": "6f6aab5ab5b60680ce1c13615f91bde104cfa709",
       "deployMethod": "ci",
       "revision": "6f6aab5ab5b60680ce1c13615f91bde104cfa709",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
@@ -173,10 +153,7 @@
       "gitCommit": "1ffdfb960b4b4e73bf0a224594dc6573a2329b11",
       "deployMethod": "ci",
       "revision": "1ffdfb960b4b4e73bf0a224594dc6573a2329b11",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
@@ -194,10 +171,7 @@
       "gitCommit": "2f3a746b3bf910c2508fe21ccdd4332d3ea81fae",
       "deployMethod": "ci",
       "revision": "2f3a746b3bf910c2508fe21ccdd4332d3ea81fae",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
@@ -215,16 +189,11 @@
       "gitCommit": "c897ca40bbe46064ff910518fad000f2cef8d280",
       "deployMethod": "ci",
       "revision": "c897ca40bbe46064ff910518fad000f2cef8d280",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 49146259171",
@@ -238,16 +207,11 @@
       "gitCommit": "7437afcb16e780edff8a29a22ea4d4a242b6a160",
       "deployMethod": "ci",
       "revision": "7437afcb16e780edff8a29a22ea4d4a242b6a160",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 49151731567",
@@ -261,16 +225,11 @@
       "gitCommit": "334ac0c39312f4ea5e14b2a33330c9356a6a5676",
       "deployMethod": "ci",
       "revision": "334ac0c39312f4ea5e14b2a33330c9356a6a5676",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 49153925319",
@@ -284,16 +243,11 @@
       "gitCommit": "8152b19925745516d320a4a361428645bea81298",
       "deployMethod": "ci",
       "revision": "8152b19925745516d320a4a361428645bea81298",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 49165355797",
@@ -307,16 +261,11 @@
       "gitCommit": "4f9be0a3a782f1b5e9816b8666f0366c8defda00",
       "deployMethod": "ci",
       "revision": "4f9be0a3a782f1b5e9816b8666f0366c8defda00",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 49182857249",
@@ -330,16 +279,11 @@
       "gitCommit": "aab5cedb0997c6523c1d1a2037bbf66b426b10b7",
       "deployMethod": "ci",
       "revision": "aab5cedb0997c6523c1d1a2037bbf66b426b10b7",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 49185283994",
@@ -353,16 +297,11 @@
       "gitCommit": "446b44df38b752de15c6830f9c76f0a477357f76",
       "deployMethod": "ci",
       "revision": "446b44df38b752de15c6830f9c76f0a477357f76",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 49186775577",
@@ -376,16 +315,11 @@
       "gitCommit": "3000cf82bf5ad36d8db4ec6ea789b80f901f2e88",
       "deployMethod": "ci",
       "revision": "3000cf82bf5ad36d8db4ec6ea789b80f901f2e88",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 49195021125",
@@ -399,16 +333,11 @@
       "gitCommit": "c1b73047333c8f396ba5f9bfe8d5c1c59a8929eb",
       "deployMethod": "ci",
       "revision": "c1b73047333c8f396ba5f9bfe8d5c1c59a8929eb",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 49765349468",
@@ -422,16 +351,11 @@
       "gitCommit": "c2ac27460eb7576b39bc80ed2eb6bf12f6addb62",
       "deployMethod": "ci",
       "revision": "c2ac27460eb7576b39bc80ed2eb6bf12f6addb62",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 49770660715",
@@ -445,16 +369,11 @@
       "gitCommit": "393e9ab4ad56e01106bd03267727e4941d444592",
       "deployMethod": "ci",
       "revision": "393e9ab4ad56e01106bd03267727e4941d444592",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 49776024715",
@@ -468,16 +387,11 @@
       "gitCommit": "65e65daefb15c756d3154ae60ff3e164590dc105",
       "deployMethod": "ci",
       "revision": "65e65daefb15c756d3154ae60ff3e164590dc105",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 49977166718",
@@ -491,16 +405,11 @@
       "gitCommit": "de305861bf8e31007fa2a26031d763d4675384fb",
       "deployMethod": "ci",
       "revision": "de305861bf8e31007fa2a26031d763d4675384fb",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 49992690444",
@@ -514,16 +423,11 @@
       "gitCommit": "57846917f6b8d42e3de5b1997a24a12b78214311",
       "deployMethod": "ci",
       "revision": "57846917f6b8d42e3de5b1997a24a12b78214311",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 49999237472",
@@ -537,16 +441,11 @@
       "gitCommit": "16bc4492be3cf680dcb7d1aae05f3bee92033dba",
       "deployMethod": "ci",
       "revision": "16bc4492be3cf680dcb7d1aae05f3bee92033dba",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50161668344",
@@ -560,16 +459,11 @@
       "gitCommit": "ba056fe7208ebff0a0f1d66ac78f29cd46a450fe",
       "deployMethod": "ci",
       "revision": "ba056fe7208ebff0a0f1d66ac78f29cd46a450fe",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50182560948",
@@ -583,16 +477,11 @@
       "gitCommit": "ae85a458ff8e3b2d92df35d765e072d0f31b4645",
       "deployMethod": "ci",
       "revision": "ae85a458ff8e3b2d92df35d765e072d0f31b4645",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50185934279",
@@ -606,16 +495,11 @@
       "gitCommit": "aac98773a2e0d001b893565d79dc0aa8788d7100",
       "deployMethod": "ci",
       "revision": "aac98773a2e0d001b893565d79dc0aa8788d7100",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50195127071",
@@ -629,16 +513,11 @@
       "gitCommit": "97e5ab31b3d9620ce3de2dd338bbf79c5649b4c6",
       "deployMethod": "ci",
       "revision": "97e5ab31b3d9620ce3de2dd338bbf79c5649b4c6",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50197557616",
@@ -652,16 +531,11 @@
       "gitCommit": "5529fe480e4c8a4c200dd9da710f9d53f9dc8711",
       "deployMethod": "ci",
       "revision": "5529fe480e4c8a4c200dd9da710f9d53f9dc8711",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50365285760",
@@ -675,16 +549,11 @@
       "gitCommit": "bfa85563b260e80df5a9e2b8e5a8ea743e58830a",
       "deployMethod": "ci",
       "revision": "bfa85563b260e80df5a9e2b8e5a8ea743e58830a",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50471953702",
@@ -698,16 +567,11 @@
       "gitCommit": "c4b108f1aa7602dfed543a4d7c9db4e3e3dc0bd6",
       "deployMethod": "ci",
       "revision": "c4b108f1aa7602dfed543a4d7c9db4e3e3dc0bd6",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50472931745",
@@ -721,16 +585,11 @@
       "gitCommit": "6c3d470b0b3174c883d8d6ff8f7d9bbeb6d41489",
       "deployMethod": "ci",
       "revision": "6c3d470b0b3174c883d8d6ff8f7d9bbeb6d41489",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50473906195",
@@ -744,16 +603,11 @@
       "gitCommit": "2292d9141dfc5bdaeadbd25824480c954ac3c079",
       "deployMethod": "ci",
       "revision": "2292d9141dfc5bdaeadbd25824480c954ac3c079",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50475504440",
@@ -767,16 +621,11 @@
       "gitCommit": "40740c8cb6c999a42255a25be4a58c0e194bd0f1",
       "deployMethod": "ci",
       "revision": "40740c8cb6c999a42255a25be4a58c0e194bd0f1",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50478476413",
@@ -790,16 +639,11 @@
       "gitCommit": "80c6ac018fd38dd1e41639df098654a0e21bd967",
       "deployMethod": "ci",
       "revision": "80c6ac018fd38dd1e41639df098654a0e21bd967",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50480320691",
@@ -813,16 +657,11 @@
       "gitCommit": "146330126c870099bbc302c9371ff058a7a938a5",
       "deployMethod": "ci",
       "revision": "146330126c870099bbc302c9371ff058a7a938a5",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50482598432",
@@ -836,16 +675,11 @@
       "gitCommit": "da854231b5e46b19d92f9b910ff2f022844b4ebd",
       "deployMethod": "ci",
       "revision": "da854231b5e46b19d92f9b910ff2f022844b4ebd",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50484742109",
@@ -859,16 +693,11 @@
       "gitCommit": "639379eee9b7402055e2a79ecc319a4152f38703",
       "deployMethod": "ci",
       "revision": "639379eee9b7402055e2a79ecc319a4152f38703",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50569665854",
@@ -882,16 +711,11 @@
       "gitCommit": "438b6b46bc019323e030acf268c9a9233df443c7",
       "deployMethod": "ci",
       "revision": "438b6b46bc019323e030acf268c9a9233df443c7",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50571602845",
@@ -905,16 +729,11 @@
       "gitCommit": "78e15a8b9dfa5e673bd0e718b9863a3aa2af9a55",
       "deployMethod": "ci",
       "revision": "78e15a8b9dfa5e673bd0e718b9863a3aa2af9a55",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50572557220",
@@ -1102,14 +921,8 @@
   "seoStatus": {
     "sitemap": "accepted (read successfully)",
     "discoveredPages": 10,
-    "submittedForIndexing": [
-      "https://resumora.net/fr/pricing",
-      "https://resumora.net/es/pricing"
-    ],
-    "pendingIndexing": [
-      "https://resumora.net/fr/pricing",
-      "https://resumora.net/es/pricing"
-    ],
+    "submittedForIndexing": ["https://resumora.net/fr/pricing", "https://resumora.net/es/pricing"],
+    "pendingIndexing": ["https://resumora.net/fr/pricing", "https://resumora.net/es/pricing"],
     "recordedAt": "2026-12-12T00:00:00-05:00"
   },
   "globalReadinessAudit": {
@@ -1336,5 +1149,15 @@
     "postiz": "Containers healthy (postiz/postgres/redis/temporal up; http://localhost:4007 200, /health/status 200); no channels connected; manual posting active. docker-compose.yml + .env.example add INSTAGRAM_APP_ID/SECRET placeholders and Meta/Facebook/Instagram/LinkedIn callback docs; RUNBOOK has exact Developer App/Meta Business Suite steps (callbacks {MAIN_URL}/integrations/social/{facebook,instagram,linkedin}). No OAuth loops.",
     "guardrail": "Verified 2026-12-20 via node scripts/ads-budget-guardrail.mjs: day 2026-12-19 net $0 => cap $0 => Meta $0/day, Google $0/day, paused=true. getAdsGuardrailStatus returns today.net_usd=0, guardrailCap=0, metaEffective=0, googleEffective=0, paused=true, hardCeiling=10 (admin auth; 401 without). Fixed Cloud Run invoker-iam-disabled annotation on getAdsGuardrailStatus/setAdsHardCeiling/getAdminAuditLogs (were GFE 403). budget-guardrail.md matches behavior.",
     "ownerActions": "Apply Google $500 credit + Meta $10 WhatsApp credit; add VITE_* tracking secrets + server META_CAPI_TOKEN/ads API creds; complete Postiz OAuth manually via UI once ready; after first paid sales refresh gcloud token and run node scripts/ads-budget-guardrail.mjs --apply; activate PAUSED campaigns only with positive effective budget + explicit owner approval; send coach follow-up DMs once accepted."
+  },
+  "fullPaidLaunch20261220": {
+    "recordedAt": "2026-12-20T00:00:00-05:00",
+    "verdict": "full 3-channel paid launch prepared PAUSED (Google Search + Meta + LinkedIn) with LinkedIn Insight Tag, 3-channel guardrail + audited owner_funded mode, and all-channel launch sheet; no live ads activated without owner clicks",
+    "linkedinTracking": "src/lib/analytics.js: consent-gated ensureLinkedInInsightLoaded() (VITE_LINKEDIN_PARTNER_ID) + trackPurchase() fires lintrk('track',{conversion_id}) with VITE_LINKEDIN_CONVERSION_ID alongside GA4/Meta/Google; App.tsx loads tag post-consent on mount; deploy-prod.yml + .env.example pass placeholders; docs/campaigns/tracking-setup.md has Campaign Manager steps (Measure -> Conversion tracking -> Resumora_Purchase event-specific -> Insight Tag Partner ID; no /thank-you route).",
+    "guardrail3ch": "functions/lib/adsGuardrail.js: computeThreeChannelSplit 40% Google / 35% Meta / 25% LinkedIn when LinkedIn active or owner_funded; computeChannelSplit 60/40 preserved when LinkedIn disabled; net20 default unchanged (net<=0 => $0 + paused). Tests: functions/tests/adsGuardrail.test.js (24 assertions).",
+    "ownerFunded": "fundingMode 'owner_funded': effective total = min(externalDailyBudgetUsd, hardCeilingUsd) even at net $0; net income still tracked/reported; paused if external budget 0, explicit paused=true, or ceiling<=0; never auto-scales above cap/ceiling. New audited owner endpoint POST /api/admin/ads-funding-mode (setAdsFundingMode, logAudit) + firebase.json rewrite; settings fields fundingMode/externalDailyBudgetUsd/hardCeilingUsd/updatedBy/updatedAt (+ optional paused/linkedinEnabled). Live settings remain net20 by default; suggested owner-funded start $40/day => Google $16 / Meta $14 / LinkedIn $10 (LinkedIn min $10/day).",
+    "adminStatus": "getAdsGuardrailStatus returns netUsd, fundingMode, externalDailyBudgetUsd, hardCeiling, linkedinEnabled, googleEffective/metaEffective/linkedinEffective (and channels object), paused, guard, lastRun. Script scripts/ads-budget-guardrail.mjs reads ads_guardrails/settings and prints/persists 3-channel budgets + fundingMode/paused.",
+    "campaigns": "docs/campaigns/linkedin-launch.md (+ linkedin-targeting.csv) created: Resumora_LinkedIn_Paid_Conversions, Feed only, $10/day min (suggest $10-15/day total), Manual CPC $2-3 cap (expected $5-11 CPC), CA/US/UK/FR/ES ages 22-54, Job Seeker/Career Coach/HR/Recruiter/Talent Acquisition, 1k-5k audience + Insight Tag retargeting, Document Ad (4-page ATS Resume Playbook PDF outline) + video/static, EN/FR/ES LAUNCH20 copy with $23.20/$39.20/$63.20, kill rules, activation checklist. docs/campaigns/all-channels-launch-sheet.md created: exact Google $500 credit + CSV import, Meta $10 credit + CSV import ($5+$5/day), LinkedIn billing + Insight Tag conversion + PAUSED build ($10/day), UTMs, owner_funded setup, Stripe LAUNCH20 monitoring.",
+    "ownerManualClicks": "1) Apply Google $500 credit (Billing -> Promotions), Meta $10 WhatsApp credit, add LinkedIn payment method in Campaign Manager. 2) Add GitHub Secrets VITE_META_PIXEL_ID, VITE_GA_MEASUREMENT_ID, VITE_GOOGLE_ADS_ID, VITE_GOOGLE_ADS_CONVERSION_LABEL, VITE_LINKEDIN_PARTNER_ID, VITE_LINKEDIN_CONVERSION_ID; create LinkedIn Resumora_Purchase conversion; verify tags. 3) Build/import PAUSED campaigns per all-channels-launch-sheet.md. 4) If launching before sales set owner_funded via POST /api/admin/ads-funding-mode (e.g. externalDailyBudgetUsd=40 hardCeilingUsd=40) and run node scripts/ads-budget-guardrail.mjs --apply. 5) Activate only after tracking + billing/credit + guardrail effective budget >0 + owner approval; monitor Stripe Promotion codes LAUNCH20 + Payments daily."
   }
 }
