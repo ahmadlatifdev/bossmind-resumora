@@ -1212,5 +1212,15 @@
     "launchPack": "docs/income-launch-week.md — UTM links (linkedin/facebook/instagram/dm + launch_first20), EN/FR/ES post copy, 10-20 DM templates (job seekers/career coaches/HR), optional $10-20/day LinkedIn/Meta ad specs, tracking note, first-payment timeline.",
     "tracking": "GA4 gtag disabled until cookie consent (CookieConsent.tsx); does not block auth/Stripe. UTMs pass through /pricing. Stripe Dashboard (Payment Links / Promotion codes) is the conversion source of truth.",
     "ownerActions": "post launch copy + send DMs, monitor LAUNCH20 redemptions in Stripe Dashboard, optional paid ads (requires ad account billing), TikTok resubmission already submitted."
+  },
+  "paidCampaigns20261219": {
+    "recordedAt": "2026-12-19T00:00:00-05:00",
+    "verdict": "campaigns prepared PAUSED (no ad API creds — docs + importable CSVs only); tracking scaffolding added",
+    "credentials": "META_PIXEL_ID / META_CAPI_TOKEN / META_ADS_ACCESS_TOKEN / META_AD_ACCOUNT_ID / GOOGLE_ADS_* / GA4_MEASUREMENT_ID all empty in Secret Manager — no live ads possible; activation requires owner to add billing + credentials.",
+    "meta": "docs/campaigns/meta-launch.md + meta-launch.csv — Resumora_Launch_Meta_Conversions (Sales/Purchase), Ad set A Canada EN/FR $5/day, Ad set B France/Spain $5/day, 3 video + 1 static creative, EN/FR/ES copy, UTM destination. PAUSED.",
+    "googleSearch": "docs/campaigns/google-search-launch.md + google-search-keywords.csv — Resumora_Launch_Google_Search $10/day, Brand + EN/FR/ES phrase keywords, negative keywords, 15 EN + 8 FR + 8 ES RSA headlines, sitelinks, UTM destination. PAUSED.",
+    "trackingScaffolding": "trackPurchase() added to src/lib/analytics.js (consent-gated GA4 purchase + Meta fbq Purchase); docs/campaigns/tracking-setup.md documents consent-gated Meta Pixel/CAPI + Google Ads tag setup (no IDs yet).",
+    "budget": "Meta total $10/day, Google $10/day. Break-even CPA after LAUNCH20: Pro $39, Business $63. Pause rule: 0 purchases after $70-100 or CPA > plan price.",
+    "ownerActions": "add Meta Pixel + Google Ads conversion tracking (consent-gated) + ad account billing, then flip campaigns Active (never without explicit approval)."
   }
 }

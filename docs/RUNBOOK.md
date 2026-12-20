@@ -207,6 +207,8 @@ Footer links to all four are wired in `src/components/SiteFooter.tsx` with i18n 
 
 **Launch promo (2026-12-19):** promo code `LAUNCH20` (20% off, once, max 20) live in Stripe; all 3 Payment Links have promotion codes enabled. **Critical fix** — Basic + Business Payment Link URLs in `src/lib/plans.js` had single-character typos (corrected to match Stripe's active links). Launch copy + DM pack: `docs/income-launch-week.md` (UTM links, EN/FR/ES posts, DM templates, ad specs).
 
+**Paid campaigns (prepared PAUSED, 2026-12-19):** no Meta/Google Ads API credentials exist, so campaigns are docs + importable CSVs only. `docs/campaigns/meta-launch.md` (+ CSV) — Meta Conversions $10/day (Canada + EU), EN/FR/ES video/static. `docs/campaigns/google-search-launch.md` (+ keywords CSV) — Google Search $10/day, Brand + EN/FR/ES phrase keywords, negatives, RSAs. `docs/campaigns/tracking-setup.md` — consent-gated Meta Pixel/CAPI + Google Ads tag (no IDs yet). Break-even CPA: Pro $39 / Business $63; pause at 0 purchases after $70–$100. Activation requires owner billing + credentials + explicit approval.
+
 ---
 
 ## 11. Master Admin architecture & access (verified 2026-12-19)

@@ -102,3 +102,35 @@ export function trackVideoStart(payload = {}) {
     language: payload.lang || '',
   });
 }
+
+/**
+ * Checkout conversion (consent-gated). Fires GA4 `purchase` and, when a Meta
+ * Pixel (`fbq`) is loaded, the Meta `Purchase` event. No-op without consent or
+ * without the respective tags. Never sends price IDs or customer PII — only the
+ * public plan label/amount.
+ * @param {{ planLabel?: string, amountUsd?: number, currency?: string }} [payload]
+ */
+export function trackPurchase(payload = {}) {
+  if (!hasCookieConsent()) return;
+  ensureGaConfigured();
+  const gtag = getGtag();
+  if (gtag) {
+    gtag('event', 'purchase', {
+      currency: payload.currency || 'USD',
+      value: payload.amountUsd || 0,
+      items: [
+        {
+          item_id: String(payload.planLabel || 'plan'),
+          item_name: String(payload.planLabel || 'plan'),
+        },
+      ],
+    });
+  }
+  const fbq = typeof window !== 'undefined' ? window.fbq : null;
+  if (typeof fbq === 'function') {
+    fbq('track', 'Purchase', {
+      currency: payload.currency || 'USD',
+      value: payload.amountUsd || 0,
+    });
+  }
+}
