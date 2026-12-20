@@ -27,11 +27,14 @@ services:
       UPLOAD_DIRECTORY: '/uploads'
       NEXT_PUBLIC_UPLOAD_DIRECTORY: '/uploads'
 
-      # === Social providers (values from Secret Manager via .env)
-      FACEBOOK_APP_ID: ${META_APP_ID}
-      FACEBOOK_APP_SECRET: ${META_APP_SECRET}
-      TIKTOK_CLIENT_ID: ${TIKTOK_CLIENT_KEY}
-      TIKTOK_CLIENT_SECRET: ${TIKTOK_CLIENT_SECRET}
+      # === Social providers (values from Secret Manager via .env; blanks = channel disconnected)
+      FACEBOOK_APP_ID: ${META_APP_ID:-}
+      FACEBOOK_APP_SECRET: ${META_APP_SECRET:-}
+      # Instagram Graph API app (can reuse the same Meta app values as META_APP_ID/SECRET)
+      INSTAGRAM_APP_ID: ${INSTAGRAM_APP_ID:-}
+      INSTAGRAM_APP_SECRET: ${INSTAGRAM_APP_SECRET:-}
+      TIKTOK_CLIENT_ID: ${TIKTOK_CLIENT_KEY:-}
+      TIKTOK_CLIENT_SECRET: ${TIKTOK_CLIENT_SECRET:-}
       LINKEDIN_CLIENT_ID: ${LINKEDIN_CLIENT_ID:-}
       LINKEDIN_CLIENT_SECRET: ${LINKEDIN_CLIENT_SECRET:-}
 

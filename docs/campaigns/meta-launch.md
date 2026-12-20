@@ -1,15 +1,47 @@
 # Meta (Facebook/Instagram) Launch Campaign — Preparation Sheet
 
 Status: **PAUSED / ready to create.** No Meta Ads API credentials exist, so this is a
-click-by-click Meta Ads Manager guide + a reference CSV. Activate only after adding
-billing + Pixel, then flipping the campaign to Active.
+click-by-click Meta Ads Manager guide + a reference CSV. Do NOT activate until tracking is
+live, billing + the $10 credit are applied, `node scripts/ads-budget-guardrail.mjs --apply`
+reports an effective budget > $0, **and** the owner explicitly approves.
 
 ## Guardrails
 
-- Total Meta budget: **$10/day** (Canada $5 + one EU market $5). Never exceed.
+- Total Meta budget: **$10/day max** (Canada $5/day EN/FR + France or Spain $5/day = $10).
+  Never exceed; the 20% net-income guardrail can force $0/day.
+- **20% self-funding guardrail:** Meta spend ≤ 20% of net income (daily + trailing 7d), hard
+  bootstrap ceiling $10/day total (Meta). **While net ≤ $0, effective budget is $0 and ads stay
+  PAUSED.** Run `node scripts/ads-budget-guardrail.mjs` (dry-run) / `--apply` after the first
+  paid sales; see `docs/campaigns/budget-guardrail.md`.
 - Objective: **Sales (Purchase)**; fallback **Leads** only if the Purchase event can't be attributed.
 - Placements: Automatic; exclude Audience Network if quality is poor.
-- Pause rule: pause any ad set with **0 purchases after $70–$100** spend, or **CPA > plan price**.
+- Pause rules (any one): **0 purchases after $70–$100** spend, **7-day CPA > plan price**, or
+  **ROAS < 2.5×**. Reallocate within the same cap; never auto-scale.
+
+## Meta $10 USD WhatsApp marketing ad credit workflow (credit-aware, tracked separately)
+
+1. **Claim**: use the offer link/notification from Meta (Ads Manager / Business Suite banner or
+   the email Meta sent for the WhatsApp Business marketing ad credit). Sign in to the Resumora
+   ad account, select the ad account, and accept/claim the offer. If no offer banner appears,
+   check **Billing → Payment settings → Credits/Promotions**; do not enter card details on
+   unofficial pages.
+2. **Verify**: confirm the credit balance, **expiry date**, **minimum spend**, and eligibility
+   (currency, ad objective/placements, new vs existing ad account) in Billing before launching.
+   Screenshot/record the expiry so the credit isn't wasted.
+3. **Separate tracking**: log credit-funded spend separately from cash in the daily 15-min check
+   (`docs/social-launch-execution.md`). Credit spend still obeys the pause/kill rules.
+4. **Guardrail interaction**: while credit covers spend, **cash** spend is $0; once the credit is
+   exhausted, Meta cash spend folds back into the 20% cash cap. The hard ceiling stays
+   **$10/day total** regardless of credit balance.
+5. **Activation gate (all required)**: tracking live (`VITE_META_PIXEL_ID` + Pixel Purchase verified;
+   see `docs/campaigns/tracking-setup.md`) → billing + credit applied → guardrail
+   `--apply` reports positive effective budget → **owner approval** → flip campaign Active.
+
+## Activation gate (repeat)
+
+Do NOT flip the campaign Active while `paused=true` (net ≤ $0). Required order:
+tracking live → billing/credit applied → `node scripts/ads-budget-guardrail.mjs --apply` shows
+Meta effective budget > $0 → owner approval.
 
 ## Destination (with UTM)
 
@@ -64,6 +96,6 @@ billing + Pixel, then flipping the campaign to Active.
 
 ## Break-even CPA (after LAUNCH20 20% off)
 
-- Pro: $49 → **$39.20** gross → break-even CPA ≈ **$39** (ignore >$39/paid customer).
-- Business: $79 → **$63.20** gross → break-even CPA ≈ **$63**.
-- Rule: if a customer costs more than the plan price, pause that ad set/creative.
+- Basic: $29 → **$23.20** gross · Pro: $49 → **$39.20** gross · Business: $79 → **$63.20** gross.
+- Rule: if a customer costs more than the plan price, or ROAS < 2.5×, pause that ad set/creative.
+- Kill rule: 0 purchases after $70–$100 spend ⇒ pause and review creative/audience.
