@@ -61,6 +61,7 @@
     "@stripe/stripe-js": "^9.13.0",
     "firebase": "^12.17.1",
     "hls.js": "^1.7.3",
+    "opencode-subagent-router": "^1.0.6",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-joyride": "^3.2.0",
