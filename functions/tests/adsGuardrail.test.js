@@ -406,12 +406,33 @@ test('subtract prior gross spend from both rolling and calendar limits, includin
   assert.equal(computeGuardrail({ ...data, spendByChannel: { google: 17 } }).paused, true);
 });
 
+function verifiedReport(day) {
+  const offer = { active: false, eligible: false, usedUsd: 0, todayUsd: 0 };
+  return {
+    date: day,
+    observedAt: day + 'T12:00:00Z',
+    expensesFrom: dayOffset(day, -30),
+    openingSpendUsd: 0,
+    expenses: [],
+    credits: { google: { ...offer }, meta: { ...offer } },
+    taxByDate: {},
+  };
+}
+
 test('credit-funded spend counts against caps, cash is separate, review precedes depletion', () => {
   const g = computeGuardrail({
     ...bootstrap,
+    now: Date.parse('2026-12-20T12:00:00Z'),
     spendByChannel: { google: 3, meta: 2 },
     credits: {
-      google: { active: true, usedUsd: 3, todayUsd: 3, expiresOn: '2027-03-01' },
+      google: {
+        active: true,
+        eligible: true,
+        verifiedAt: '2026-12-20T12:00:00Z',
+        usedUsd: 3,
+        todayUsd: 3,
+        expiresOn: '2027-03-01',
+      },
       meta: { active: true, usedUsd: 2, todayUsd: 2, expiresOn: '2027-03-01' },
     },
   });
@@ -464,7 +485,14 @@ test('kill thresholds apply per channel without redistributing stopped budgets',
 test('as-of status uses UTC calendar dates, both net field names and only the last seven days', () => {
   const date = '2026-03-02';
   const days = Array.from({ length: 8 }, (_, i) => ({ date: dayOffset(date, -i), net_usd: 10 }));
+  const { normalizeReport, PLATFORMS } = require('../lib/adsFunding');
+  const now = Date.parse(date + 'T12:00:00Z');
   days[0] = {
+    ...normalizeReport(verifiedReport(date), date),
+    computed_at: new Date(now).toISOString(),
+    attributed: Object.fromEntries(
+      PLATFORMS.map((k) => [k, { net: 0, gross: 0, purchases: 0, weeklyPurchases: 0 }])
+    ),
     date,
     netUsd: 100,
     reportVerified: true,
@@ -473,56 +501,53 @@ test('as-of status uses UTC calendar dates, both net field names and only the la
     priorMonthSpendUsd: 0,
   };
   assert.equal(
-    budgetStatus({}, [{ ...days[0], spendByChannel: {} }, ...days.slice(1)], date).paused,
+    budgetStatus({}, [{ ...days[0], spendByChannel: {} }, ...days.slice(1)], date, now).paused,
     true
   );
   days[7].net_usd = 999;
-  const g = budgetStatus({}, days, date);
+  const g = budgetStatus({}, days, date, now);
   assert.equal(g.weeklyNetUsd, 160);
   assert.equal(g.monthlyNetUsd, 110);
   assert.equal(g.ceiling, 10);
   assert.equal(g.paused, false);
-  assert.equal(budgetStatus({}, days.slice(1), date).paused, true);
-  assert.equal(budgetStatus({}, days.slice(0, 3), date).paused, true);
+  assert.equal(budgetStatus({}, days.slice(1), date, now).paused, true);
+  assert.equal(budgetStatus({}, days.slice(0, 3), date, now).paused, true);
   assert.equal(budgetStatus({}, [], date).paused, true);
 });
 
-test('CLI reads bounded UTC pages, subtracts taxes, fees and disputes and validates manual spend', async () => {
-  const { loadEarnings, validateReport } = await import('../../scripts/ads-budget-guardrail.mjs');
+test('Server reads bounded UTC pages, subtracts taxes, fees and disputes and validates manual spend', async () => {
+  const { loadEarnings, normalizeReport } = require('../lib/adsFunding');
   const day = '2026-03-02';
   const tx = { currency: 'usd', created: Date.parse(day) / 1000, fee: 0 };
   const earnings = await loadEarnings(day, { [day]: 2.5 }, async (query) => {
-    assert.equal(query.get('created[lt]'), String(tx.created + 86400));
-    assert.ok(query.has('created[gte]'));
-    if (!query.has('starting_after'))
+    assert.equal(query.created.lt, tx.created + 86400);
+    assert.ok(query.created.gte);
+    if (!query.starting_after)
       return {
         data: [{ ...tx, id: 'one', type: 'charge', amount: 10000, fee: 300 }],
         has_more: true,
       };
-    assert.equal(query.get('starting_after'), 'one');
+    assert.equal(query.starting_after, 'one');
     return {
       data: [
-        { ...tx, type: 'refund', amount: -1200 },
-        { ...tx, type: 'dispute', amount: -250 },
+        { ...tx, id: 'refund', type: 'refund', amount: -1200 },
+        { ...tx, id: 'dispute', type: 'dispute', amount: -250 },
       ],
       has_more: false,
     };
   });
   assert.equal(earnings.netUsd, 80);
   assert.equal(earnings.netByDate[day], 80);
-  const report = {
-    date: day,
-    spendByChannel: { google: 0, meta: 0, linkedin: 0, tiktok: 0 },
-    priorSixSpendUsd: 0,
-    priorMonthSpendUsd: 0,
-    taxByDate: {},
-  };
-  assert.equal(validateReport(report, day), report);
-  assert.throws(() => validateReport({ ...report, spendByChannel: {} }, day));
-  assert.throws(() => validateReport({ ...report, date: '2026-03-01' }, day));
-  assert.throws(() => validateReport({ ...report, priorMonthSpendUsd: -1 }, day));
+  const report = verifiedReport(day);
+  assert.ok(normalizeReport(report, day).reportVerified);
+  assert.throws(() => normalizeReport({ ...report, spendByChannel: {} }, day));
+  assert.throws(() => normalizeReport({ ...report, date: '2026-03-01' }, day));
+  assert.throws(() => normalizeReport({ ...report, openingSpendUsd: -1 }, day));
   await assert.rejects(
-    loadEarnings(day, {}, async () => ({ data: [{ ...tx, currency: 'eur' }], has_more: false }))
+    loadEarnings(day, {}, async () => ({
+      data: [{ ...tx, id: 'eur', currency: 'eur' }],
+      has_more: false,
+    }))
   );
 });
 
@@ -550,71 +575,51 @@ test('Meta regional daily caps survive repeat calculations and partial spend', (
   );
 });
 
-test('CLI dry run and conditional snapshot write agree with status and never call ad providers', async (t) => {
-  const { main, validateReport } = await import('../../scripts/ads-budget-guardrail.mjs');
-  const day = '2026-03-02';
-  const report = {
-    date: day,
-    spendByChannel: { google: 0, meta: 0, linkedin: 0, tiktok: 0 },
-    priorSixSpendUsd: 0,
-    priorMonthSpendUsd: 0,
-    taxByDate: {},
-  };
-  assert.throws(() =>
-    validateReport({ ...report, spendByChannel: { ...report.spendByChannel, google: 1 } }, day)
-  );
-  assert.throws(() =>
-    validateReport(
-      { ...report, metrics: { google: { plan: 'pro', purchases: 0, spendUsd: 4 } } },
-      day
-    )
-  );
-  const read = (name) => (name === 'report.json' ? JSON.stringify(report) : 'local-test-fixture');
-  const printed = [];
-  let snapshot = null;
-  t.mock.method(console, 'log', (line) => {
-    if (line.startsWith('{')) printed.push(JSON.parse(line));
-  });
-  t.mock.method(globalThis, 'fetch', async (url, opts) => {
-    const { hostname, pathname, searchParams } = new URL(url);
-    const ok = (obj) => ({ ok: true, json: async () => obj });
-    if (hostname === 'secretmanager.googleapis.com')
-      return ok({ payload: { data: Buffer.from('test').toString('base64') } });
-    if (hostname === 'api.stripe.com' && pathname === '/v1/balance_transactions')
-      return ok({ data: [], has_more: false });
-    assert.equal(hostname, 'firestore.googleapis.com');
-    if (pathname.endsWith('/ads_guardrails/settings')) {
-      assert.equal(opts.method, undefined);
-      return ok({
-        fields: {
-          fundingMode: { stringValue: 'owner_funded' },
-          ownerFundedSince: { stringValue: day },
-          externalDailyBudgetUsd: { integerValue: '40' },
-          hardCeilingUsd: { integerValue: '40' },
-        },
-      });
-    }
-    assert.ok(pathname.endsWith('/ads_guardrails/' + day));
-    if (opts.method !== 'PATCH')
-      return snapshot ? ok({ fields: snapshot, updateTime: 'version1' }) : { status: 404 };
-    if (snapshot) assert.equal(searchParams.get('currentDocument.updateTime'), 'version1');
-    else assert.equal(searchParams.get('currentDocument.exists'), 'false');
-    assert.ok(searchParams.getAll('updateMask.fieldPaths').includes('tiktokEffective'));
-    snapshot = JSON.parse(opts.body).fields;
-    return ok({});
-  });
+test('CLI uses only the owner endpoint and a current report, dry run unless explicitly applied', async (t) => {
+  const { main } = await import('../../scripts/ads-budget-guardrail.mjs');
+  const day = '2026-03-02',
+    report = verifiedReport(day),
+    now = new Date(report.observedAt);
   const flags = ['--date', day, '--report', 'report.json'];
-  await main(flags, read);
-  assert.equal(snapshot, null);
-  assert.deepEqual(printed[0].channels, { google: 16, meta: 14, linkedin: 10, tiktok: 0 });
-  await main([...flags, '--apply'], read);
-  assert.equal(snapshot.totalEffective.doubleValue, 40);
-  assert.equal(snapshot.tiktokEffective.doubleValue, 0);
-  assert.equal(snapshot.paused.booleanValue, false);
-  report.exhausted = true;
-  await main([...flags, '--apply'], read);
-  assert.equal(snapshot.totalEffective.doubleValue, 0);
-  assert.equal(snapshot.paused.booleanValue, true);
-  await assert.rejects(main(['--date', day, '--apply'], read));
-  assert.equal(snapshot.reportVerified.booleanValue, true);
+  const read = () => JSON.stringify(report);
+  const requests = [],
+    printed = [];
+  t.mock.method(console, 'log', (s) => printed.push(JSON.parse(s)));
+  t.mock.method(globalThis, 'fetch', async (url, opts) => {
+    assert.equal(url, 'https://resumora.net/api/admin/ads-funding-mode');
+    assert.equal(opts.redirect, 'error');
+    assert.equal(opts.method, 'POST');
+    const input = JSON.parse(opts.body);
+    assert.deepEqual(input.report, report);
+    requests.push(input.apply);
+    return {
+      ok: true,
+      json: async () => ({
+        ok: true,
+        dryRun: !input.apply,
+        decision: {
+          date: day,
+          channels: { google: 16, meta: 14, linkedin: 10, tiktok: 0 },
+          platforms: { whatsapp: {} },
+          paused: false,
+          taxByDate: {},
+          attribution: {},
+          notes: 'omitted',
+        },
+      }),
+    };
+  });
+  await main(flags, read, now, 'fixture');
+  await main([...flags, '--apply'], read, now, 'fixture');
+  assert.deepEqual(requests, [false, true]);
+  assert.equal(printed[0].channels.meta, 14);
+  assert.equal(printed[0].dryRun, true);
+  assert.equal(printed[1].dryRun, false);
+  assert.equal(printed[1].taxByDate, undefined);
+  assert.equal(printed[1].attribution, undefined);
+  assert.equal(printed[1].notes, undefined);
+  for (const args of [['--apply'], [...flags, '--apply', '--apply'], [...flags, '--unknown']])
+    await assert.rejects(main(args, read, now, 'fixture'));
+  await assert.rejects(main(flags, read, now, ''));
+  assert.equal(requests.length, 2);
 });

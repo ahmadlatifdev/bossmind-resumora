@@ -1,7 +1,9 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import AdminAuthGate from './components/AdminAuthGate';
+import AdminAuthGate, { useAdminAuth } from './components/AdminAuthGate';
+import { adminHeaders } from './lib/adminApi';
+import AdsFundingPanel from './components/AdsFundingPanel';
 import AdminShell from './components/AdminShell';
 import MasterAdminPage from './pages/MasterAdminPage';
 import AdminMissionControlPage from './pages/AdminMissionControlPage';
@@ -18,10 +20,28 @@ import { LangProvider } from './i18n/LangContext';
 import './index.css';
 import './styles/tokens.css';
 import './admin-master.css';
+import './components/AdsFundingPanel.css';
 
 document.documentElement.classList.add('dark');
 document.documentElement.dataset.theme = 'dark';
 document.documentElement.style.colorScheme = 'dark';
+
+function MasterWithAdvertising() {
+  const { password, ownerMode, ownerPassword } = useAdminAuth();
+  return (
+    <>
+      <details className="ad-section" open={window.location.hash === '#advertising'}>
+        <summary>Advertising budget · All channels</summary>
+        <AdsFundingPanel
+          adminHeaders={adminHeaders}
+          password={password}
+          ownerPassword={ownerMode ? ownerPassword : undefined}
+        />
+      </details>
+      <MasterAdminPage />
+    </>
+  );
+}
 
 function AdminApp() {
   return (
@@ -30,7 +50,7 @@ function AdminApp() {
         <Routes>
           <Route element={<AdminAuthGate />}>
             <Route element={<AdminShell />}>
-              <Route path="/admin/master" element={<MasterAdminPage />} />
+              <Route path="/admin/master" element={<MasterWithAdvertising />} />
               <Route path="/admin/mission-control" element={<AdminMissionControlPage />} />
               <Route path="/admin/global-chat" element={<AdminGlobalChatPage />} />
               <Route path="/admin/financials" element={<FinancialPage />} />
