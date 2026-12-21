@@ -50,6 +50,11 @@ const {
   computeGoogleAdsFinance,
   GOOGLE_ADS_PROMO_STATUSES,
 } = require('./lib/adsGuardrail');
+const {
+  syncGoogleAdsProtection,
+  setOwnerManualPause,
+  APPROVED_MAX_DAILY_BUDGET_CAD,
+} = require('./lib/googleAdsController');
 
 const geminiApiKey = defineSecret('GEMINI_API_KEY');
 const adminRefundPassword = defineSecret('ADMIN_REFUND_PASSWORD');
@@ -58,6 +63,7 @@ const adminRefundPassword = defineSecret('ADMIN_REFUND_PASSWORD');
 // owner operations (Level 2) or enter/exit quarantine (Level 3).
 const ownerPassword = defineSecret('OWNER_PASSWORD');
 const hardLockPassword = defineSecret('HARD_LOCK_PASSWORD');
+const resendApiKey = defineSecret('RESEND_API_KEY');
 
 const db = getFirestore();
 try {
@@ -152,6 +158,7 @@ const adminHttpOpts = {
     adminRefundPassword,
     ownerPassword,
     hardLockPassword,
+    resendApiKey,
     ...stripeWebhookSecrets,
   ],
   // Permanent zero-touch gate (ops may still remount via gcloud; Safe Mode still blocks shell ACK).
@@ -380,15 +387,19 @@ function registerAdminEndpoints(exportsObj) {
       await assertAdminAccess(req, db, readAdminPassword());
       const asOf = new Date().toISOString().slice(0, 10);
       const collection = db.collection('ads_guardrails');
-      const [snap, settingsSnap, accountingSnap] = await Promise.all([
+      const [snap, settingsSnap, accountingSnap, liveStateSnap, controlSnap] = await Promise.all([
         collection.where('date', '<=', asOf).orderBy('date', 'desc').limit(31).get(),
         collection.doc('settings').get(),
         collection.doc('google_ads_accounting').get(),
+        collection.doc('google_ads_live_state').get(),
+        collection.doc('google_ads_control').get(),
       ]);
       const days = snap.docs.map((d) => d.data());
       const settings = settingsSnap.data() || {};
       const guard = budgetStatus(settings, days, asOf);
       const accounting = accountingSnap.exists ? accountingSnap.data() || {} : {};
+      const liveState = liveStateSnap.exists ? liveStateSnap.data() || {} : null;
+      const control = controlSnap.exists ? controlSnap.data() || {} : {};
       let usdCadRate = 0;
       try {
         const rates = await getFxRates();
@@ -403,10 +414,14 @@ function registerAdminEndpoints(exportsObj) {
         monthSpendCad: accounting.monthSpendCad || 0,
         todaySpendCad: accounting.spendDayKey === asOf ? accounting.todaySpendCad || 0 : 0,
         outstandingLiabilitiesCad: accounting.outstandingLiabilitiesCad || 0,
+        sharedGoogleEffectiveUsd: Number(guard.googleEffective) || 0,
         dayKey: asOf,
-        explicitPause: accounting.paused === true,
+        explicitPause: accounting.paused === true || control.ownerManualPause === true,
         settings: { minCampaignDailyBudgetCad: accounting.minCampaignDailyBudgetCad },
       });
+      const effectiveGoogleAllowanceCad = googleAds.paused
+        ? 0
+        : Math.min(APPROVED_MAX_DAILY_BUDGET_CAD, googleAds.effectiveDailyBudgetCad);
       res.status(200).json({
         ok: true,
         ...guard,
@@ -416,8 +431,16 @@ function registerAdminEndpoints(exportsObj) {
         today: days[0]?.date === asOf ? days[0] : null,
         guard,
         googleAds,
-        googleAdsEffectiveDailyBudgetCad: googleAds.effectiveDailyBudgetCad,
-        googleAdsPaused: googleAds.paused,
+        googleAdsEffectiveDailyBudgetCad: effectiveGoogleAllowanceCad,
+        googleAdsPaused: googleAds.paused || control.ownerManualPause === true,
+        googleAdsLive: liveState,
+        googleAdsControl: {
+          ownerManualPause: control.ownerManualPause === true,
+          ownerManualPauseReason: control.ownerManualPauseReason || '',
+          ownerManualPauseUpdatedAt: control.ownerManualPauseUpdatedAt || null,
+        },
+        googleAdsConnectionStatus:
+          liveState && liveState.connectionStatus ? liveState.connectionStatus : 'NOT_SYNCHRONIZED',
         lastRun: days[0]?.computed_at || null,
       });
     } catch (err) {
@@ -703,6 +726,75 @@ function registerAdminEndpoints(exportsObj) {
     } catch (err) {
       const code = err.statusCode || 500;
       res.status(code).json({ error: err.message || 'Set Google Ads accounting failed' });
+    }
+  });
+
+  /**
+   * Owner-only live Google Ads controls (audited):
+   *   action: "sync_now" | "emergency_pause" | "clear_manual_pause"
+   * emergency_pause persists an owner manual pause that the scheduled
+   * controller will NEVER auto-resume. Clearing manual pause is explicit.
+   */
+  exportsObj.googleAdsControl = onRequest(adminHttpOpts, async (req, res) => {
+    adminCors(res, req);
+    if (req.method === 'OPTIONS') {
+      res.status(204).send('');
+      return;
+    }
+    if (req.method !== 'POST') {
+      res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+    try {
+      assertOwnerAccess(req, readOwnerPassword());
+      const body = parseBody(req);
+      const action = String(body.action || '')
+        .trim()
+        .toLowerCase();
+      if (!['sync_now', 'emergency_pause', 'clear_manual_pause'].includes(action)) {
+        res.status(400).json({
+          error: 'action must be sync_now, emergency_pause or clear_manual_pause',
+        });
+        return;
+      }
+      let manual = null;
+      if (action === 'emergency_pause') {
+        manual = await setOwnerManualPause({
+          db,
+          paused: true,
+          reason: String(body.reason || 'owner_emergency_pause').slice(0, 200),
+        });
+      } else if (action === 'clear_manual_pause') {
+        manual = await setOwnerManualPause({ db, paused: false, reason: 'owner_cleared_pause' });
+      }
+      const result = await syncGoogleAdsProtection({
+        db,
+        runId: `admin_${action}_${Date.now()}`,
+      });
+      await logAudit(
+        db,
+        auditEntry(req, {
+          actorLevel: 'owner',
+          endpoint: 'googleAdsControl',
+          action,
+          targetId: '9753489156',
+          summary: `google ads control action=${action} status=${result.state ? result.state.connectionStatus : 'unknown'} protection=${result.state ? result.state.protectionStatus : 'unknown'} pauseReason=${result.state ? result.state.pauseReason || 'none' : 'unknown'}`,
+          success: Boolean(result.ok),
+        })
+      );
+      res.status(200).json({
+        ok: true,
+        action,
+        manual,
+        skipped: result.skipped || null,
+        state: result.state || null,
+        decision: result.decision || null,
+        execution: result.execution || null,
+        runId: result.runId || null,
+      });
+    } catch (err) {
+      const code = err.statusCode || 500;
+      res.status(code).json({ error: err.message || 'Google Ads control failed' });
     }
   });
 
@@ -1930,6 +2022,34 @@ function registerAdminEndpoints(exportsObj) {
     },
     async () => {
       await runDailyStockAllocation(db);
+    }
+  );
+
+  /**
+   * Live Google Ads protection sync every 30 minutes.
+   * Reads live account/campaign/spend through Google Ads API (when credentials
+   * are mounted from Secret Manager), computes net20 shared allocation + CAD
+   * controls, pauses/resumes/reduces budget fail-closed, verifies via read-back,
+   * writes live state + admin_audit and emails failures to bossmind369@gmail.com.
+   */
+  exportsObj.googleAdsProtectionCron = onSchedule(
+    {
+      schedule: '*/30 * * * *',
+      timeZone: 'America/Toronto',
+      region: 'us-central1',
+      timeoutSeconds: 120,
+      memory: '512MiB',
+      secrets: [resendApiKey],
+    },
+    async () => {
+      try {
+        await syncGoogleAdsProtection({ db });
+      } catch (err) {
+        console.error(
+          '[googleAdsProtection] cron failed',
+          err && err.message ? String(err.message).slice(0, 240) : 'unknown'
+        );
+      }
     }
   );
 

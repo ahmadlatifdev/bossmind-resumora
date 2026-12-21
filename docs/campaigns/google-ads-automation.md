@@ -11,7 +11,7 @@ Status (2026-12-21): **offline implementation complete and tested; live Google A
 - **Verified promotional credit:** allowed to fund Google Ads independently of revenue only when `verified=true`, `status=available`, non-expired, CAD/USD convertible, with remaining > 0. All spending caps, reserves and pause rules still apply. Never increase spend just to qualify for CA$500 credit.
 - **Auto pause/resume:** `paused=true` and effective daily budget CA$0 when funding/quota is insufficient; resumes automatically on the next calculation when eligible funding/quota exists. Explicit manual pause also forces $0.
 - **Language rotation:** if daily budget can't satisfy the configured minimum per campaign, active languages rotate deterministically by UTC day; total allocation never exceeds the combined daily budget.
-- **Duplicate allocation prevention:** one deterministic allocation document per UTC day (`ads_guardrails/google_ads_allocations/{YYYY-MM-DD}`, id `google_ads_{YYYY-MM-DD}`); repeated `--apply` is an idempotent update.
+- **Duplicate allocation prevention:** one deterministic allocation document per UTC day (`ads_guardrails/google_ads_allocation_{YYYY-MM-DD}`, id `google_ads_{YYYY-MM-DD}`); repeated `--apply` is an idempotent update.
 - **Audit logging:** settings/promo-credit/spend/liability/pause changes via owner endpoint are written to `admin_audit`; `--apply` writes a daily audit entry.
 
 ## Implementation
@@ -40,6 +40,16 @@ node scripts/google-ads-launch.mjs --json         # machine-readable plan
 
 Accounting updates (owner password, audited) use `POST /api/admin/google-ads-accounting` with any of:
 `promoCredit` (`verified`, `status`, `currency`, `remainingAmount`, `expiresAt`, `source`), `monthSpendCad`, `todaySpendCad`, `outstandingLiabilitiesCad`, `minCampaignDailyBudgetCad`, `spendDayKey`, `paused`.
+
+## Live 20% funding protection (connected control layer)
+
+- `googleAdsProtectionCron` runs every 30 minutes (America/Toronto) via Cloud Scheduler/Functions; `POST /api/admin/google-ads-control` (owner password, audited) supports `sync_now`, `emergency_pause` and `clear_manual_pause`.
+- Shared guardrail `googleEffective` is the hard upper limit for Google revenue funding (converted USD→CAD); Google Ads never independently allocates another 20%. Verified available promo credit is separate; pending/unearned/expired credit is never counted. 15% safety + 13% tax reserve, outstanding liabilities, unreported-today reserve (CA$2 when today's spend report is delayed), CA$2/day and CA$61/month combined caps are enforced.
+- Controller reads live account/campaign/spend via Google Ads REST API, computes fail-closed decisions, applies status/budget mutations only when required (always status pause first; budget reduction after pause; budget increase only within approved CA$2 cap; never resume when owner manual pause is active), then performs an independent read-back. Any API failure, stale/missing spend (>72h), currency mismatch, mutation failure or read-back mismatch produces `FAIL_CLOSED`/`UNVERIFIED`, attempts pause where authorized, writes `admin_audit`, and emails `bossmind369@gmail.com` (throttled 1h).
+- Concurrency: atomic Firestore lock `ads_guardrails/google_ads_controller_lock` (5-min TTL); duplicate action prevention via live state comparison (no API mutation when live already matches desired status/budget).
+- Dashboard: `GoogleAdsProtectionPanel` in Master Admin reads `/api/admin/ads-guardrail-status` (`googleAdsLive`, `googleAdsControl`) and shows connection status, campaign status, revenue/20% allocation, authorized Google budget, available funds, actual spend, monthly remaining, promo credit, reserves/liabilities, protection status, last sync, alerts. It displays **CONNECTED AND VERIFIED** only after successful live API communication + read-back verification; current state stays NOT_CONFIGURED/UNVERIFIED until Google Ads credentials are supplied and synced.
+- Recorded CA$30 personal payment is displayed separately as non-revenue/unverified metadata only; `owner_funded` remains off and no funding calculation uses it. Actual Google Ads remaining balance cannot be verified until live API/OAuth access is available.
+- Stripe revenue now uses `functions/lib/stripeRevenue.js` cursor pagination + duplicate transaction guard; `scripts/google-ads-finance.mjs` uses this and shared `googleEffective` cap, valid Firestore document path `ads_guardrails/google_ads_allocation_{date}`, and fail-closed when shared snapshot is missing.
 
 ## Google Ads API integration — credentials & official manual steps
 

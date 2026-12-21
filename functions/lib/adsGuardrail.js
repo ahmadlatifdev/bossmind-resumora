@@ -606,6 +606,7 @@ function computeGoogleAdsFinance({
   monthSpendCad = 0,
   todaySpendCad = 0,
   outstandingLiabilitiesCad = 0,
+  sharedGoogleEffectiveUsd,
   dayKey = new Date().toISOString().slice(0, 10),
   explicitPause = false,
   settings = {},
@@ -649,7 +650,20 @@ function computeGoogleAdsFinance({
     if (fxOk) eligibleNetCad = convertUsdToCad(eligibleNetUsd, rate);
     else fxError = 'usd_cad_rate_unavailable';
   }
-  const revenueFundingCad = round2(eligibleNetCad * allocationPct);
+  const rawRevenueFundingCad = round2(eligibleNetCad * allocationPct);
+  // Shared 3/4-channel guardrail cap: Google revenue funding can never exceed
+  // the shared guardrail's googleEffective allocation (converted to CAD). This
+  // prevents a second independent 20% allocation to Google Ads.
+  const sharedCapProvided =
+    sharedGoogleEffectiveUsd !== undefined && sharedGoogleEffectiveUsd !== null;
+  const sharedGoogleCapUsd = sharedCapProvided
+    ? Math.max(0, Number(sharedGoogleEffectiveUsd) || 0)
+    : null;
+  const sharedGoogleCapCad =
+    sharedCapProvided && fxOk ? convertUsdToCad(sharedGoogleCapUsd, rate) : 0;
+  const revenueFundingCad = sharedCapProvided
+    ? round2(Math.min(rawRevenueFundingCad, sharedGoogleCapCad))
+    : rawRevenueFundingCad;
   const promo = evaluatePromoCredit(promoCredit, nowMs, fxOk ? rate : 0);
   const promoCreditAvailableCad = promo.availableCad;
   const totalFundingCad = round2(revenueFundingCad + promoCreditAvailableCad);
@@ -717,6 +731,9 @@ function computeGoogleAdsFinance({
     eligibleNetUsd: round2(eligibleNetUsd),
     eligibleNetCad,
     revenueAllocationPct: allocationPct,
+    rawRevenueFundingCad,
+    sharedGoogleEffectiveUsd: sharedGoogleCapUsd,
+    sharedGoogleEffectiveCad: sharedCapProvided ? sharedGoogleCapCad : null,
     revenueFundingCad,
     promoCredit: promo,
     promoCreditAvailableCad,

@@ -479,6 +479,30 @@ export async function setHarnessAutomation(
   return data as { ok?: boolean; settings?: Record<string, unknown> };
 }
 
+export async function fetchAdsGuardrailStatus(password: string) {
+  const res = await fetch('/api/admin/ads-guardrail-status', {
+    headers: adminHeaders(password),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Guardrail status failed');
+  return data as Record<string, unknown>;
+}
+
+export async function postGoogleAdsControl(
+  ownerPassword: string,
+  action: 'sync_now' | 'emergency_pause' | 'clear_manual_pause',
+  reason?: string
+) {
+  const res = await fetch('/api/admin/google-ads-control', {
+    method: 'POST',
+    headers: adminHeaders(ownerPassword, true),
+    body: JSON.stringify({ action, reason }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Google Ads control failed');
+  return data as Record<string, unknown>;
+}
+
 export async function fetchAdminFinancials(password: string) {
   const res = await fetch('/api/admin/financials', {
     headers: adminHeaders(password),
