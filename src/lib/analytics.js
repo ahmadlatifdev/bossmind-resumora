@@ -223,24 +223,56 @@ export function trackVideoStart(payload = {}) {
   });
 }
 
+const PURCHASE_TRACKED_KEY = 'resumora_purchase_tracked_v1';
+
+function readTrackedPurchases() {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(PURCHASE_TRACKED_KEY) || '[]';
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 /**
- * Checkout conversion (consent-gated). Fires GA4 `purchase` and, when a Meta
- * Pixel (`fbq`) is loaded, the Meta `Purchase` event. No-op without consent or
- * without the respective tags. Never sends price IDs or customer PII — only the
- * public plan label/amount.
- * @param {{ planLabel?: string, amountUsd?: number, currency?: string }} [payload]
+ * Fire a duplicate-safe, consent-gated purchase conversion for a VERIFIED paid
+ * checkout session only. `transactionId` must be the real Stripe Checkout
+ * Session ID (never a synthetic/visit ID); duplicate calls for the same ID are
+ * ignored to prevent duplicate conversion reporting. No PII is sent.
+ * @param {{ planLabel?: string, amountUsd?: number, currency?: string, transactionId?: string }} [payload]
+ * @returns {boolean} true if fired, false if skipped (no consent / duplicate / missing ID)
  */
 export function trackPurchase(payload = {}) {
-  if (!hasCookieConsent()) return;
+  if (!hasCookieConsent()) return false;
+  const transactionId = String(payload.transactionId || '')
+    .trim()
+    .slice(0, 200);
+  if (!transactionId) return false;
+  const tracked = readTrackedPurchases();
+  if (tracked.includes(transactionId)) return false;
+  try {
+    window.localStorage.setItem(
+      PURCHASE_TRACKED_KEY,
+      JSON.stringify([...tracked.slice(-49), transactionId])
+    );
+  } catch {
+    /* ignore storage failures */
+  }
+
   ensureGtagLoaded();
   ensureGaConfigured();
   ensureMetaPixelLoaded();
   ensureLinkedInInsightLoaded();
+  const currency = payload.currency || 'USD';
+  const value = Number(payload.amountUsd) || 0;
   const gtag = getGtag();
   if (gtag) {
     gtag('event', 'purchase', {
-      currency: payload.currency || 'USD',
-      value: payload.amountUsd || 0,
+      transaction_id: transactionId,
+      currency,
+      value,
       items: [
         {
           item_id: String(payload.planLabel || 'plan'),
@@ -254,17 +286,15 @@ export function trackPurchase(payload = {}) {
     if (/^AW-[A-Z0-9]+$/i.test(adsId) && label) {
       gtag('event', 'conversion', {
         send_to: `${adsId}/${label}`,
-        currency: payload.currency || 'USD',
-        value: payload.amountUsd || 0,
+        transaction_id: transactionId,
+        currency,
+        value,
       });
     }
   }
   const fbq = typeof window !== 'undefined' ? window.fbq : null;
   if (typeof fbq === 'function') {
-    fbq('track', 'Purchase', {
-      currency: payload.currency || 'USD',
-      value: payload.amountUsd || 0,
-    });
+    fbq('track', 'Purchase', { currency, value }, { eventID: transactionId });
   }
   // Optional LinkedIn conversion event (Insight Tag conversion_id) when configured.
   const lintrk = typeof window !== 'undefined' ? window.lintrk : null;
@@ -272,4 +302,28 @@ export function trackPurchase(payload = {}) {
   if (typeof lintrk === 'function' && /^\d{4,15}$/.test(linkedinConversionId)) {
     lintrk('track', { conversion_id: Number(linkedinConversionId) });
   }
+  return true;
+}
+
+/**
+ * Checkout initiation (consent-gated GA4 begin_checkout).
+ * Fired when a signed-in user starts Stripe checkout; never counts as a purchase.
+ * @param {{ planLabel?: string, value?: number, currency?: string }} [payload]
+ */
+export function trackBeginCheckout(payload = {}) {
+  if (!hasCookieConsent()) return;
+  ensureGtagLoaded();
+  ensureGaConfigured();
+  const gtag = getGtag();
+  if (!gtag) return;
+  gtag('event', 'begin_checkout', {
+    currency: payload.currency || 'USD',
+    value: Number(payload.value) || 0,
+    items: [
+      {
+        item_id: String(payload.planLabel || 'plan'),
+        item_name: String(payload.planLabel || 'plan'),
+      },
+    ],
+  });
 }

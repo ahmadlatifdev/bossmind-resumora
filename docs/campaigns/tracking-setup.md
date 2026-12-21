@@ -19,9 +19,15 @@ No-ops safely while IDs/tokens are empty (current state).
   - `ensureLinkedInInsightLoaded()` — sets `_linkedin_partner_id` and injects
     `snap.licdn.com/li.lms-analytics/insight.min.js` only after consent + valid numeric Partner
     ID.
-  - `trackPurchase()` — consent-gated GA4 `purchase`, Meta `fbq('track','Purchase')`, optional
+  - `trackBeginCheckout()` - consent-gated GA4 `begin_checkout` when signed-in checkout starts (never counts as a purchase).
+  - `trackPurchase()` - consent-gated GA4 `purchase`, Meta `fbq('track','Purchase')`, optional
     Google Ads `conversion` (`AW-<id>/<label>`), and optional LinkedIn
-    `lintrk('track', { conversion_id })`, fired from checkout success.
+    `lintrk('track', { conversion_id })`. Requires a real Stripe Checkout Session ID as
+    `transactionId` (sent as `transaction_id`, Meta `eventID`), dedupes by transaction ID in
+    localStorage, and `StudioPage.tsx` only calls it after the Stripe webhook confirms the paid
+    entitlement (never on ordinary visits or the 60s timeout). Server-side `revenue_ledger/{sessionId}`
+    remains the authoritative transaction/value source for Google Ads offline conversion upload; see
+    `docs/campaigns/google-ads-automation.md`.
   - `CookieConsent.tsx` accept → `trackPageView()` → loaders; `App.tsx` also calls
     `ensureMetaPixelLoaded()` + `ensureLinkedInInsightLoaded()` on mount when consent was saved.
 - **Server-side Meta CAPI forwarder is NOT wired yet** (no `META_CAPI_TOKEN`). Add it in

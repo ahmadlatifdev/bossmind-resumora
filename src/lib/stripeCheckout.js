@@ -8,6 +8,7 @@ import {
   getExpectedCentsForPlan,
 } from './plans.js';
 import { attributionQuery } from './attribution.js';
+import { trackBeginCheckout } from './analytics.js';
 
 let stripePromise = null;
 
@@ -77,6 +78,17 @@ export async function startStripeCheckoutForPlan(planId) {
   if (!auth.currentUser) {
     window.location.assign(`/login?from=${encodeURIComponent('/pricing')}`);
     throw new Error('Please sign in to continue to checkout.');
+  }
+
+  // Consent-gated checkout initiation (not a purchase).
+  try {
+    trackBeginCheckout({
+      planLabel: plan.id || planId,
+      value: Number(plan.priceCents || 0) / 100,
+      currency: 'USD',
+    });
+  } catch {
+    /* analytics must never block checkout */
   }
 
   // Primary: the verified amount-matched Payment Link.

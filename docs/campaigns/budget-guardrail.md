@@ -10,11 +10,11 @@ Only the owner can approve a launch. This policy changes no platform settings.
 Use USD and UTC calendar days. Net income is gross revenue minus Stripe fees, refunds,
 disputes and tax. Keep cents until computing each limit. Include negative days in the sums.
 
-| Window | Limit on gross spend | Amount available for today's allocation |
-| --- | --- | --- |
-| Today | floor(20% × today's net) | Daily limit |
-| Trailing seven days, including today | floor(20% × seven-day net) | Weekly limit less spend on the previous six days |
-| Calendar month through today | floor(20% × month-to-date net) | Monthly limit less this month's spend through yesterday |
+| Window                               | Limit on gross spend           | Amount available for today's allocation                 |
+| ------------------------------------ | ------------------------------ | ------------------------------------------------------- |
+| Today                                | floor(20% × today's net)       | Daily limit                                             |
+| Trailing seven days, including today | floor(20% × seven-day net)     | Weekly limit less spend on the previous six days        |
+| Calendar month through today         | floor(20% × month-to-date net) | Monthly limit less this month's spend through yesterday |
 
 Round remaining amounts down to whole dollars and clamp each at $0. Use the smallest
 remaining amount and the owner’s `hardCeilingUsd` (default **$10/day total**).
@@ -38,12 +38,12 @@ No automatic increase, transfer or change of mode is permitted.
 
 ## Allocate one ceiling
 
-| Channel | Default | Controls |
-| --- | ---: | --- |
-| [Google Search](google-search-launch.md) | 40% | Brand and EN/FR/ES exact or phrase searches. Track the $500 Google offer separately. |
-| [Facebook and Instagram](meta-launch.md) | 35% | One combined Meta pool. Canada EN/FR and France/Spain each get $5–$7 when funded. Track the $10 WhatsApp offer separately. |
-| [LinkedIn](linkedin-launch.md) | 25% | Require at least $10 per ad set both before rounding the share and in remaining whole dollars. |
-| TikTok | 0% | Keep paused until the owner confirms API approval and a real live profile, and explicitly enables it. |
+| Channel                                  | Default | Controls                                                                                                                   |
+| ---------------------------------------- | ------: | -------------------------------------------------------------------------------------------------------------------------- |
+| [Google Search](google-search-launch.md) |     40% | Brand and EN/FR/ES exact or phrase searches. Track the $500 Google offer separately.                                       |
+| [Facebook and Instagram](meta-launch.md) |     35% | One combined Meta pool. Canada EN/FR and France/Spain each get $5–$7 when funded. Track the $10 WhatsApp offer separately. |
+| [LinkedIn](linkedin-launch.md)           |     25% | Require at least $10 per ad set both before rounding the share and in remaining whole dollars.                             |
+| TikTok                                   |      0% | Keep paused until the owner confirms API approval and a real live profile, and explicitly enables it.                      |
 
 Use largest fractional remainders to distribute whole dollars. Equal remainders follow
 Google, Meta, LinkedIn, TikTok order. Only explicit `linkedinEnabled=false` **and**
@@ -54,11 +54,11 @@ Meta receives $0 below $5. A $5–$9 allocation funds Canada only, up to $7. Fro
 through $14 split across both regions, with an odd dollar going to Canada. Hold any
 excess above $14. Deduct each region's actual spend before testing its remaining minimum.
 
-| Calculation before spending, with no other holds | Ceiling | Google | Meta | LinkedIn | TikTok | Held |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Owner-funded at $0 net, both owner limits $40/day | $40 | $16 | $14 ($7 + $7) | $10 | $0 | $0 |
-| $100 daily net gives a $20 cap, then the default $10 ceiling | $10 | $4 | $0 | $0 | $0 | $6 |
-| `net20` at $0 net | $0 | $0 | $0 | $0 | $0 | $0 |
+| Calculation before spending, with no other holds             | Ceiling | Google |          Meta | LinkedIn | TikTok | Held |
+| ------------------------------------------------------------ | ------: | -----: | ------------: | -------: | -----: | ---: |
+| Owner-funded at $0 net, both owner limits $40/day            |     $40 |    $16 | $14 ($7 + $7) |      $10 |     $0 |   $0 |
+| $100 daily net gives a $20 cap, then the default $10 ceiling |     $10 |     $4 |            $0 |       $0 |     $0 |   $6 |
+| `net20` at $0 net                                            |      $0 |     $0 |            $0 |       $0 |     $0 |   $0 |
 
 The $10 ceiling produces raw shares of $4, $4, $2 and $0. Only Google clears its
 minimum. The $40 calculation illustrates the policy and grants no spending approval.
@@ -84,16 +84,16 @@ minimum. The $40 calculation illustrates the policy and grants no spending appro
 The CLI reads USD balance transactions for the current month and at least 30 days.
 Supply a complete local JSON report for the chosen UTC day. Keep reports out of version control.
 
-| Field | Required input |
-| --- | --- |
-| `date` | UTC date as `YYYY-MM-DD`. Use `--date` for a past day. |
-| `spendByChannel` | Today's gross USD for each of `google`, `meta`, `linkedin`, `tiktok`, including confirmed credits. |
-| `metaSpendByRegion` | When Meta spent money, `canada` and `franceSpain` must sum to its total. |
-| `priorSixSpendUsd`, `priorMonthSpendUsd` | Gross totals through yesterday across every platform. Each window is measured independently. |
-| `taxByDate` | Map of UTC dates to USD tax for the entire earnings window. Omitted dates mean confirmed zero tax. |
-| `metrics` | Per-channel list for every active group. Include `plan` (basic/pro/business), cumulative `spendUsd`, `purchases`, measured `roas`, seven-day `cpa7dUsd` when purchases exist, and applicable `paused` or `exhausted` flags. Required for channels with spend today. |
-| `credits` | For each relevant `google` or `meta` offer, supply `active`, cumulative `usedUsd` including today, `todayUsd` actually applied and UTC `expiresOn`. |
-| `exhausted` | Set true when the overall budget is exhausted. |
+| Field                                    | Required input                                                                                                                                                                                                                                                      |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `date`                                   | UTC date as `YYYY-MM-DD`. Use `--date` for a past day.                                                                                                                                                                                                              |
+| `spendByChannel`                         | Today's gross USD for each of `google`, `meta`, `linkedin`, `tiktok`, including confirmed credits.                                                                                                                                                                  |
+| `metaSpendByRegion`                      | When Meta spent money, `canada` and `franceSpain` must sum to its total.                                                                                                                                                                                            |
+| `priorSixSpendUsd`, `priorMonthSpendUsd` | Gross totals through yesterday across every platform. Each window is measured independently.                                                                                                                                                                        |
+| `taxByDate`                              | Map of UTC dates to USD tax for the entire earnings window. Omitted dates mean confirmed zero tax.                                                                                                                                                                  |
+| `metrics`                                | Per-channel list for every active group. Include `plan` (basic/pro/business), cumulative `spendUsd`, `purchases`, measured `roas`, seven-day `cpa7dUsd` when purchases exist, and applicable `paused` or `exhausted` flags. Required for channels with spend today. |
+| `credits`                                | For each relevant `google` or `meta` offer, supply `active`, cumulative `usedUsd` including today, `todayUsd` actually applied and UTC `expiresOn`.                                                                                                                 |
+| `exhausted`                              | Set true when the overall budget is exhausted.                                                                                                                                                                                                                      |
 
 1. Run `node scripts/ads-budget-guardrail.mjs --report "$REPORT"` with the report path.
    Review the dry run. Missing reports yield a hold. Invalid inputs abort the run. Keep
@@ -115,3 +115,14 @@ Supply a complete local JSON report for the chosen UTC day. Keep reports out of 
 5. Follow the [launch sheet](all-channels-launch-sheet.md). Operators must enforce stops
    in each console. If a platform can exceed the remaining limit and a binding cap is
    unavailable, leave it paused. No automatic provider-side pause or launch is configured.
+
+## Google Ads CAD funding controls (2026-12-21 extension)
+
+`computeGoogleAdsFinance()` (appended to `functions/lib/adsGuardrail.js`, preserving the shared 4-channel guardrail above) adds CAD accounting for Google Ads account `9753489156`:
+
+- **Policy:** live mode remains `net20`; 20% of eligible realized net revenue (USD→CAD live FX) + **verified available** Google promo credit only; pending/unverified/expired credit = $0.
+- **Caps:** CA$2/day combined average, CA$61/month combined across EN/FR/ES; 15% safety + 13% tax reserves and outstanding liabilities reduce available funding.
+- **Pause/resume:** auto-paused with CA$0 when funding/quota is insufficient, below the CA$1 minimum campaign budget, FX unavailable, or explicit `paused=true`; resumes automatically when eligible funding/quota exists.
+- **Language rotation:** CA$2 combined with CA$1 min rotates 2 of 3 languages per UTC day; total never exceeds combined budget.
+- **Duplicate guard + audit:** one deterministic allocation doc per day `ads_guardrails/google_ads_allocations/{YYYY-MM-DD}`; audited owner endpoint `POST /api/admin/google-ads-accounting` (`setGoogleAdsAccounting`); CLI `scripts/google-ads-finance.mjs` (`--apply` writes allocation + `admin_audit`).
+- Full details: `docs/campaigns/google-ads-automation.md`; offline EN/FR/ES config `docs/campaigns/google-ads-campaign-config.json`.

@@ -246,6 +246,10 @@
         "function": "setAdsFundingMode"
       },
       {
+        "source": "/api/admin/google-ads-accounting",
+        "function": "setGoogleAdsAccounting"
+      },
+      {
         "source": "/api/admin/plans",
         "function": "savePlan"
       },

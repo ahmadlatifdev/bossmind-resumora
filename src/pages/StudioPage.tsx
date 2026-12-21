@@ -6,6 +6,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { saveResumeDraft, loadResumeDraft, downloadTextFile } from '../lib/userAccess.js';
 import { readSelectedPlan, getPlanById, localize } from '../lib/plans.js';
+import { trackPurchase } from '../lib/analytics.js';
 import { recordClientServiceEvent } from '../lib/billingApi.js';
 import { setNextToast, consumeNextToast } from '../lib/toast.js';
 import JourneyStepper, { type StepperStep } from '../components/JourneyStepper';
@@ -52,6 +53,8 @@ export default function StudioPage() {
   const [toast, setToast] = useState<string | null>(() => consumeNextToast());
   const [justParsed, setJustParsed] = useState(false);
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
+  const [paymentVerified, setPaymentVerified] = useState(false);
+  const purchaseTrackedRef = useRef(false);
   const [tourOpen, setTourOpen] = useState(() => {
     try {
       return localStorage.getItem('resumora_studio_tour_seen') !== '1';
@@ -88,6 +91,7 @@ export default function StudioPage() {
     if (!sessionId || !user) return;
     if (subscriptionActive) {
       setPaymentConfirmed(true);
+      setPaymentVerified(true);
       return;
     }
     let cancelled = false;
@@ -104,6 +108,7 @@ export default function StudioPage() {
           data.hasActiveSubscription === true
         ) {
           setPaymentConfirmed(true);
+          setPaymentVerified(true);
           return;
         }
       } catch {
@@ -113,6 +118,7 @@ export default function StudioPage() {
         window.setTimeout(poll, 2000);
       } else if (!cancelled) {
         // Give up after ~60s to avoid an infinite spinner; user can refresh.
+        // Leave paymentVerified=false so no conversion counts without webhook confirmation.
         setPaymentConfirmed(true);
       }
     };
@@ -121,6 +127,20 @@ export default function StudioPage() {
       cancelled = true;
     };
   }, [sessionId, user, subscriptionActive]);
+
+  // Fire the purchase conversion ONLY after the webhook confirms a real paid
+  // checkout session. Dedupe by Stripe session ID inside trackPurchase().
+  useEffect(() => {
+    if (!sessionId || !paymentVerified || purchaseTrackedRef.current) return;
+    purchaseTrackedRef.current = true;
+    const plan = selectedPlan;
+    trackPurchase({
+      transactionId: sessionId,
+      planLabel: plan ? plan.name?.en || plan.id || 'plan' : 'plan',
+      amountUsd: plan && Number.isFinite(plan.priceCents) ? plan.priceCents / 100 : 0,
+      currency: 'USD',
+    });
+  }, [sessionId, paymentVerified, selectedPlan]);
 
   // Dismiss the cross-page toast after a few seconds.
   useEffect(() => {

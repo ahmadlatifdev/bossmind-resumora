@@ -398,6 +398,365 @@ function budgetStatus(settings, days, asOf = new Date().toISOString().slice(0, 1
   return { ...guard, positiveNetSeen, incomplete };
 }
 
+// ---------------------------------------------------------------------------
+// Google Ads Canada (CAD) funding controls — extension layer (preserves the
+// existing USD 4-channel shared net-income guardrail above).
+// ---------------------------------------------------------------------------
+const GOOGLE_ADS_FINANCE = Object.freeze({
+  currency: 'CAD',
+  dailyAverageBudgetCad: 2,
+  monthlyCeilingCad: 61,
+  revenueAllocationPct: 0.2,
+  safetyReservePct: 0.15,
+  taxReservePct: 0.13,
+  minCampaignDailyBudgetCad: 1,
+  languages: Object.freeze(['EN', 'FR', 'ES']),
+});
+const GOOGLE_ADS_PROMO_STATUSES = Object.freeze([
+  'unverified',
+  'pending',
+  'available',
+  'expired',
+  'suspended',
+]);
+
+function round2(value) {
+  const n = Number(value) || 0;
+  return Math.round((n + Number.EPSILON) * 100) / 100;
+}
+
+function toCents(value) {
+  return Math.max(0, Math.round((Number(value) || 0) * 100));
+}
+
+function convertUsdToCad(amountUsd, usdCadRate) {
+  const rate = Number(usdCadRate);
+  if (!Number.isFinite(rate) || rate <= 0) {
+    throw new Error('A valid positive USD/CAD rate is required');
+  }
+  return round2((Number(amountUsd) || 0) * rate);
+}
+
+function convertCadToUsd(amountCad, usdCadRate) {
+  const rate = Number(usdCadRate);
+  if (!Number.isFinite(rate) || rate <= 0) {
+    throw new Error('A valid positive USD/CAD rate is required');
+  }
+  return round2((Number(amountCad) || 0) / rate);
+}
+
+function evaluatePromoCredit(raw, nowMs = Date.now(), usdCadRate = 0) {
+  const base = {
+    verified: false,
+    status: 'unverified',
+    currency: 'CAD',
+    remainingAmountCad: 0,
+    availableCad: 0,
+    expiresAt: null,
+    source: null,
+    counted: false,
+    reason: 'unverified',
+  };
+  if (!raw || typeof raw !== 'object') return base;
+
+  const verified = raw.verified === true;
+  const status = String(raw.status || 'unverified').toLowerCase();
+  const currency = String(raw.currency || 'CAD').toUpperCase();
+  const remainingRaw = Number(raw.remainingAmount ?? raw.remainingCad ?? 0);
+  let remaining = Number.isFinite(remainingRaw) ? Math.max(0, round2(remainingRaw)) : 0;
+  const expiresRaw = raw.expiresAt || null;
+  const expiresMs = expiresRaw ? Date.parse(String(expiresRaw)) : NaN;
+  const hasExpiry = Number.isFinite(expiresMs);
+  const expired = hasExpiry && expiresMs <= nowMs;
+  const effectiveStatus = expired ? 'expired' : status;
+
+  let converted = remaining;
+  let conversionOk = true;
+  if (currency !== 'CAD') {
+    if (currency === 'USD') {
+      const rate = Number(usdCadRate);
+      if (Number.isFinite(rate) && rate > 0) converted = round2(remaining * rate);
+      else conversionOk = false;
+    } else {
+      conversionOk = false;
+    }
+  }
+
+  const canCount = verified && effectiveStatus === 'available' && converted > 0 && conversionOk;
+  let reason = 'verified_available';
+  if (!verified) reason = 'unverified';
+  else if (expired) reason = 'expired';
+  else if (effectiveStatus !== 'available') reason = `status_${effectiveStatus}`;
+  else if (!conversionOk) reason = 'currency_not_convertible';
+  else if (converted <= 0) reason = 'zero_remaining';
+
+  return {
+    verified,
+    status: effectiveStatus,
+    currency,
+    remainingAmountCad: converted,
+    availableCad: canCount ? converted : 0,
+    expiresAt: expiresRaw,
+    source: raw.source || null,
+    counted: canCount,
+    reason,
+  };
+}
+
+function dayNumberFromKey(dayKey) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dayKey || ''));
+  if (!m) return 0;
+  return Math.floor(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86400000);
+}
+
+function splitCentsEvenly(totalCents, items) {
+  const n = items.length;
+  if (n === 0 || totalCents <= 0) return items.map(() => 0);
+  const base = Math.floor(totalCents / n);
+  let remainder = totalCents - base * n;
+  return items.map(() => {
+    const extra = remainder > 0 ? 1 : 0;
+    remainder -= extra;
+    return base + extra;
+  });
+}
+
+function computeLanguageRotation({
+  dailyBudgetCad = 0,
+  languages = GOOGLE_ADS_FINANCE.languages,
+  minCampaignDailyBudgetCad = GOOGLE_ADS_FINANCE.minCampaignDailyBudgetCad,
+  dayKey = new Date().toISOString().slice(0, 10),
+} = {}) {
+  const list = [...new Set((languages || []).map((l) => String(l).toUpperCase()).filter(Boolean))];
+  const totalCents = toCents(dailyBudgetCad);
+  const minCents = Math.max(0, Math.ceil((Number(minCampaignDailyBudgetCad) || 0) * 100 - 1e-9));
+  const emptyBudget = (lang, active = false) => ({
+    language: lang,
+    active,
+    dailyBudgetCad: 0,
+  });
+
+  if (list.length === 0 || totalCents <= 0) {
+    return {
+      dayKey,
+      mode: 'paused',
+      reason: totalCents <= 0 ? 'no_daily_budget' : 'no_languages',
+      dailyBudgetCad: 0,
+      totalAllocatedCad: 0,
+      activeLanguages: [],
+      pausedLanguages: list,
+      budgets: list.map((l) => emptyBudget(l, false)),
+    };
+  }
+
+  const maxSimultaneous = minCents > 0 ? Math.floor(totalCents / minCents) : list.length;
+  if (maxSimultaneous <= 0) {
+    return {
+      dayKey,
+      mode: 'paused',
+      reason: 'below_min_campaign_daily_budget',
+      dailyBudgetCad: 0,
+      totalAllocatedCad: 0,
+      activeLanguages: [],
+      pausedLanguages: list,
+      budgets: list.map((l) => emptyBudget(l, false)),
+    };
+  }
+
+  let activeLanguages;
+  let mode;
+  if (maxSimultaneous >= list.length) {
+    activeLanguages = [...list];
+    mode = 'simultaneous';
+  } else {
+    const startIndex = ((dayNumberFromKey(dayKey) % list.length) + list.length) % list.length;
+    activeLanguages = [];
+    for (let i = 0; i < maxSimultaneous; i += 1) {
+      activeLanguages.push(list[(startIndex + i) % list.length]);
+    }
+    mode = 'rotation';
+  }
+
+  const allocations = splitCentsEvenly(totalCents, activeLanguages);
+  const byLang = new Map();
+  activeLanguages.forEach((lang, idx) => byLang.set(lang, allocations[idx] / 100));
+  const budgets = list.map((lang) =>
+    byLang.has(lang)
+      ? { language: lang, active: true, dailyBudgetCad: round2(byLang.get(lang)) }
+      : emptyBudget(lang, false)
+  );
+  return {
+    dayKey,
+    mode,
+    reason: mode === 'rotation' ? 'min_budget_rotation' : 'combined_budget_fits_all',
+    dailyBudgetCad: round2(totalCents / 100),
+    totalAllocatedCad: round2(
+      budgets.reduce((sum, b) => sum + (b.active ? b.dailyBudgetCad : 0), 0)
+    ),
+    activeLanguages,
+    pausedLanguages: list.filter((l) => !byLang.has(l)),
+    budgets,
+  };
+}
+
+function computeGoogleAdsFinance({
+  netUsd = 0,
+  usdCadRate = 0,
+  promoCredit = null,
+  monthSpendCad = 0,
+  todaySpendCad = 0,
+  outstandingLiabilitiesCad = 0,
+  dayKey = new Date().toISOString().slice(0, 10),
+  explicitPause = false,
+  settings = {},
+  nowMs = Date.now(),
+} = {}) {
+  const dailyAverageBudgetCad =
+    settings.dailyAverageBudgetCad !== undefined
+      ? Math.max(0, Number(settings.dailyAverageBudgetCad) || 0)
+      : GOOGLE_ADS_FINANCE.dailyAverageBudgetCad;
+  const monthlyCeilingCad =
+    settings.monthlyCeilingCad !== undefined
+      ? Math.max(0, Number(settings.monthlyCeilingCad) || 0)
+      : GOOGLE_ADS_FINANCE.monthlyCeilingCad;
+  const allocationPct = Math.min(
+    GOOGLE_ADS_FINANCE.revenueAllocationPct,
+    Math.max(
+      0,
+      Number(settings.revenueAllocationPct ?? GOOGLE_ADS_FINANCE.revenueAllocationPct) || 0
+    )
+  );
+  const safetyReservePct = Math.max(
+    0,
+    Number(settings.safetyReservePct ?? GOOGLE_ADS_FINANCE.safetyReservePct) || 0
+  );
+  const taxReservePct = Math.max(
+    0,
+    Number(settings.taxReservePct ?? GOOGLE_ADS_FINANCE.taxReservePct) || 0
+  );
+  const reservePct = Math.min(0.6, safetyReservePct + taxReservePct);
+  const minCampaignDailyBudgetCad =
+    settings.minCampaignDailyBudgetCad !== undefined
+      ? Math.max(0, Number(settings.minCampaignDailyBudgetCad) || 0)
+      : GOOGLE_ADS_FINANCE.minCampaignDailyBudgetCad;
+
+  const eligibleNetUsd = Math.max(0, Number(netUsd) || 0);
+  const rate = Number(usdCadRate);
+  const fxOk = Number.isFinite(rate) && rate > 0;
+  let eligibleNetCad = 0;
+  let fxError = null;
+  if (eligibleNetUsd > 0) {
+    if (fxOk) eligibleNetCad = convertUsdToCad(eligibleNetUsd, rate);
+    else fxError = 'usd_cad_rate_unavailable';
+  }
+  const revenueFundingCad = round2(eligibleNetCad * allocationPct);
+  const promo = evaluatePromoCredit(promoCredit, nowMs, fxOk ? rate : 0);
+  const promoCreditAvailableCad = promo.availableCad;
+  const totalFundingCad = round2(revenueFundingCad + promoCreditAvailableCad);
+
+  const reserveCad = round2(totalFundingCad * reservePct);
+  const monthSpend = Math.max(0, round2(Number(monthSpendCad) || 0));
+  const todaySpend = Math.max(0, round2(Number(todaySpendCad) || 0));
+  const liabilities = Math.max(0, round2(Number(outstandingLiabilitiesCad) || 0));
+
+  const availableFundingCad = Math.max(
+    0,
+    round2(totalFundingCad - monthSpend - liabilities - reserveCad)
+  );
+  const monthlyRemainingCad = Math.max(0, round2(monthlyCeilingCad - monthSpend - liabilities));
+  const dailyAllowanceFromCaps = Math.max(0, round2(dailyAverageBudgetCad - todaySpend));
+  const dailyBudgetBeforePause = Math.min(
+    dailyAllowanceFromCaps,
+    monthlyRemainingCad,
+    availableFundingCad
+  );
+
+  let pauseReason = null;
+  if (explicitPause === true) pauseReason = 'explicit_pause';
+  else if (fxError) pauseReason = fxError;
+  else if (totalFundingCad <= 0) pauseReason = 'zero_available_funding';
+  else if (monthlyRemainingCad <= 0) pauseReason = 'monthly_ceiling_reached';
+  else if (availableFundingCad <= 0) pauseReason = 'insufficient_available_funding';
+  else if (dailyAllowanceFromCaps <= 0) pauseReason = 'daily_cap_reached';
+  else if (dailyBudgetBeforePause <= 0) pauseReason = 'no_daily_budget';
+
+  let paused = pauseReason !== null;
+  let effectiveDailyBudgetCad = paused ? 0 : round2(dailyBudgetBeforePause);
+  let remainingTodayCad = paused
+    ? 0
+    : Math.max(0, round2(Math.min(dailyAllowanceFromCaps, availableFundingCad)));
+
+  let languageRotation = computeLanguageRotation({
+    dailyBudgetCad: effectiveDailyBudgetCad,
+    languages: GOOGLE_ADS_FINANCE.languages,
+    minCampaignDailyBudgetCad,
+    dayKey,
+  });
+  // If funding exists but is below the minimum usable campaign budget, pause
+  // rather than leaving ads marked active with $0 usable language budgets.
+  if (!paused && languageRotation.activeLanguages.length === 0) {
+    paused = true;
+    pauseReason = 'below_min_campaign_budget';
+    effectiveDailyBudgetCad = 0;
+    remainingTodayCad = 0;
+    languageRotation = computeLanguageRotation({
+      dailyBudgetCad: 0,
+      languages: GOOGLE_ADS_FINANCE.languages,
+      minCampaignDailyBudgetCad,
+      dayKey,
+    });
+  }
+
+  return {
+    currency: 'CAD',
+    dayKey,
+    allocationId: `google_ads_${dayKey}`,
+    fundingMode: 'net20',
+    usdCadRate: fxOk ? round2(rate * 10000) / 10000 : null,
+    fxError,
+    eligibleNetUsd: round2(eligibleNetUsd),
+    eligibleNetCad,
+    revenueAllocationPct: allocationPct,
+    revenueFundingCad,
+    promoCredit: promo,
+    promoCreditAvailableCad,
+    totalFundingCad,
+    safetyReservePct,
+    taxReservePct,
+    reservePct,
+    reserveCad,
+    monthSpendCad: monthSpend,
+    todaySpendCad: todaySpend,
+    outstandingLiabilitiesCad: liabilities,
+    monthlyCeilingCad,
+    monthlyRemainingCad,
+    dailyAverageBudgetCad,
+    dailyAllowanceFromCaps,
+    dailyBudgetBeforePause: round2(dailyBudgetBeforePause),
+    effectiveDailyBudgetCad,
+    remainingTodayCad,
+    availableFundingCad,
+    paused,
+    pauseReason,
+    explicitPause: explicitPause === true,
+    languageRotation,
+    campaignControls: {
+      pause: paused,
+      resume: !paused && effectiveDailyBudgetCad > 0,
+      dailyBudgetByLanguage: Object.fromEntries(
+        languageRotation.budgets.map((b) => [b.language, b.dailyBudgetCad])
+      ),
+    },
+  };
+}
+
+function isDuplicateAllocation(existingAllocation, candidateAllocation) {
+  if (!existingAllocation || !candidateAllocation) return false;
+  const existingId = String(existingAllocation.allocationId || '');
+  const candidateId = String(candidateAllocation.allocationId || '');
+  return Boolean(existingId && existingId === candidateId);
+}
+
 module.exports = {
   HARD_CEILING_USD,
   FUNDING_MODES,
@@ -420,4 +779,14 @@ module.exports = {
   checkDate,
   dayOffset,
   budgetStatus,
+  GOOGLE_ADS_FINANCE,
+  GOOGLE_ADS_PROMO_STATUSES,
+  round2,
+  toCents,
+  convertUsdToCad,
+  convertCadToUsd,
+  evaluatePromoCredit,
+  computeLanguageRotation,
+  computeGoogleAdsFinance,
+  isDuplicateAllocation,
 };

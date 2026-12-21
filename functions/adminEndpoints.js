@@ -44,7 +44,12 @@ const { runDailyStockAllocation } = require('./lib/financeAllocation');
 const brocOps = require('./lib/brocOps');
 const { logAudit } = require('./lib/auditLog');
 const { clientIp } = require('./lib/rateLimit');
-const { budgetStatus, validateSplit } = require('./lib/adsGuardrail');
+const {
+  budgetStatus,
+  validateSplit,
+  computeGoogleAdsFinance,
+  GOOGLE_ADS_PROMO_STATUSES,
+} = require('./lib/adsGuardrail');
 
 const geminiApiKey = defineSecret('GEMINI_API_KEY');
 const adminRefundPassword = defineSecret('ADMIN_REFUND_PASSWORD');
@@ -375,13 +380,33 @@ function registerAdminEndpoints(exportsObj) {
       await assertAdminAccess(req, db, readAdminPassword());
       const asOf = new Date().toISOString().slice(0, 10);
       const collection = db.collection('ads_guardrails');
-      const [snap, settingsSnap] = await Promise.all([
+      const [snap, settingsSnap, accountingSnap] = await Promise.all([
         collection.where('date', '<=', asOf).orderBy('date', 'desc').limit(31).get(),
         collection.doc('settings').get(),
+        collection.doc('google_ads_accounting').get(),
       ]);
-      const days = snap.docs.map(d => d.data());
+      const days = snap.docs.map((d) => d.data());
       const settings = settingsSnap.data() || {};
       const guard = budgetStatus(settings, days, asOf);
+      const accounting = accountingSnap.exists ? accountingSnap.data() || {} : {};
+      let usdCadRate = 0;
+      try {
+        const rates = await getFxRates();
+        usdCadRate = Number(rates && rates.CAD) || 0;
+      } catch {
+        usdCadRate = 0;
+      }
+      const googleAds = computeGoogleAdsFinance({
+        netUsd: Number(guard.monthlyNetUsd) || 0,
+        usdCadRate,
+        promoCredit: accounting.promoCredit || null,
+        monthSpendCad: accounting.monthSpendCad || 0,
+        todaySpendCad: accounting.spendDayKey === asOf ? accounting.todaySpendCad || 0 : 0,
+        outstandingLiabilitiesCad: accounting.outstandingLiabilitiesCad || 0,
+        dayKey: asOf,
+        explicitPause: accounting.paused === true,
+        settings: { minCampaignDailyBudgetCad: accounting.minCampaignDailyBudgetCad },
+      });
       res.status(200).json({
         ok: true,
         ...guard,
@@ -390,6 +415,9 @@ function registerAdminEndpoints(exportsObj) {
         configuredSplit: settings.channelSplit || null,
         today: days[0]?.date === asOf ? days[0] : null,
         guard,
+        googleAds,
+        googleAdsEffectiveDailyBudgetCad: googleAds.effectiveDailyBudgetCad,
+        googleAdsPaused: googleAds.paused,
         lastRun: days[0]?.computed_at || null,
       });
     } catch (err) {
@@ -479,7 +507,13 @@ function registerAdminEndpoints(exportsObj) {
         }
         patch.hardCeilingUsd = ceiling;
       }
-      for (const field of ['paused', 'linkedinEnabled', 'tiktokEnabled', 'tiktokApproved', 'tiktokProfileLive']) {
+      for (const field of [
+        'paused',
+        'linkedinEnabled',
+        'tiktokEnabled',
+        'tiktokApproved',
+        'tiktokProfileLive',
+      ]) {
         if (body[field] === undefined) continue;
         if (typeof body[field] !== 'boolean') {
           res.status(400).json({ error: field + ' must be boolean' });
@@ -501,7 +535,7 @@ function registerAdminEndpoints(exportsObj) {
       }
 
       const ref = db.collection('ads_guardrails').doc('settings');
-      const applied = await db.runTransaction(async tx => {
+      const applied = await db.runTransaction(async (tx) => {
         const current = (await tx.get(ref)).data() || {};
         const changes = { ...patch };
         // Never reset the original bootstrap date on a pause, retry or mode change.
@@ -516,8 +550,8 @@ function registerAdminEndpoints(exportsObj) {
         );
         return changes;
       });
-      const summaryParts = Object.entries(applied).map(([key, value]) =>
-        key + '=' + JSON.stringify(value)
+      const summaryParts = Object.entries(applied).map(
+        ([key, value]) => key + '=' + JSON.stringify(value)
       );
       await logAudit(
         db,
@@ -532,6 +566,143 @@ function registerAdminEndpoints(exportsObj) {
     } catch (err) {
       const code = err.statusCode || 500;
       res.status(code).json({ error: err.message || 'Set ads funding mode failed' });
+    }
+  });
+
+  /**
+   * Owner accounting for Google Ads CAD funding controls (audited):
+   * verified promotional credit, month/today spend, outstanding liabilities,
+   * min campaign daily budget, day key, explicit pause. Never activates ads;
+   * getAdsGuardrailStatus recomputes pause/resume automatically.
+   */
+  exportsObj.setGoogleAdsAccounting = onRequest(adminHttpOpts, async (req, res) => {
+    adminCors(res, req);
+    if (req.method === 'OPTIONS') {
+      res.status(204).send('');
+      return;
+    }
+    if (req.method !== 'POST') {
+      res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+    try {
+      assertOwnerAccess(req, readOwnerPassword());
+      const body = parseBody(req);
+      const patch = {};
+      const auditParts = [];
+
+      if (body.promoCredit !== undefined) {
+        const input = body.promoCredit;
+        if (!input || typeof input !== 'object' || Array.isArray(input)) {
+          res.status(400).json({ error: 'promoCredit must be an object' });
+          return;
+        }
+        const promo = {};
+        if (input.verified !== undefined) promo.verified = Boolean(input.verified);
+        if (input.status !== undefined) {
+          const status = String(input.status || '').toLowerCase();
+          if (!GOOGLE_ADS_PROMO_STATUSES.includes(status)) {
+            res.status(400).json({
+              error: `promoCredit.status must be one of: ${GOOGLE_ADS_PROMO_STATUSES.join(', ')}`,
+            });
+            return;
+          }
+          promo.status = status;
+        }
+        if (input.currency !== undefined) {
+          const currency = String(input.currency || '').toUpperCase();
+          if (currency !== 'CAD' && currency !== 'USD') {
+            res.status(400).json({ error: 'promoCredit.currency must be CAD or USD' });
+            return;
+          }
+          promo.currency = currency;
+        }
+        const remainingRaw =
+          input.remainingAmount !== undefined ? input.remainingAmount : input.remainingCad;
+        if (remainingRaw !== undefined) {
+          const remaining = Number(remainingRaw);
+          if (!Number.isFinite(remaining) || remaining < 0) {
+            res.status(400).json({ error: 'promoCredit.remainingAmount must be >= 0' });
+            return;
+          }
+          promo.remainingAmount = remaining;
+        }
+        if (input.expiresAt !== undefined) {
+          if (input.expiresAt === null || input.expiresAt === '') promo.expiresAt = null;
+          else {
+            const ms = Date.parse(String(input.expiresAt));
+            if (!Number.isFinite(ms)) {
+              res.status(400).json({ error: 'promoCredit.expiresAt must be a valid date or null' });
+              return;
+            }
+            promo.expiresAt = new Date(ms).toISOString();
+          }
+        }
+        if (input.source !== undefined) {
+          promo.source = String(input.source || '').slice(0, 200);
+        }
+        patch.promoCredit = promo;
+        auditParts.push(
+          `promoCredit(verified=${Boolean(promo.verified)} status=${promo.status || 'kept'})`
+        );
+      }
+
+      for (const key of [
+        'monthSpendCad',
+        'todaySpendCad',
+        'outstandingLiabilitiesCad',
+        'minCampaignDailyBudgetCad',
+      ]) {
+        if (body[key] !== undefined) {
+          const n = Number(body[key]);
+          if (!Number.isFinite(n) || n < 0) {
+            res.status(400).json({ error: `${key} must be a non-negative number` });
+            return;
+          }
+          patch[key] = n;
+          auditParts.push(`${key}=${n}`);
+        }
+      }
+      if (body.dayKey !== undefined || body.spendDayKey !== undefined) {
+        const key = String(body.dayKey ?? body.spendDayKey ?? '');
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) {
+          res.status(400).json({ error: 'dayKey must be YYYY-MM-DD' });
+          return;
+        }
+        patch.spendDayKey = key;
+        auditParts.push(`spendDayKey=${key}`);
+      }
+      if (body.paused !== undefined) {
+        patch.paused = Boolean(body.paused);
+        auditParts.push(`paused=${patch.paused}`);
+      }
+      if (Object.keys(patch).length === 0) {
+        res.status(400).json({ error: 'No Google Ads accounting fields provided' });
+        return;
+      }
+
+      const ref = db.collection('ads_guardrails').doc('google_ads_accounting');
+      const existingSnap = await ref.get();
+      const existing = existingSnap.exists ? existingSnap.data() || {} : {};
+      const write = { ...patch, updatedBy: 'owner', updatedAt: FieldValue.serverTimestamp() };
+      if (patch.promoCredit) {
+        write.promoCredit = { ...(existing.promoCredit || {}), ...patch.promoCredit };
+      }
+      await ref.set(write, { merge: true });
+      await logAudit(
+        db,
+        auditEntry(req, {
+          actorLevel: 'owner',
+          endpoint: 'setGoogleAdsAccounting',
+          action: 'update',
+          summary: `google ads accounting -> ${auditParts.join(' ')}`,
+        })
+      );
+      const fresh = await ref.get();
+      res.status(200).json({ ok: true, accounting: fresh.data() || patch });
+    } catch (err) {
+      const code = err.statusCode || 500;
+      res.status(code).json({ error: err.message || 'Set Google Ads accounting failed' });
     }
   });
 

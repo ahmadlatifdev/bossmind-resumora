@@ -1,0 +1,186 @@
+{
+  "version": 1,
+  "account": {
+    "customerId": "9753489156",
+    "businessName": "Resumora",
+    "website": "https://resumora.net",
+    "currency": "CAD",
+    "geo": "CA",
+    "existingCampaignName": "Power Resume Builder",
+    "existingEnglishPreserved": true
+  },
+  "policy": {
+    "fundingMode": "net20",
+    "revenueAllocationPct": 20,
+    "combinedDailyAverageBudgetCad": 2,
+    "combinedMonthlyCeilingCad": 61,
+    "minCampaignDailyBudgetCad": 1,
+    "safetyReservePct": 15,
+    "taxReservePct": 13,
+    "promotion": {
+      "code": "LAUNCH20",
+      "percentOff": 20,
+      "maxRedemptions": 20,
+      "discontinueWhen": [
+        "first 20 successful redemptions reached",
+        "promotion deactivated or coupon invalid",
+        "promotion expiry reached"
+      ]
+    }
+  },
+  "shared": {
+    "destination": "https://resumora.net/pricing?utm_source=google&utm_medium=cpc&utm_campaign=launch_first20",
+    "brandAssets": ["public/resumora-logo.png", "public/og-image.png"],
+    "negativeKeywords": [
+      "free",
+      "gratuit",
+      "gratuite",
+      "gratis",
+      "template",
+      "templates",
+      "modele",
+      "modèle",
+      "plantilla",
+      "modelo",
+      "examples",
+      "example",
+      "exemple",
+      "ejemplo",
+      "jobs",
+      "salary",
+      "salaire",
+      "sueldo",
+      "download",
+      "telecharger",
+      "télécharger",
+      "descargar",
+      "crack",
+      "internship",
+      "government",
+      "reddit",
+      "pdf"
+    ],
+    "sitelinks": [
+      {
+        "text": "Pricing",
+        "url": "https://resumora.net/pricing?utm_source=google&utm_medium=cpc&utm_campaign=launch_first20"
+      },
+      { "text": "Reels", "url": "https://resumora.net/reels" },
+      { "text": "Privacy", "url": "https://resumora.net/privacy" },
+      { "text": "Terms", "url": "https://resumora.net/terms" }
+    ]
+  },
+  "campaigns": [
+    {
+      "id": "power-resume-builder-en",
+      "name": "Power Resume Builder",
+      "language": "EN",
+      "languageCode": "en",
+      "geo": "CA",
+      "status": "PAUSED",
+      "preserveExisting": true,
+      "existingCampaign": true,
+      "headlines": [
+        "Tailor Your Resume to Any Job",
+        "ATS-Safe Resume Tailoring",
+        "Fix Copy-Paste Resumes",
+        "Resume Tailoring Tool",
+        "Match the Job Description",
+        "EN · FR · ES Resumes",
+        "20% Off First 20 — LAUNCH20",
+        "Tailor, Don't Copy",
+        "Beat the ATS Filter",
+        "Resume Studio + Tailoring",
+        "Pro Plan — Best Value",
+        "Business Plan — Unlimited",
+        "Secure Stripe Checkout",
+        "No Subscription — One-Time",
+        "Try Resumora Today"
+      ],
+      "descriptions": [
+        "Tailor your resume to the job in 3 steps — ATS-safe, EN/FR/ES. 20% off first 20 with code LAUNCH20.",
+        "Stop copy-pasting the job posting. Resumora aligns your bullets honestly and ATS-safe.",
+        "Pro plan = everything in Basic plus Luxury PDFs. One-time payment, no subscription.",
+        "Secure checkout via Stripe. Launch offer: 20% off the first 20 customers."
+      ],
+      "keywords": [
+        { "text": "resumora", "matchType": "EXACT" },
+        { "text": "resumora.net", "matchType": "EXACT" },
+        { "text": "ai resume tailor", "matchType": "PHRASE" },
+        { "text": "tailor resume to job description", "matchType": "PHRASE" },
+        { "text": "ats resume checker", "matchType": "PHRASE" },
+        { "text": "resume tailoring tool", "matchType": "PHRASE" },
+        { "text": "resume optimization service", "matchType": "PHRASE" }
+      ],
+      "images": ["public/resumora-logo.png", "public/og-image.png"]
+    },
+    {
+      "id": "power-resume-builder-fr",
+      "name": "Power Resume Builder - FR",
+      "language": "FR",
+      "languageCode": "fr",
+      "geo": "CA",
+      "status": "PAUSED",
+      "preserveExisting": false,
+      "existingCampaign": false,
+      "headlines": [
+        "Adaptez votre CV à chaque offre",
+        "CV compatible ATS",
+        "Ne copiez plus l'offre d'emploi",
+        "Outil d'adaptation de CV",
+        "-20 % pour les 20 premiers",
+        "CV en FR · EN · ES",
+        "Adaptez, ne copiez pas",
+        "Passez le filtre ATS"
+      ],
+      "descriptions": [
+        "Adaptez votre CV à l'offre en 3 étapes — compatible ATS. -20 % avec le code LAUNCH20.",
+        "Ne copiez plus l'offre d'emploi. Resumora aligne vos points honnêtement.",
+        "Plan Pro : tout le plan Basic + PDF premium. Paiement unique, sans abonnement.",
+        "Paiement sécurisé Stripe. Offre de lancement : -20 % pour les 20 premiers."
+      ],
+      "keywords": [
+        { "text": "resumora", "matchType": "EXACT" },
+        { "text": "adapter cv offre emploi", "matchType": "PHRASE" },
+        { "text": "cv ats ia", "matchType": "PHRASE" },
+        { "text": "optimiser cv offre emploi", "matchType": "PHRASE" },
+        { "text": "logiciel cv ats", "matchType": "PHRASE" }
+      ],
+      "images": ["public/resumora-logo.png", "public/og-image.png"]
+    },
+    {
+      "id": "power-resume-builder-es",
+      "name": "Power Resume Builder - ES",
+      "language": "ES",
+      "languageCode": "es",
+      "geo": "CA",
+      "status": "PAUSED",
+      "preserveExisting": false,
+      "existingCampaign": false,
+      "headlines": [
+        "Adapta tu CV a cada oferta",
+        "CV apto para ATS",
+        "Deja de copiar la oferta",
+        "Herramienta de adaptación de CV",
+        "-20 % para los primeros 20",
+        "CV en ES · EN · FR",
+        "Adapta, no copies",
+        "Supera el filtro ATS"
+      ],
+      "descriptions": [
+        "Adapta tu CV a la oferta en 3 pasos — apto para ATS. -20 % con el código LAUNCH20.",
+        "Deja de copiar la oferta de empleo. Resumora alinea tus logros con honestidad.",
+        "Plan Pro: todo el plan Basic + PDF premium. Pago único, sin suscripción.",
+        "Pago seguro con Stripe. Oferta de lanzamiento: -20 % para los primeros 20."
+      ],
+      "keywords": [
+        { "text": "resumora", "matchType": "EXACT" },
+        { "text": "adaptar curriculum oferta empleo", "matchType": "PHRASE" },
+        { "text": "cv ats ia", "matchType": "PHRASE" },
+        { "text": "optimizar curriculum oferta empleo", "matchType": "PHRASE" },
+        { "text": "herramienta cv ats", "matchType": "PHRASE" }
+      ],
+      "images": ["public/resumora-logo.png", "public/og-image.png"]
+    }
+  ]
+}
