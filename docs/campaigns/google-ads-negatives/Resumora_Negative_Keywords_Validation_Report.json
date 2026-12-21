@@ -1,0 +1,184 @@
+{
+  "generatedAt": "2026-12-21T18:12:44.835Z",
+  "purpose": "Google Ads negative keyword lists for Resumora.net Power Resume Builder (offline; not uploaded)",
+  "campaign": {
+    "account": "975-348-9156",
+    "campaign": "Power Resume Builder",
+    "geo": "CA",
+    "currency": "CAD",
+    "budget": {
+      "dailyAverageCad": 2,
+      "monthlyCeilingCad": 61,
+      "fundingMode": "net20"
+    },
+    "languages": ["EN", "FR", "ES"]
+  },
+  "counts": {
+    "perLanguageTarget": 5000,
+    "perLanguageSelected": {
+      "EN": 5000,
+      "FR": 5000,
+      "ES": 5000
+    },
+    "totalSelected": 15000,
+    "globalUniqueCount": 15000,
+    "shortfall": {
+      "EN": 0,
+      "FR": 0,
+      "ES": 0
+    }
+  },
+  "validation": {
+    "rawCandidatesGenerated": 86401,
+    "duplicatesRemovedWithinLanguage": 7543,
+    "positiveKeywordConflictsRemoved": 0,
+    "positiveKeywordConflictProbeFlagged": "14/14",
+    "invalidOrLowQualityRemoved": 6134,
+    "crossLanguageDuplicatesSkipped": 7,
+    "perLanguage": {
+      "EN": {
+        "raw": 27490,
+        "uniqueBeforeSelect": 25914,
+        "duplicate": 208,
+        "invalid": 1368,
+        "conflict": 0
+      },
+      "FR": {
+        "raw": 29973,
+        "uniqueBeforeSelect": 27589,
+        "duplicate": 435,
+        "invalid": 1949,
+        "conflict": 0
+      },
+      "ES": {
+        "raw": 28938,
+        "uniqueBeforeSelect": 19221,
+        "duplicate": 6900,
+        "invalid": 2817,
+        "conflict": 0
+      }
+    },
+    "positiveKeywordsProtected": [
+      "resumora",
+      "resumora.net",
+      "ai resume tailor",
+      "tailor resume to job description",
+      "ats resume checker",
+      "resume tailoring tool",
+      "resume optimization service",
+      "adapter cv offre emploi",
+      "cv ats ia",
+      "optimiser cv offre emploi",
+      "logiciel cv ats",
+      "adaptar curriculum oferta empleo",
+      "optimizar curriculum oferta empleo",
+      "herramienta cv ats"
+    ],
+    "rules": [
+      "min 2 words / max 10 words",
+      "max 80 characters",
+      "no repeated words",
+      "no single-word exclusions",
+      "no Resumora brand exclusions",
+      "no token-subset conflict with positive keywords"
+    ]
+  },
+  "priorityTotals": {
+    "HIGH": 9702,
+    "MEDIUM": 3930,
+    "REVIEW": 1368
+  },
+  "priorityByLanguage": {
+    "EN": {
+      "HIGH": 3234,
+      "MEDIUM": 1310,
+      "REVIEW": 456
+    },
+    "FR": {
+      "HIGH": 3234,
+      "MEDIUM": 1310,
+      "REVIEW": 456
+    },
+    "ES": {
+      "HIGH": 3234,
+      "MEDIUM": 1310,
+      "REVIEW": 456
+    }
+  },
+  "riskTotals": {
+    "Low": 12396,
+    "Medium": 2604,
+    "High": 0
+  },
+  "matchTypeTotals": {
+    "Phrase": 14337,
+    "Exact": 663,
+    "Broad": 0
+  },
+  "categoryTotals": {
+    "Completely free resume builders": 1059,
+    "Free downloadable resume templates": 1014,
+    "Free CV generators without payment": 1014,
+    "Free Microsoft Word resume templates": 705,
+    "Free PDF resume downloads": 705,
+    "Free resume checking services": 663,
+    "Free ATS scanning tools": 750,
+    "Free open-source resume software": 618,
+    "Pirated and cracked software searches": 969,
+    "Unauthorized premium account access": 705,
+    "Resume-writing employment vacancies": 882,
+    "Resume-writing freelance employment": 663,
+    "Unrelated recruitment software": 618,
+    "Employer-side recruitment systems": 618,
+    "Unrelated academic assignments": 705,
+    "Unrelated resume-writing courses": 663,
+    "Irrelevant meanings of CV and ATS": 663,
+    "Unrelated software downloads": 663,
+    "Irrelevant educational searches": 618,
+    "Other clearly non-commercial searches": 705
+  },
+  "files": {
+    "languageTxt": {
+      "EN": "docs/campaigns/google-ads-negatives/Resumora_Negative_Keywords_EN_5000.txt",
+      "FR": "docs/campaigns/google-ads-negatives/Resumora_Negative_Keywords_FR_5000.txt",
+      "ES": "docs/campaigns/google-ads-negatives/Resumora_Negative_Keywords_ES_5000.txt"
+    },
+    "masterCsv": "docs/campaigns/google-ads-negatives/Resumora_Negative_Keywords_Master_15000.csv",
+    "priorityTxt": {
+      "50": "docs/campaigns/google-ads-negatives/Resumora_Priority_Negatives_50.txt",
+      "250": "docs/campaigns/google-ads-negatives/Resumora_Priority_Negatives_250.txt",
+      "1000": "docs/campaigns/google-ads-negatives/Resumora_Priority_Negatives_1000.txt"
+    },
+    "importCsv": {
+      "EN": "docs/campaigns/google-ads-negatives/import/Resumora_Negative_Keywords_EN_GoogleAds_Import.csv",
+      "FR": "docs/campaigns/google-ads-negatives/import/Resumora_Negative_Keywords_FR_GoogleAds_Import.csv",
+      "ES": "docs/campaigns/google-ads-negatives/import/Resumora_Negative_Keywords_ES_GoogleAds_Import.csv"
+    }
+  },
+  "googleAdsCompatibility": {
+    "verifiedOn": "2026-12-21",
+    "sources": [
+      "https://support.google.com/google-ads/answer/6372658?hl=en",
+      "https://support.google.com/google-ads/answer/2453983?hl=en",
+      "https://support.google.com/google-ads/answer/11396330?hl=en",
+      "https://support.google.com/google-ads/answer/10138845?hl=en",
+      "https://support.google.com/google-ads/editor/answer/30553?hl=en"
+    ],
+    "limits": {
+      "accountLevelNegativeKeywordsPerAccount": 1000,
+      "sharedNegativeKeywordListsPerManagerAccount": 20,
+      "sharedNegativeKeywordListsPerChildAccount": 20,
+      "negativeKeywordsPerSharedList": 5000,
+      "campaignLevelNegativeKeywordsPerCampaign": 10000,
+      "displayAndVideoCampaignNegativeKeywords": 1000,
+      "smartCampaignsNegativeKeywordThemes": "Smart campaigns use negative keyword themes; official help does not state a numeric keyword-theme limit, and negative keyword themes do not match close variants. New campaigns are now Performance Max; existing Smart campaigns can still be managed."
+    },
+    "recommendation": "Do not apply all 15,000 to the single Power Resume Builder campaign. Create 3 shared lists (EN/FR/ES, 5,000 each); apply only the language-matched list per language campaign and start with Resumora_Priority_Negatives_50/250/1000 for the CA$2/day budget. Account-level cap is 1,000, so do not use account-level for the full set. Verify whether the campaign is Smart (negative keyword themes only) vs Search/PMax before importing; do not upload automatically."
+  },
+  "recommendedInitialExclusionList": {
+    "file": "docs/campaigns/google-ads-negatives/Resumora_Priority_Negatives_50.txt",
+    "count": 50,
+    "composition": "HIGH priority only, Low risk only, balanced across EN/FR/ES and 12 HIGH categories (core base phrases before modifier variants).",
+    "rationale": "Strongest high-confidence exclusions for the CA$2/day combined budget; expand to 250 then 1,000 only after search-term evidence."
+  }
+}
