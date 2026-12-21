@@ -354,6 +354,25 @@ test('manual emergency pause blocks auto-resume even with funding', () => {
   assert.ok(liveEnabled.actions.some((a) => a.type === 'set_status' && a.status === 'PAUSED'));
 });
 
+test('global SETUP_SAFETY_HOLD forces pause and zero allowance even with funded verified data', () => {
+  const snap = buildFinance({ netUsd: 500, sharedGoogleEffectiveUsd: 10 });
+  const d = decideGoogleAdsControl({
+    finance: { ...snap.finance, paused: false },
+    live: liveState(),
+    accounting: {},
+    globalSafetyHold: true,
+    safetyHoldType: 'SETUP_SAFETY_HOLD',
+    nowMs: NOW,
+  });
+  assert.equal(d.paused, true);
+  assert.equal(d.effectiveAllowanceCad, 0);
+  assert.equal(d.desiredCampaignStatus, 'PAUSED');
+  assert.equal(d.pauseReason, 'SETUP_SAFETY_HOLD');
+  assert.equal(d.protectionStatus, 'SAFETY_HOLD');
+  assert.ok(d.actions.some((a) => a.type === 'set_status' && a.status === 'PAUSED'));
+  assert.ok(d.actions.every((a) => !(a.type === 'set_status' && a.status === 'ENABLED')));
+});
+
 test('readback mismatch fails verification and blocks CONNECTED_AND_VERIFIED', async () => {
   const snap = buildFinance({ netUsd: 0 });
   const live = liveState();

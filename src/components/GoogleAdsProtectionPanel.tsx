@@ -15,6 +15,23 @@ type GoogleAdsLive = {
   lastSyncAt?: string | null;
   lastSuccessSyncAt?: string | null;
   ownerManualPause?: boolean;
+  ownerConfirmedPaused?: boolean;
+  ownerPauseVerification?: {
+    status?: string;
+    pendingIndependentVerification?: boolean;
+    note?: string;
+  } | null;
+  conversionActions?: Array<{
+    id?: string;
+    name?: string;
+    status?: string;
+    type?: string;
+    category?: string;
+  }>;
+  billingInfo?: {
+    accessible?: boolean;
+    errors?: string[];
+  } | null;
   readbackVerified?: boolean;
   campaign?: {
     id?: string | null;
@@ -127,6 +144,11 @@ export default function GoogleAdsProtectionPanel({ password, ownerPassword = '' 
     safetyHold?: string;
     globalEmergencyStop?: boolean;
     unverifiedPlatforms?: string[];
+    ownerConfirmedPausedPlatforms?: string[];
+    platformPauseStatus?: Record<
+      string,
+      { status?: string; verifiedPaused?: boolean; ownerConfirmedPaused?: boolean; note?: string }
+    >;
   } | null;
   const central = (status?.advertisingFund || null) as {
     lastSyncAt?: string;
@@ -152,6 +174,10 @@ export default function GoogleAdsProtectionPanel({ password, ownerPassword = '' 
       suspensionReason: string;
       actualSpendMonthCad: number | null;
       conversionVerified: boolean;
+      ownerConfirmedPaused?: boolean;
+      pendingIndependentVerification?: boolean;
+      pauseVerificationStatus?: string;
+      ownerPauseNote?: string;
     }>;
   } | null;
   const connectedVerified =
@@ -253,7 +279,19 @@ export default function GoogleAdsProtectionPanel({ password, ownerPassword = '' 
         <div>
           <strong>Manual pause</strong>
           <p className="admin-master__lead">
-            Owner manual pause: {live?.ownerManualPause ? 'ACTIVE (no auto-resume)' : 'off'}
+            Owner manual pause:{' '}
+            {live?.ownerConfirmedPaused ||
+            live?.ownerManualPause ||
+            safety?.platformPauseStatus?.google_ads?.ownerConfirmedPaused
+              ? 'OWNER_CONFIRMED_PAUSED (no auto-resume; pending independent API verification)'
+              : 'off'}
+          </p>
+        </div>
+        <div>
+          <strong>Conversion tracking / billing read-only</strong>
+          <p className="admin-master__lead">
+            API conversion actions: {live?.conversionActions?.length || 0} · billing info:{' '}
+            {live?.billingInfo?.accessible ? 'accessible' : 'not verified/accessible'}
           </p>
         </div>
       </div>
@@ -291,6 +329,9 @@ export default function GoogleAdsProtectionPanel({ password, ownerPassword = '' 
             {cad(p.authorizedDailyBudgetCad)}/day, activation {p.autoActivationStatus}, reason{' '}
             {p.suspensionReason}, conversion {p.conversionVerified ? 'verified' : 'unverified'},
             spend month {cad(p.actualSpendMonthCad)}
+            {p.ownerConfirmedPaused
+              ? ` · pause ${p.pauseVerificationStatus || 'OWNER_CONFIRMED_PAUSED'}${p.pendingIndependentVerification ? ' (pending API verification)' : ''}`
+              : ''}
             {ownerPassword ? (
               <>
                 {' '}

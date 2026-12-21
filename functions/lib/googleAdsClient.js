@@ -1,20 +1,24 @@
 /**
- * Google Ads REST API client — OAuth refresh token + search/mutate helpers.
- * Credentials are read from environment variables injected from Secret Manager
- * (never logged or returned). Safe to import when credentials are absent.
+ * Google Ads REST API client — API v26 (latest stable major version).
+ * OAuth refresh token credentials are read from environment variables injected
+ * from Secret Manager (never logged or returned). The obsolete developer token
+ * requirement was sunset by Google (September 9, 2026) and is never required or
+ * sent. Safe to import when credentials are absent.
  */
 'use strict';
 
 const TARGET_CUSTOMER_ID = '9753489156';
-const DEFAULT_API_VERSION = 'v21';
+const DEFAULT_API_VERSION = 'v26';
 const REQUIRED_ENV = Object.freeze([
-  'GOOGLE_ADS_DEVELOPER_TOKEN',
   'GOOGLE_ADS_CLIENT_ID',
   'GOOGLE_ADS_CLIENT_SECRET',
   'GOOGLE_ADS_REFRESH_TOKEN',
-  'GOOGLE_ADS_CUSTOMER_ID',
 ]);
-const OPTIONAL_ENV = Object.freeze(['GOOGLE_ADS_LOGIN_CUSTOMER_ID', 'GOOGLE_ADS_API_VERSION']);
+const OPTIONAL_ENV = Object.freeze([
+  'GOOGLE_ADS_CUSTOMER_ID',
+  'GOOGLE_ADS_LOGIN_CUSTOMER_ID',
+  'GOOGLE_ADS_API_VERSION',
+]);
 
 let tokenCache = { key: '', token: '', expiresAt: 0 };
 
@@ -22,29 +26,40 @@ function digitsOnly(v) {
   return String(v || '').replace(/\D/g, '');
 }
 
+function truncatedMessage(err) {
+  const msg = err && err.message ? String(err.message) : String(err || 'unknown');
+  return msg
+    .replace(
+      /(refresh_token|client_secret|access_token|authorization|developer[-_ ]?token)\s*[=:]\s*\S+/gi,
+      '$1=***'
+    )
+    .slice(0, 240);
+}
+
 function getGoogleAdsConfig(env = process.env) {
   const raw = Object.fromEntries(
     REQUIRED_ENV.concat(OPTIONAL_ENV).map((k) => [k, String(env[k] || '').trim()])
   );
   const missing = REQUIRED_ENV.filter((k) => !raw[k]);
-  const customerId = digitsOnly(raw.GOOGLE_ADS_CUSTOMER_ID);
+  const customerId = digitsOnly(raw.GOOGLE_ADS_CUSTOMER_ID) || TARGET_CUSTOMER_ID;
   const loginCustomerId = digitsOnly(raw.GOOGLE_ADS_LOGIN_CUSTOMER_ID);
   const apiVersion = /^v\d+$/.test(raw.GOOGLE_ADS_API_VERSION)
     ? raw.GOOGLE_ADS_API_VERSION
     : DEFAULT_API_VERSION;
-  const customerIdValid = !raw.GOOGLE_ADS_CUSTOMER_ID || customerId === TARGET_CUSTOMER_ID;
+  const customerIdValid =
+    !raw.GOOGLE_ADS_CUSTOMER_ID || digitsOnly(raw.GOOGLE_ADS_CUSTOMER_ID) === TARGET_CUSTOMER_ID;
   return {
     configured: missing.length === 0 && customerIdValid && customerId.length === 10,
     missing,
-    customerId: customerId || TARGET_CUSTOMER_ID,
+    customerId,
     customerIdEnvPresent: Boolean(raw.GOOGLE_ADS_CUSTOMER_ID),
     customerIdValid,
     loginCustomerId,
-    developerToken: raw.GOOGLE_ADS_DEVELOPER_TOKEN,
     clientId: raw.GOOGLE_ADS_CLIENT_ID,
     clientSecret: raw.GOOGLE_ADS_CLIENT_SECRET,
     refreshToken: raw.GOOGLE_ADS_REFRESH_TOKEN,
     apiVersion,
+    developerTokenRequired: false,
   };
 }
 
@@ -87,9 +102,9 @@ function apiBase(config) {
 async function apiPost(config, path, body, fetchImpl = fetch, nowMs = Date.now()) {
   if (!config.configured) throw new Error('Google Ads API credentials not configured');
   const accessToken = await getAccessToken(config, fetchImpl, nowMs);
+  // No developer-token header: developer tokens were sunset September 9, 2026.
   const headers = {
     Authorization: `Bearer ${accessToken}`,
-    'developer-token': config.developerToken,
     'Content-Type': 'application/json',
   };
   if (config.loginCustomerId) headers['login-customer-id'] = config.loginCustomerId;
@@ -123,6 +138,66 @@ async function search(config, query, fetchImpl = fetch, nowMs = Date.now()) {
 
 function escapeGaqlString(s) {
   return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+}
+
+function getTimeZoneParts(ms, timeZone = 'America/Toronto') {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timeZone || 'America/Toronto',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    }).formatToParts(new Date(ms));
+    const get = (type) => parts.find((p) => p.type === type)?.value || '';
+    const hourRaw = Number(get('hour'));
+    return {
+      year: Number(get('year')),
+      month: Number(get('month')),
+      day: Number(get('day')),
+      hour: hourRaw === 24 ? 0 : hourRaw,
+      minute: Number(get('minute')),
+      second: Number(get('second')),
+    };
+  } catch {
+    const d = new Date(ms);
+    return {
+      year: d.getUTCFullYear(),
+      month: d.getUTCMonth() + 1,
+      day: d.getUTCDate(),
+      hour: d.getUTCHours(),
+      minute: d.getUTCMinutes(),
+      second: d.getUTCSeconds(),
+    };
+  }
+}
+
+function dateKeyInTimeZone(ms, timeZone = 'America/Toronto') {
+  const p = getTimeZoneParts(ms, timeZone);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${p.year}-${pad(p.month)}-${pad(p.day)}`;
+}
+
+function addDaysToDateKey(dateKey, delta) {
+  return new Date(Date.parse(`${dateKey}T00:00:00Z`) + delta * 86400000).toISOString().slice(0, 10);
+}
+
+function timeZoneOffsetMs(ms, timeZone = 'America/Toronto') {
+  const p = getTimeZoneParts(ms, timeZone);
+  const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+  return asUtc - Math.floor(ms / 1000) * 1000;
+}
+
+/** UTC instant when the given local calendar day begins in the account time zone. */
+function zonedMidnightMs(dateKey, timeZone = 'America/Toronto') {
+  const utcMidnight = Date.parse(`${dateKey}T00:00:00Z`);
+  const offset1 = timeZoneOffsetMs(utcMidnight, timeZone);
+  const guess = utcMidnight - offset1;
+  const offset2 = timeZoneOffsetMs(guess, timeZone);
+  return utcMidnight - offset2;
 }
 
 async function readAccountInfo(config, fetchImpl = fetch, nowMs = Date.now()) {
@@ -187,17 +262,24 @@ async function readCampaignState(
   return { found: true, campaignName, campaign: campaigns[0], matches: campaigns.length };
 }
 
+/**
+ * Read daily campaign spend using the advertising account's time zone so that
+ * "today" includes today's actual expenditure in that zone (not UTC yesterday).
+ * Missing today is returned as null (unreported), never fabricated as zero.
+ */
 async function readCampaignSpend(
   config,
-  { campaignName = 'Power Resume Builder', nowMs = Date.now() } = {},
+  { campaignName = 'Power Resume Builder', nowMs = Date.now(), timeZone = 'America/Toronto' } = {},
   fetchImpl = fetch
 ) {
+  const tz = timeZone || 'America/Toronto';
+  const todayKey = dateKeyInTimeZone(nowMs, tz);
+  const startDate = addDaysToDateKey(todayKey, -29);
   const query =
     'SELECT campaign.id, campaign.name, metrics.cost_micros, segments.date ' +
-    `FROM campaign WHERE segments.date DURING LAST_30_DAYS AND campaign.name = '${escapeGaqlString(campaignName)}'`;
+    `FROM campaign WHERE segments.date BETWEEN '${startDate}' AND '${todayKey}' ` +
+    `AND campaign.name = '${escapeGaqlString(campaignName)}'`;
   const rows = await search(config, query, fetchImpl, nowMs);
-  const now = new Date(nowMs);
-  const todayKey = now.toISOString().slice(0, 10);
   const monthKey = todayKey.slice(0, 7);
   const byDate = {};
   for (const row of rows) {
@@ -216,14 +298,19 @@ async function readCampaignSpend(
         .reduce((s, [, v]) => s + v, 0) * 100
     ) / 100;
   const monthStart = `${monthKey}-01`;
-  const weekStart = new Date(nowMs - 6 * 86400000).toISOString().slice(0, 10);
+  const weekStart = addDaysToDateKey(todayKey, -6);
   let staleHours = null;
   if (latestReportDate) {
-    const endOfLatest = Date.parse(`${latestReportDate}T23:59:59Z`);
-    staleHours = Math.max(0, Math.round(((nowMs - endOfLatest) / 3600000) * 10) / 10);
+    if (latestReportDate >= todayKey) staleHours = 0;
+    else {
+      const nextDayStartMs = zonedMidnightMs(addDaysToDateKey(latestReportDate, 1), tz);
+      staleHours = Math.max(0, Math.round(((nowMs - nextDayStartMs) / 3600000) * 10) / 10);
+    }
   }
   return {
     campaignName,
+    timeZone: tz,
+    todayKey,
     byDate,
     todayReported,
     todayCad: todayReported ? byDate[todayKey] : null,
@@ -233,6 +320,117 @@ async function readCampaignSpend(
     staleHours,
     dataComplete: Boolean(latestReportDate) && staleHours !== null && staleHours <= 72,
   };
+}
+
+async function readConversionActions(config, { fetchImpl = fetch, nowMs = Date.now() } = {}) {
+  const rows = await search(
+    config,
+    'SELECT conversion_action.id, conversion_action.name, conversion_action.status, ' +
+      'conversion_action.type, conversion_action.category FROM conversion_action',
+    fetchImpl,
+    nowMs
+  );
+  return rows.map((r) => {
+    const a = r?.conversionAction || r?.conversion_action || {};
+    return {
+      id: String(a.id || ''),
+      name: String(a.name || ''),
+      status: String(a.status || ''),
+      type: String(a.type || ''),
+      category: String(a.category || ''),
+    };
+  });
+}
+
+/**
+ * Best-effort read-only billing/account-budget visibility. Explorer access
+ * restricts some billing/payment services, and manual payment history/promo
+ * offer eligibility may not be exposed by the API. Errors are returned for
+ * honest "not accessible" reporting and never fail the main sync.
+ */
+async function readBillingInfo(config, { fetchImpl = fetch, nowMs = Date.now() } = {}) {
+  const result = {
+    accessible: false,
+    billingSetups: [],
+    accountBudgets: [],
+    paymentHistoryAccessible: false,
+    promoOfferEligibilityAccessible: false,
+    errors: [],
+  };
+  if (!config.configured) {
+    result.errors.push('not_configured');
+    return result;
+  }
+  try {
+    const rows = await search(
+      config,
+      'SELECT billing_setup.id, billing_setup.status, billing_setup.payments_account FROM billing_setup',
+      fetchImpl,
+      nowMs
+    );
+    result.billingSetups = rows.map((r) => {
+      const b = r?.billingSetup || r?.billing_setup || {};
+      return {
+        id: String(b.id || ''),
+        status: String(b.status || ''),
+        paymentsAccount: String(b.paymentsAccount || b.payments_account || ''),
+      };
+    });
+    result.accessible = true;
+  } catch (err) {
+    result.errors.push(`billing_setup:${truncatedMessage(err)}`);
+  }
+  try {
+    const rows = await search(
+      config,
+      'SELECT account_budget.id, account_budget.status, ' +
+        'account_budget.approved_spending_limit_micros, ' +
+        'account_budget.approved_spending_limit_type, account_budget.amount_served_micros, ' +
+        'account_budget.pending_amount_served_micros FROM account_budget',
+      fetchImpl,
+      nowMs
+    );
+    result.accountBudgets = rows.map((r) => {
+      const b = r?.accountBudget || r?.account_budget || {};
+      const micros = (v) => (Number.isFinite(Number(v)) ? Number(v) / 1_000_000 : null);
+      return {
+        id: String(b.id || ''),
+        status: String(b.status || ''),
+        approvedSpendingLimitCad: micros(
+          b.approvedSpendingLimitMicros ?? b.approved_spending_limit_micros
+        ),
+        approvedSpendingLimitType: String(
+          b.approvedSpendingLimitType ?? b.approved_spending_limit_type ?? ''
+        ),
+        amountServedCad: micros(b.amountServedMicros ?? b.amount_served_micros),
+        pendingAmountServedCad: micros(
+          b.pendingAmountServedMicros ?? b.pending_amount_served_micros
+        ),
+      };
+    });
+    result.accessible = true;
+  } catch (err) {
+    result.errors.push(`account_budget:${truncatedMessage(err)}`);
+  }
+  return result;
+}
+
+async function listAccessibleCustomers(config, { fetchImpl = fetch, nowMs = Date.now() } = {}) {
+  if (!config.configured) throw new Error('Google Ads API credentials not configured');
+  const accessToken = await getAccessToken(config, fetchImpl, nowMs);
+  const res = await fetchImpl(
+    `https://googleads.googleapis.com/${config.apiVersion}/customers:listAccessibleCustomers`,
+    {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = (data && data.error && data.error.message) || 'request failed';
+    throw new Error(`Google Ads API HTTP ${res.status}: ${String(msg).slice(0, 240)}`);
+  }
+  return Array.isArray(data.resourceNames) ? data.resourceNames : [];
 }
 
 async function mutateCampaignStatus(
@@ -282,7 +480,14 @@ module.exports = {
   readAccountInfo,
   readCampaignState,
   readCampaignSpend,
+  readConversionActions,
+  readBillingInfo,
+  listAccessibleCustomers,
   mutateCampaignStatus,
   mutateCampaignBudget,
   parseCampaignRow,
+  dateKeyInTimeZone,
+  addDaysToDateKey,
+  zonedMidnightMs,
+  timeZoneOffsetMs,
 };

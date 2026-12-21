@@ -17,7 +17,7 @@ const {
   convertUsdToCad,
 } = require('./adsGuardrail');
 const googleAdsClient = require('./googleAdsClient');
-const { isGlobalSafetyHoldActive, SAFETY_HOLD } = require('./adSafetyLock');
+const { isGlobalSafetyHoldActive, isPlatformOwnerPaused, SAFETY_HOLD } = require('./adSafetyLock');
 
 const APPROVED_MAX_DAILY_BUDGET_CAD = 2;
 const DEFAULT_MAX_REPORTING_LAG_HOURS = 72;
@@ -131,7 +131,7 @@ function decideGoogleAdsControl({
 
   const failClosed = !health.valid;
   const pausedByFinance = !finance || finance.paused === true;
-  const paused = Boolean(ownerManualPause || failClosed || pausedByFinance);
+  const paused = Boolean(ownerManualPause || globalSafetyHold || failClosed || pausedByFinance);
   const effectiveAllowanceCad = paused
     ? 0
     : round2(Math.min(capCad, Number(finance.effectiveDailyBudgetCad) || 0));
@@ -144,6 +144,7 @@ function decideGoogleAdsControl({
 
   let pauseReason = null;
   if (ownerManualPause) pauseReason = 'owner_manual_pause';
+  else if (globalSafetyHold) pauseReason = safetyHoldType || SAFETY_HOLD;
   else if (failClosed) pauseReason = health.errors[0] || 'protection_unverified';
   else if (pausedByFinance) pauseReason = finance.pauseReason || 'insufficient_funding';
 
@@ -286,8 +287,10 @@ function computeLiveFinance({
   });
   return {
     finance,
+    dayKey,
     spendSource: useLiveSpend ? 'google_ads_api' : 'unavailable',
     spendReliable: useLiveSpend,
+    spendTimeZone: liveSpend && liveSpend.timeZone ? liveSpend.timeZone : null,
     unreportedReserveCad,
     accountingLiabilitiesCad: accountingLiabilities,
     actualSpendTodayCad: useLiveSpend
@@ -380,6 +383,7 @@ function buildLiveState({
   execution,
   accounting = {},
   ownerManualPause = false,
+  ownerConfirmedPaused = false,
   nowMs = Date.now(),
   previousState = null,
   runId = '',
@@ -398,6 +402,12 @@ function buildLiveState({
   }
   const finalCampaign =
     execution && execution.readback ? execution.readback : live && live.campaign;
+  const ownerPauseReadbackVerified = Boolean(
+    ownerManualPause === true &&
+    readbackVerified &&
+    finalCampaign &&
+    String(finalCampaign.status || '') === 'PAUSED'
+  );
   const finance = financeSnapshot && financeSnapshot.finance ? financeSnapshot.finance : {};
   const previousSuccess =
     previousState && previousState.lastSuccessSyncAt ? previousState.lastSuccessSyncAt : null;
@@ -416,6 +426,14 @@ function buildLiveState({
       ...new Set([...(decision.errors || []), ...(execution ? execution.errors || [] : [])]),
     ],
     ownerManualPause: ownerManualPause === true,
+    ownerConfirmedPaused: ownerConfirmedPaused === true || ownerManualPause === true,
+    ownerPauseVerification: ownerManualPause
+      ? {
+          status: ownerPauseReadbackVerified ? 'PAUSED_VERIFIED' : 'OWNER_CONFIRMED_PAUSED',
+          pendingIndependentVerification: !ownerPauseReadbackVerified,
+          note: 'Automation never auto-resumes an owner-paused campaign.',
+        }
+      : null,
     globalSafetyHold: decision.globalSafetyHold === true,
     readbackVerified,
     lastSyncAt: new Date(nowMs).toISOString(),
@@ -434,9 +452,15 @@ function buildLiveState({
         }
       : null,
     account: live && live.account ? live.account : null,
+    conversionActions: live && Array.isArray(live.conversionActions) ? live.conversionActions : [],
+    conversionActionsError:
+      live && live.conversionActionsError ? live.conversionActionsError : null,
+    billingInfo: live && live.billingInfo ? live.billingInfo : null,
     liveSpend:
       live && live.spend
         ? {
+            timeZone: live.spend.timeZone || (live.account && live.account.timeZone) || null,
+            todayKey: live.spend.todayKey || null,
             todayReported: live.spend.todayReported === true,
             todayCad: live.spend.todayCad,
             monthCad: live.spend.monthCad,
@@ -448,6 +472,8 @@ function buildLiveState({
         : null,
     finance: {
       currency: 'CAD',
+      spendDayKey: financeSnapshot ? financeSnapshot.dayKey : null,
+      spendTimeZone: financeSnapshot ? financeSnapshot.spendTimeZone : null,
       usdCadRate: finance.usdCadRate ?? null,
       realizedRevenueMonthUsd: finance.eligibleNetUsd ?? 0,
       totalAdvertisingAllocationPct: finance.revenueAllocationPct ?? 0.2,
@@ -563,7 +589,10 @@ async function syncGoogleAdsProtection(deps = {}) {
     const control = controlSnap.exists ? controlSnap.data() || {} : {};
     const safetyControl = safetySnap.exists ? safetySnap.data() || {} : {};
     const previousState = prevSnap.exists ? prevSnap.data() || {} : null;
-    const ownerManualPause = control.ownerManualPause === true;
+    const ownerConfirmedPaused = isPlatformOwnerPaused(safetyControl, 'google_ads');
+    // Owner-confirmed manual pause (from provider UI or owner control) is
+    // persistent and can never be auto-resumed by the controller.
+    const ownerManualPause = control.ownerManualPause === true || ownerConfirmedPaused;
     const globalSafetyHold = isGlobalSafetyHoldActive(safetyControl);
     const safetyHoldType = String(
       safetyControl.safetyHold || safetyControl.holdType || SAFETY_HOLD
@@ -581,25 +610,62 @@ async function syncGoogleAdsProtection(deps = {}) {
     if (config.configured) {
       try {
         const account = await client.readAccountInfo(config, fetchImpl, nowMs);
+        const timeZone = account.timeZone || 'America/Toronto';
         const campaignState = await client.readCampaignState(
           config,
           { campaignName },
           fetchImpl,
           nowMs
         );
-        const spend = await client.readCampaignSpend(config, { campaignName, nowMs }, fetchImpl);
+        const spend = await client.readCampaignSpend(
+          config,
+          { campaignName, nowMs, timeZone },
+          fetchImpl
+        );
+        let conversionActions = [];
+        let conversionActionsError = null;
+        if (typeof client.readConversionActions === 'function') {
+          try {
+            conversionActions = await client.readConversionActions(config, { fetchImpl, nowMs });
+          } catch (err) {
+            conversionActionsError = safeError(err);
+          }
+        }
+        let billingInfo = null;
+        if (typeof client.readBillingInfo === 'function') {
+          try {
+            billingInfo = await client.readBillingInfo(config, { fetchImpl, nowMs });
+          } catch (err) {
+            billingInfo = { accessible: false, errors: [safeError(err)] };
+          }
+        }
         live = {
           connected: true,
           account,
+          timeZone,
           campaignFound: campaignState && campaignState.found === true,
           campaign: campaignState && campaignState.campaign ? campaignState.campaign : null,
           matches: campaignState ? campaignState.matches : 0,
           spend,
+          conversionActions,
+          conversionActionsError,
+          billingInfo,
         };
       } catch (err) {
         live = { connected: false, error: safeError(err) };
       }
     }
+
+    const tzDateKeyFn =
+      typeof client.dateKeyInTimeZone === 'function'
+        ? client.dateKeyInTimeZone
+        : googleAdsClient.dateKeyInTimeZone;
+    const spendDayKey =
+      live.account && live.account.timeZone
+        ? tzDateKeyFn(nowMs, live.account.timeZone)
+        : live.spend && live.spend.todayKey
+          ? live.spend.todayKey
+          : asOf;
 
     const financeSnapshot = computeLiveFinance({
       netUsd: Number(guard.monthlyNetUsd) || 0,
@@ -608,7 +674,7 @@ async function syncGoogleAdsProtection(deps = {}) {
       accounting,
       liveSpend: live.spend || null,
       liveConnected: live.connected === true,
-      dayKey: asOf,
+      dayKey: spendDayKey,
       ownerManualPause: ownerManualPause || globalSafetyHold,
       nowMs,
     });
@@ -674,7 +740,8 @@ async function syncGoogleAdsProtection(deps = {}) {
       decision,
       execution,
       accounting,
-      ownerManualPause: ownerManualPause || globalSafetyHold,
+      ownerManualPause,
+      ownerConfirmedPaused,
       nowMs,
       previousState,
       runId,

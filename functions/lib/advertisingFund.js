@@ -10,6 +10,8 @@ const { budgetStatus, round2, convertUsdToCad } = require('./adsGuardrail');
 const {
   isGlobalSafetyHoldActive,
   isPlatformStopped,
+  isPlatformOwnerPaused,
+  listOwnerPausedPlatforms,
   getSafetyControl,
   setGlobalSafetyHold,
   evaluateHoldRelease,
@@ -27,14 +29,10 @@ const PLATFORM_DEFS = Object.freeze([
     name: 'Google Ads (Search + YouTube Ads)',
     priority: 1,
     channel: 'google',
-    env: [
-      'GOOGLE_ADS_DEVELOPER_TOKEN',
-      'GOOGLE_ADS_CLIENT_ID',
-      'GOOGLE_ADS_CLIENT_SECRET',
-      'GOOGLE_ADS_REFRESH_TOKEN',
-      'GOOGLE_ADS_CUSTOMER_ID',
-    ],
-    optionalEv: ['GOOGLE_ADS_LOGIN_CUSTOMER_ID'],
+    // Developer token is obsolete (sunset 2026-09-09); OAuth refresh-token
+    // credentials only. Customer ID defaults to the authorized account.
+    env: ['GOOGLE_ADS_CLIENT_ID', 'GOOGLE_ADS_CLIENT_SECRET', 'GOOGLE_ADS_REFRESH_TOKEN'],
+    optionalEnv: ['GOOGLE_ADS_CUSTOMER_ID', 'GOOGLE_ADS_LOGIN_CUSTOMER_ID'],
     currency: 'CAD',
     sharedGroup: 'google',
   },
@@ -151,6 +149,7 @@ function computeCentralFund({
       ? safetyControl.safetyHold || safetyControl.holdType || 'SETUP_SAFETY_HOLD'
       : null,
     globalEmergencyStop: globalStop,
+    ownerPausedPlatforms: listOwnerPausedPlatforms(safetyControl),
     platformCount: platforms.length,
   };
 }
@@ -166,9 +165,19 @@ function buildPlatformStates({
   const holdActive = isGlobalSafetyHoldActive(safetyControl);
   const channels = guard.channels || {};
   return platforms.map((p) => {
-    const stopped = holdActive || isPlatformStopped(safetyControl, p.id);
+    const platformStopped = isPlatformStopped(safetyControl, p.id);
+    const stopped = holdActive || platformStopped;
+    const ownerPaused = isPlatformOwnerPaused(safetyControl, p.id);
+    const pauseEntry =
+      safetyControl && safetyControl.platformPauseStatus
+        ? safetyControl.platformPauseStatus[p.id] || null
+        : null;
+    const pauseVerified = Boolean(pauseEntry && pauseEntry.verifiedPaused === true);
+    const ownerConfirmedPaused =
+      ownerPaused || Boolean(pauseEntry && pauseEntry.ownerConfirmedPaused === true);
     if (p.id === 'google_ads') {
-      const liveStatus = googleLive && googleLive.campaign ? googleLive.campaign.status : 'UNKNOWN';
+      const campaignStatus = googleLive && googleLive.campaign ? googleLive.campaign.status : null;
+      const liveStatus = campaignStatus || (ownerPaused ? 'OWNER_CONFIRMED_PAUSED' : 'UNKNOWN');
       const connected = googleLive && googleLive.connectionStatus === 'CONNECTED_AND_VERIFIED';
       const protection =
         googleLive && googleLive.protectionStatus ? googleLive.protectionStatus : 'UNVERIFIED';
@@ -205,18 +214,38 @@ function buildPlatformStates({
           googleLive && googleLive.finance ? googleLive.finance.promoCreditStatus : 'unverified',
         campaign: googleLive && googleLive.campaign ? googleLive.campaign : null,
         deliveryStatus: liveStatus,
+        ownerConfirmedPaused,
+        pendingIndependentVerification: ownerConfirmedPaused && !pauseVerified,
+        pauseVerificationStatus: pauseVerified
+          ? 'PAUSED_VERIFIED'
+          : ownerConfirmedPaused
+            ? 'OWNER_CONFIRMED_PAUSED'
+            : pauseEntry && pauseEntry.status
+              ? pauseEntry.status
+              : 'UNVERIFIED — MAY STILL SPEND',
+        ownerPauseNote: pauseEntry ? pauseEntry.note || '' : '',
+        ownerConfirmedAt: pauseEntry ? pauseEntry.ownerConfirmedAt || null : null,
+        conversionActions:
+          googleLive && Array.isArray(googleLive.conversionActions)
+            ? googleLive.conversionActions
+            : [],
+        billingInfo: googleLive && googleLive.billingInfo ? googleLive.billingInfo : null,
         autoActivationStatus: stopped
-          ? `BLOCKED:${holdActive ? 'SETUP_SAFETY_HOLD' : 'PLATFORM_STOP'}`
-          : connected && conversionVerified && authorizedCad > 0
-            ? 'ELIGIBLE_PROTECTED'
-            : 'PAUSED_OR_BLOCKED',
+          ? `BLOCKED:${holdActive ? 'SETUP_SAFETY_HOLD' : platformStopped ? 'PLATFORM_STOP' : 'OWNER_CONFIRMED_PAUSED'}`
+          : ownerPaused
+            ? 'BLOCKED:OWNER_CONFIRMED_PAUSED'
+            : connected && conversionVerified && authorizedCad > 0
+              ? 'ELIGIBLE_PROTECTED'
+              : 'PAUSED_OR_BLOCKED',
         suspensionReason: holdActive
           ? 'SETUP_SAFETY_HOLD'
-          : googleLive && googleLive.pauseReason
-            ? googleLive.pauseReason
-            : p.configured
-              ? 'protection_not_verified'
-              : 'credentials_missing',
+          : ownerPaused
+            ? 'owner_confirmed_paused'
+            : googleLive && googleLive.pauseReason
+              ? googleLive.pauseReason
+              : p.configured
+                ? 'protection_not_verified'
+                : 'credentials_missing',
         lastSyncAt: googleLive ? googleLive.lastSyncAt || null : null,
         lastSuccessSyncAt: googleLive ? googleLive.lastSuccessSyncAt || null : null,
         conversionVerified: conversionVerified === true,
@@ -239,7 +268,18 @@ function buildPlatformStates({
       promoCreditAvailableCad: 0,
       promoCreditStatus: 'unverified',
       campaign: null,
-      deliveryStatus: 'UNVERIFIED',
+      deliveryStatus: ownerPaused ? 'OWNER_CONFIRMED_PAUSED' : 'UNVERIFIED',
+      ownerConfirmedPaused,
+      pendingIndependentVerification: ownerConfirmedPaused && !pauseVerified,
+      pauseVerificationStatus: pauseVerified
+        ? 'PAUSED_VERIFIED'
+        : ownerConfirmedPaused
+          ? 'OWNER_CONFIRMED_PAUSED'
+          : 'UNVERIFIED — MAY STILL SPEND',
+      ownerPauseNote: pauseEntry ? pauseEntry.note || '' : '',
+      ownerConfirmedAt: pauseEntry ? pauseEntry.ownerConfirmedAt || null : null,
+      conversionActions: [],
+      billingInfo: null,
       autoActivationStatus: 'DISABLED_ZERO_SPENDING',
       suspensionReason: p.configured
         ? 'ad_controller_not_verified'
@@ -267,6 +307,12 @@ function evaluateAutomaticActivation({
   if (safetyControl && safetyControl.globalEmergencyStop === true)
     reasons.push('GLOBAL_EMERGENCY_STOP');
   if (isPlatformStopped(safetyControl, platformState.id)) reasons.push('OWNER_MANUAL_STOP');
+  if (
+    isPlatformOwnerPaused(safetyControl, platformState.id) ||
+    platformState.ownerConfirmedPaused === true
+  ) {
+    reasons.push('OWNER_CONFIRMED_PAUSED');
+  }
   if (!fundingConfirmed || fund.confirmedEligibleRevenueUsd <= 0)
     reasons.push('FUNDING_UNCONFIRMED');
   if (!platformState.connected || !apiVerified) reasons.push('PROTECTION_DISCONNECTED');
@@ -419,6 +465,7 @@ async function syncCentralAdvertisingFund({
           platformStops: safetyControl.platformStops || {},
           unverifiedPlatforms: safetyControl.unverifiedPlatforms || [],
           verifiedPausedPlatforms: safetyControl.verifiedPausedPlatforms || [],
+          ownerConfirmedPausedPlatforms: listOwnerPausedPlatforms(safetyControl),
         }
       : { active: false },
     holdReleaseEvaluation: releaseEval,
@@ -486,20 +533,37 @@ async function runAdvertisingWatchdog({ db, nowMs = Date.now(), notify } = {}) {
 }
 
 async function verifyAndRecordGooglePause({ db, nowMs = Date.now() } = {}) {
-  // Only records paused if a live readback is available; otherwise records UNVERIFIED.
-  const snap = await db.collection(COLLECTION).doc('google_ads_live_state').get();
+  // Only records paused if a live readback is available; preserves an owner
+  // confirmed manual pause as OWNER_CONFIRMED_PAUSED until API readback proves it.
+  const [snap, safetyControl] = await Promise.all([
+    db.collection(COLLECTION).doc('google_ads_live_state').get(),
+    getSafetyControl(db),
+  ]);
   const state = snap.exists ? snap.data() || {} : null;
   const verifiedPaused = Boolean(
     state && state.campaign && state.campaign.status === 'PAUSED' && state.readbackVerified === true
   );
+  const ownerPaused =
+    isPlatformOwnerPaused(safetyControl, 'google_ads') ||
+    Boolean(state && (state.ownerManualPause === true || state.ownerConfirmedPaused === true));
+  const existingEntry =
+    safetyControl && safetyControl.platformPauseStatus
+      ? safetyControl.platformPauseStatus.google_ads || {}
+      : {};
   return recordPlatformPauseVerification({
     db,
     platform: 'google_ads',
     verifiedPaused,
-    status: verifiedPaused ? 'PAUSED_VERIFIED' : 'UNVERIFIED — MAY STILL SPEND',
+    status: ownerPaused ? 'OWNER_CONFIRMED_PAUSED' : 'UNVERIFIED — MAY STILL SPEND',
+    ownerConfirmedPaused: ownerPaused,
+    ownerConfirmedAt: existingEntry.ownerConfirmedAt || null,
+    ownerConfirmedBy: existingEntry.ownerConfirmedBy || null,
+    campaignName: existingEntry.campaignName || 'Power Resume Builder',
     note: verifiedPaused
-      ? `Campaign ${state.campaign.name} verified PAUSED via readback`
-      : 'No verified Google Ads API readback; manual pause required',
+      ? `Campaign ${state.campaign.name} verified PAUSED via independent API readback`
+      : ownerPaused
+        ? 'Owner confirmed manual pause; pending independent API readback verification'
+        : 'No verified Google Ads API readback; manual pause required',
     nowMs,
   });
 }

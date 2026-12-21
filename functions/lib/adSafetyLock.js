@@ -36,6 +36,54 @@ function isPlatformStopped(control, platform) {
   return false;
 }
 
+/**
+ * Owner-confirmed manual pause (e.g. paused directly in the provider UI).
+ * Tracked separately from independent API verification; automation must never
+ * override an owner-paused campaign, even after a safety hold is released.
+ */
+function isPlatformOwnerPaused(control, platform) {
+  if (!control || typeof control !== 'object') return false;
+  const key = String(platform || '').toLowerCase();
+  if (
+    Array.isArray(control.ownerConfirmedPausedPlatforms) &&
+    (control.ownerConfirmedPausedPlatforms.includes(key) ||
+      control.ownerConfirmedPausedPlatforms.includes(`${key}_ads`))
+  ) {
+    return true;
+  }
+  const entry =
+    control.platformPauseStatus && typeof control.platformPauseStatus === 'object'
+      ? control.platformPauseStatus[key]
+      : null;
+  return Boolean(
+    entry &&
+    (entry.ownerConfirmedPaused === true ||
+      entry.status === 'OWNER_CONFIRMED_PAUSED' ||
+      (entry.status === 'PAUSED_VERIFIED' && entry.ownerConfirmedPaused === true))
+  );
+}
+
+function listOwnerPausedPlatforms(control) {
+  const found = new Set();
+  if (!control || typeof control !== 'object') return [];
+  if (Array.isArray(control.ownerConfirmedPausedPlatforms)) {
+    for (const p of control.ownerConfirmedPausedPlatforms) {
+      if (p) found.add(String(p).toLowerCase());
+    }
+  }
+  if (control.platformPauseStatus && typeof control.platformPauseStatus === 'object') {
+    for (const [key, entry] of Object.entries(control.platformPauseStatus)) {
+      if (
+        entry &&
+        (entry.ownerConfirmedPaused === true || entry.status === 'OWNER_CONFIRMED_PAUSED')
+      ) {
+        found.add(String(key).toLowerCase());
+      }
+    }
+  }
+  return [...found];
+}
+
 function buildInitialHoldDoc({
   reason = 'Protection NOT CONNECTED; pending live provider pause verification',
   nowMs = Date.now(),
@@ -79,8 +127,13 @@ function evaluateHoldRelease({
   if (!googleConnectedVerified) missing.push('google_ads_not_connected_verified');
   if (!conversionVerified) missing.push('conversion_tracking_not_verified');
   if (!financialVerified) missing.push('financial_control_not_verified');
-  if (missing.length) return { canRelease: false, reason: missing[0], missing };
-  return { canRelease: true, reason: 'all_checks_passed' };
+  const ownerPausedPlatforms = listOwnerPausedPlatforms(control);
+  if (ownerPausedPlatforms.length) {
+    missing.push('owner_confirmed_paused_campaign_requires_explicit_owner_resume');
+  }
+  if (missing.length)
+    return { canRelease: false, reason: missing[0], missing, ownerPausedPlatforms };
+  return { canRelease: true, reason: 'all_checks_passed', ownerPausedPlatforms };
 }
 
 async function getSafetyControl(db) {
@@ -162,6 +215,10 @@ async function recordPlatformPauseVerification({
   verifiedPaused,
   status,
   note = '',
+  ownerConfirmedPaused = false,
+  ownerConfirmedAt = null,
+  ownerConfirmedBy = null,
+  campaignName = null,
   nowMs = Date.now(),
 }) {
   const { FieldValue } = require('firebase-admin/firestore');
@@ -169,10 +226,32 @@ async function recordPlatformPauseVerification({
   const existingSnap = await ref.get();
   const existing = existingSnap.exists ? existingSnap.data() || {} : {};
   const statusMap = { ...(existing.platformPauseStatus || {}) };
+  const previous = statusMap[platform] || {};
+  const ownerConfirmed =
+    ownerConfirmedPaused === true ||
+    previous.ownerConfirmedPaused === true ||
+    previous.status === 'OWNER_CONFIRMED_PAUSED';
+  // Owner confirmation stays pending independent API verification until the
+  // provider readback proves PAUSED; never overwrite it with generic unverified.
+  const finalStatus = verifiedPaused
+    ? 'PAUSED_VERIFIED'
+    : ownerConfirmed
+      ? 'OWNER_CONFIRMED_PAUSED'
+      : String(status || 'UNVERIFIED — MAY STILL SPEND');
   statusMap[platform] = {
-    status: String(status || (verifiedPaused ? 'PAUSED_VERIFIED' : 'UNVERIFIED — MAY STILL SPEND')),
+    status: finalStatus,
     verifiedPaused: verifiedPaused === true,
-    note: String(note || '').slice(0, 300),
+    ownerConfirmedPaused: ownerConfirmed,
+    pendingIndependentVerification: ownerConfirmed && verifiedPaused !== true,
+    ownerConfirmedAt: ownerConfirmedAt || previous.ownerConfirmedAt || null,
+    ownerConfirmedBy: ownerConfirmedBy || previous.ownerConfirmedBy || null,
+    campaignName: campaignName || previous.campaignName || null,
+    note: String(
+      note ||
+        (ownerConfirmed && !verifiedPaused
+          ? 'Owner confirmed manual pause; pending independent API verification'
+          : '')
+    ).slice(0, 300),
     checkedAt: new Date(nowMs).toISOString(),
   };
   const verifiedPausedPlatforms = Object.entries(statusMap)
@@ -181,17 +260,48 @@ async function recordPlatformPauseVerification({
   const unverifiedPlatforms = Object.entries(statusMap)
     .filter(([, v]) => !v || v.verifiedPaused !== true)
     .map(([k]) => k);
+  const ownerConfirmedPausedPlatforms = Object.entries(statusMap)
+    .filter(([, v]) => v && v.ownerConfirmedPaused === true)
+    .map(([k]) => k);
   await ref.set(
     {
       platformPauseStatus: statusMap,
       verifiedPausedPlatforms,
       unverifiedPlatforms,
+      ownerConfirmedPausedPlatforms,
       updatedAt: FieldValue.serverTimestamp(),
       updatedAtIso: new Date(nowMs).toISOString(),
     },
     { merge: true }
   );
-  return { statusMap, verifiedPausedPlatforms, unverifiedPlatforms };
+  return {
+    statusMap,
+    verifiedPausedPlatforms,
+    unverifiedPlatforms,
+    ownerConfirmedPausedPlatforms,
+  };
+}
+
+async function recordOwnerConfirmedPause({
+  db,
+  platform = 'google_ads',
+  campaignName = 'Power Resume Builder',
+  confirmedBy = 'owner',
+  note = 'Owner manually paused campaign in provider UI; pending independent API verification',
+  nowMs = Date.now(),
+} = {}) {
+  return recordPlatformPauseVerification({
+    db,
+    platform,
+    verifiedPaused: false,
+    status: 'OWNER_CONFIRMED_PAUSED',
+    ownerConfirmedPaused: true,
+    ownerConfirmedAt: new Date(nowMs).toISOString(),
+    ownerConfirmedBy: confirmedBy,
+    campaignName,
+    note,
+    nowMs,
+  });
 }
 
 module.exports = {
@@ -201,10 +311,13 @@ module.exports = {
   PLATFORMS,
   isGlobalSafetyHoldActive,
   isPlatformStopped,
+  isPlatformOwnerPaused,
+  listOwnerPausedPlatforms,
   buildInitialHoldDoc,
   evaluateHoldRelease,
   getSafetyControl,
   setGlobalSafetyHold,
   setGlobalEmergencyStop,
   recordPlatformPauseVerification,
+  recordOwnerConfirmedPause,
 };

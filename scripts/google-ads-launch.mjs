@@ -30,14 +30,18 @@ const {
 
 const PROJECT = 'resumora-live';
 const CONFIG_PATH = 'docs/campaigns/google-ads-campaign-config.json';
+// Developer tokens were sunset 2026-09-09 and are not required; API v26 uses
+// Google Cloud project access level + OAuth refresh-token credentials.
 const REQUIRED_ENV = [
-  'GOOGLE_ADS_DEVELOPER_TOKEN',
   'GOOGLE_ADS_CLIENT_ID',
   'GOOGLE_ADS_CLIENT_SECRET',
   'GOOGLE_ADS_REFRESH_TOKEN',
-  'GOOGLE_ADS_CUSTOMER_ID',
 ];
-const OPTIONAL_ENV = ['GOOGLE_ADS_LOGIN_CUSTOMER_ID'];
+const OPTIONAL_ENV = [
+  'GOOGLE_ADS_CUSTOMER_ID',
+  'GOOGLE_ADS_LOGIN_CUSTOMER_ID',
+  'GOOGLE_ADS_API_VERSION',
+];
 
 function flag(name) {
   const i = process.argv.indexOf('--' + name);
@@ -200,11 +204,10 @@ async function main() {
   for (const e of optionalStatus) console.log(`- ${e.name} (optional): ${e.present ? 'present' : 'missing'}`);
   if (!customerIdOk) console.log('- GOOGLE_ADS_CUSTOMER_ID must be 9753489156');
   console.log('=== Next manual steps (only when credentials are missing) ===');
-  console.log('1. Google Ads API developer token: https://developers.google.com/google-ads/api/docs/get-started/developer-token');
-  console.log('2. Google Cloud OAuth client + refresh token: https://developers.google.com/google-ads/api/docs/oauth/overview (console: https://console.cloud.google.com/apis/credentials)');
-  console.log('3. API access level / Basic access: https://developers.google.com/google-ads/api/docs/access-levels');
-  console.log('4. Store the five secrets in Secret Manager (resumora-live). Never paste secrets in chat.');
-  console.log('5. Google Ads conversion tracking: https://support.google.com/google-ads/answer/6095821');
+  console.log('1. Verify/apply Google Cloud Explorer access (Google Ads API Overview): https://console.cloud.google.com/google/ads-apis/overview?project=resumora-live');
+  console.log('2. Google Cloud OAuth client + refresh token (adwords scope): https://console.cloud.google.com/apis/credentials');
+  console.log('3. Store GOOGLE_ADS_CLIENT_ID / GOOGLE_ADS_CLIENT_SECRET / GOOGLE_ADS_REFRESH_TOKEN in Secret Manager (resumora-live). No developer token is required (sunset 2026-09-09). Never paste secrets in chat.');
+  console.log('4. Google Ads conversion tracking: https://support.google.com/google-ads/answer/6095821');
   console.log('No campaigns were activated.');
 }
 

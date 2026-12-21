@@ -10,7 +10,12 @@ const {
   evaluateAutomaticActivation,
   watchdogEvaluate,
 } = require('../lib/advertisingFund');
-const { buildInitialHoldDoc, isGlobalSafetyHoldActive } = require('../lib/adSafetyLock');
+const {
+  buildInitialHoldDoc,
+  isGlobalSafetyHoldActive,
+  isPlatformOwnerPaused,
+  evaluateHoldRelease,
+} = require('../lib/adSafetyLock');
 
 const NOW = Date.parse('2026-12-21T12:00:00Z');
 
@@ -36,13 +41,16 @@ test('platform discovery: only authorized/configured platforms enabled; missing 
   assert.ok(platforms.every((p) => p.configured === false));
   assert.ok(platforms.find((p) => p.id === 'meta_ads').missing.includes('META_ADS_ACCESS_TOKEN'));
   const configured = discoverPlatforms({
-    GOOGLE_ADS_DEVELOPER_TOKEN: 'x',
     GOOGLE_ADS_CLIENT_ID: 'x',
     GOOGLE_ADS_CLIENT_SECRET: 'x',
     GOOGLE_ADS_REFRESH_TOKEN: 'x',
-    GOOGLE_ADS_CUSTOMER_ID: '9753489156',
   });
   assert.equal(configured.find((p) => p.id === 'google_ads').configured, true);
+  assert.equal(configured.find((p) => p.id === 'google_ads').missing.length, 0);
+  assert.equal(
+    configured.find((p) => p.id === 'google_ads').missing.includes('GOOGLE_ADS_DEVELOPER_TOKEN'),
+    false
+  );
   assert.equal(configured.find((p) => p.id === 'meta_ads').configured, false);
 });
 
@@ -290,4 +298,80 @@ test('watchdog reports stale sync, disconnected Google Ads, and missing safety h
 
 test('persistent safety hold is active helper', () => {
   assert.equal(isGlobalSafetyHoldActive(buildInitialHoldDoc()), true);
+});
+
+test('owner-confirmed manual pause is recorded and never auto-reactivated', () => {
+  const initial = buildInitialHoldDoc({ nowMs: NOW });
+  const safetyControl = {
+    ...initial,
+    ownerConfirmedPausedPlatforms: ['google_ads'],
+    platformPauseStatus: {
+      ...initial.platformPauseStatus,
+      google_ads: {
+        status: 'OWNER_CONFIRMED_PAUSED',
+        verifiedPaused: false,
+        ownerConfirmedPaused: true,
+        pendingIndependentVerification: true,
+        ownerConfirmedAt: new Date(NOW).toISOString(),
+        note: 'Owner manually paused Power Resume Builder; pending independent API verification',
+      },
+    },
+  };
+  assert.equal(isPlatformOwnerPaused(safetyControl, 'google_ads'), true);
+  assert.equal(isPlatformOwnerPaused(safetyControl, 'meta_ads'), false);
+  const states = buildPlatformStates({
+    guard: guard(),
+    accounting: {},
+    googleLive: null,
+    platforms: discoverPlatforms({}),
+    safetyControl,
+    conversionVerified: true,
+  });
+  const google = states.find((p) => p.id === 'google_ads');
+  assert.equal(google.ownerConfirmedPaused, true);
+  assert.equal(google.deliveryStatus, 'OWNER_CONFIRMED_PAUSED');
+  assert.equal(google.pauseVerificationStatus, 'OWNER_CONFIRMED_PAUSED');
+  assert.equal(google.pendingIndependentVerification, true);
+  assert.equal(google.autoActivationStatus, 'BLOCKED:SETUP_SAFETY_HOLD');
+  // Even with hold removed and all other activation checks true, owner pause blocks.
+  const noHoldOwnerPaused = {
+    active: false,
+    ownerConfirmedPausedPlatforms: ['google_ads'],
+    platformPauseStatus: safetyControl.platformPauseStatus,
+  };
+  const fund = computeCentralFund({
+    guard: guard({ monthlyNetUsd: 100, monthlyCap: 20 }),
+    platforms: discoverPlatforms({}),
+    safetyControl: noHoldOwnerPaused,
+    nowMs: NOW,
+  });
+  assert.deepEqual(fund.ownerPausedPlatforms, ['google_ads']);
+  const decision = evaluateAutomaticActivation({
+    platformState: {
+      id: 'google_ads',
+      connected: true,
+      authorizedDailyBudgetCad: 2,
+      ownerConfirmedPaused: true,
+    },
+    fund,
+    safetyControl: noHoldOwnerPaused,
+    conversionVerified: true,
+    campaignApproved: true,
+    fundingConfirmed: true,
+    apiVerified: true,
+    minBudgetSatisfied: true,
+  });
+  assert.equal(decision.eligible, false);
+  assert.ok(decision.reasons.includes('OWNER_CONFIRMED_PAUSED'));
+  const release = evaluateHoldRelease({
+    control: safetyControl,
+    protectionVerified: true,
+    googleConnectedVerified: true,
+    conversionVerified: true,
+    financialVerified: true,
+  });
+  assert.equal(release.canRelease, false);
+  assert.ok(
+    release.missing.includes('owner_confirmed_paused_campaign_requires_explicit_owner_resume')
+  );
 });

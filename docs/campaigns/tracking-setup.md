@@ -61,14 +61,13 @@ into `.env.local`. Vite inlines them at build time — a rebuild/redeploy is req
 
 ### Server-only secrets (Google Secret Manager, project `resumora-live`)
 
-| Secret                                                                           | Purpose                                                        |
-| -------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `META_CAPI_TOKEN`                                                                | Conversions API token (future server-side Purchase forwarder). |
-| `META_ADS_ACCESS_TOKEN`                                                          | Meta Marketing API (future budget/pause automation).           |
-| `META_AD_ACCOUNT_ID`                                                             | Meta ad account `act_...` (future budget/pause automation).    |
-| `GOOGLE_ADS_DEVELOPER_TOKEN`                                                     | Google Ads API access.                                         |
-| `GOOGLE_ADS_CLIENT_ID` / `GOOGLE_ADS_CLIENT_SECRET` / `GOOGLE_ADS_REFRESH_TOKEN` | Google Ads OAuth.                                              |
-| `GOOGLE_ADS_CUSTOMER_ID` / `GOOGLE_ADS_LOGIN_CUSTOMER_ID`                        | Google Ads account IDs.                                        |
+| Secret                                                                           | Purpose                                                                |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `META_CAPI_TOKEN`                                                                | Conversions API token (future server-side Purchase forwarder).         |
+| `META_ADS_ACCESS_TOKEN`                                                          | Meta Marketing API (future budget/pause automation).                   |
+| `META_AD_ACCOUNT_ID`                                                             | Meta ad account `act_...` (future budget/pause automation).            |
+| `GOOGLE_ADS_CLIENT_ID` / `GOOGLE_ADS_CLIENT_SECRET` / `GOOGLE_ADS_REFRESH_TOKEN` | Google Ads API v26 OAuth (developer token obsolete/sunset 2026-09-09). |
+| `GOOGLE_ADS_CUSTOMER_ID` / `GOOGLE_ADS_LOGIN_CUSTOMER_ID`                        | Optional Google Ads account IDs (customer defaults to `9753489156`).   |
 
 Never put these in `VITE_*` or commit them; functions read them from Secret Manager.
 

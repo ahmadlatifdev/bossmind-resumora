@@ -45,34 +45,36 @@ Accounting updates (owner password, audited) use `POST /api/admin/google-ads-acc
 
 - `googleAdsProtectionCron` runs every 30 minutes (America/Toronto) via Cloud Scheduler/Functions; `POST /api/admin/google-ads-control` (owner password, audited) supports `sync_now`, `emergency_pause` and `clear_manual_pause`.
 - Shared guardrail `googleEffective` is the hard upper limit for Google revenue funding (converted USD→CAD); Google Ads never independently allocates another 20%. Verified available promo credit is separate; pending/unearned/expired credit is never counted. 15% safety + 13% tax reserve, outstanding liabilities, unreported-today reserve (CA$2 when today's spend report is delayed), CA$2/day and CA$61/month combined caps are enforced.
-- Controller reads live account/campaign/spend via Google Ads REST API, computes fail-closed decisions, applies status/budget mutations only when required (always status pause first; budget reduction after pause; budget increase only within approved CA$2 cap; never resume when owner manual pause is active), then performs an independent read-back. Any API failure, stale/missing spend (>72h), currency mismatch, mutation failure or read-back mismatch produces `FAIL_CLOSED`/`UNVERIFIED`, attempts pause where authorized, writes `admin_audit`, and emails `bossmind369@gmail.com` (throttled 1h).
+- Controller uses Google Ads API v26 (latest stable; no developer token), reads live account/campaign/spend (today's spend computed in the advertising account's time zone via `customer.time_zone` and explicit `segments.date BETWEEN start..today`), computes fail-closed decisions, applies status/budget mutations only when required (always status pause first; budget reduction after pause; budget increase only within approved CA$2 cap; never resume when owner manual pause/owner-confirmed pause is active), then performs an independent read-back. Any API failure, stale/missing spend (>72h), currency mismatch, mutation failure or read-back mismatch produces `FAIL_CLOSED`/`UNVERIFIED`, attempts pause where authorized, writes `admin_audit`, and emails `bossmind369@gmail.com` (throttled 1h). Owner manually paused `Power Resume Builder` → recorded live as **OWNER_CONFIRMED_PAUSED** pending independent API verification; `SETUP_SAFETY_HOLD` remains active and hold release is blocked while any owner-confirmed pause exists.
 - Concurrency: atomic Firestore lock `ads_guardrails/google_ads_controller_lock` (5-min TTL); duplicate action prevention via live state comparison (no API mutation when live already matches desired status/budget).
 - Dashboard: `GoogleAdsProtectionPanel` in Master Admin reads `/api/admin/ads-guardrail-status` (`googleAdsLive`, `googleAdsControl`) and shows connection status, campaign status, revenue/20% allocation, authorized Google budget, available funds, actual spend, monthly remaining, promo credit, reserves/liabilities, protection status, last sync, alerts. It displays **CONNECTED AND VERIFIED** only after successful live API communication + read-back verification; current state stays NOT_CONFIGURED/UNVERIFIED until Google Ads credentials are supplied and synced.
 - Recorded CA$30 personal payment is displayed separately as non-revenue/unverified metadata only; `owner_funded` remains off and no funding calculation uses it. Actual Google Ads remaining balance cannot be verified until live API/OAuth access is available.
 - Stripe revenue now uses `functions/lib/stripeRevenue.js` cursor pagination + duplicate transaction guard; `scripts/google-ads-finance.mjs` uses this and shared `googleEffective` cap, valid Firestore document path `ads_guardrails/google_ads_allocation_{date}`, and fail-closed when shared snapshot is missing.
 
-## Google Ads API integration — credentials & official manual steps
+## Google Ads API v26 integration — credentials & official manual steps
 
-Required (Secret Manager `resumora-live`; never paste in chat/commit):
+Updated 2026-12-21: Google Ads API **v26** (latest stable major; v26.3 released 2026-12-09) is the default. **Developer tokens were sunset on September 9, 2026** and are no longer required or sent; API access level is managed per Google Cloud project. Google Cloud project `resumora-live` has `googleads.googleapis.com` **ENABLED** (granting Test access; production accounts require Explorer access via the Google Ads API Overview page). No project Google Ads OAuth refresh token exists in Secret Manager, local env, or gcloud ADC; `GOOGLE_ADS_DEVELOPER_TOKEN` is obsolete and must not be requested.
 
-- `GOOGLE_ADS_DEVELOPER_TOKEN`
+OAuth credentials (Secret Manager `resumora-live`; never paste in chat/commit):
+
 - `GOOGLE_ADS_CLIENT_ID`
 - `GOOGLE_ADS_CLIENT_SECRET`
-- `GOOGLE_ADS_REFRESH_TOKEN`
-- `GOOGLE_ADS_CUSTOMER_ID=9753489156`
+- `GOOGLE_ADS_REFRESH_TOKEN` (scope `https://www.googleapis.com/auth/adwords`, read-only connectivity first)
+- `GOOGLE_ADS_CUSTOMER_ID=9753489156` optional (defaults to authorized account `9753489156`; if set must match)
 - `GOOGLE_ADS_LOGIN_CUSTOMER_ID` only if accessing via an MCC
 
-Current state: **all missing** (Secret Manager has no `GOOGLE_ADS_*`; local env empty; GitHub Secrets has no Google Ads IDs). GCP project `resumora-live` exists and `gcloud` is authenticated; no Google Ads API OAuth client/refresh token was found.
+Current state: **OAuth credentials missing** (Secret Manager has no `GOOGLE_ADS_*`; local env empty; gcloud user token has no `adwords` scope). Campaign `Power Resume Builder` was manually paused by the owner and is recorded as **OWNER_CONFIRMED_PAUSED** pending independent read-only API verification; `SETUP_SAFETY_HOLD` remains active and `ownerManualPause=true` prevents auto-resumption.
 
 Official links:
 
-- Developer token: https://developers.google.com/google-ads/api/docs/get-started/developer-token
+- Google Ads API v26 release notes: https://developers.google.com/google-ads/api/docs/release-notes
+- Google Ads API overview / Explorer access application (project `resumora-live`): https://console.cloud.google.com/google/ads-apis/overview?project=resumora-live
+- API access levels (Test/Explorer/Basic/Standard): https://developers.google.com/google-ads/api/docs/api-policy/access-levels
 - OAuth overview / refresh token: https://developers.google.com/google-ads/api/docs/oauth/overview
 - Google Cloud OAuth credentials console: https://console.cloud.google.com/apis/credentials
-- API access levels (Basic/Standard): https://developers.google.com/google-ads/api/docs/access-levels
 - Conversion tracking setup: https://support.google.com/google-ads/answer/6095821
 
-**Single next manual action:** in Google Ads (account `975-348-9156`) → Tools → API Center, request/retrieve the **developer token** (Basic access is enough for a single account). Once that exists, the next step is creating an OAuth Desktop/Web client in GCP project `resumora-live` and minting a refresh token with the `https://www.googleapis.com/auth/adwords` scope. Do not create a duplicate Google Ads account.
+**Single next manual action:** open the Google Ads API Overview for `resumora-live` and verify/apply **Explorer access** (production read-only connectivity) at https://console.cloud.google.com/google/ads-apis/overview?project=resumora-live. Do not create a duplicate Google Ads account or use a developer token.
 
 ## LAUNCH20 verification & auto-discontinue
 
@@ -107,7 +109,7 @@ Official links:
 
 ## Remaining external blockers
 
-1. Google Ads API developer token + OAuth client/refresh token (above) to inspect the live `Power Resume Builder` campaign and publish/verify changes.
-2. Google Ads CA$500 promotional credit verification (requires account API/billing access).
+1. Google Ads API v26 production (Explorer) access + OAuth read-only refresh token in Secret Manager to inspect the owner-paused `Power Resume Builder` campaign, actual spend, and billing visibility. No developer token is required (sunset 2026-09-09).
+2. Google Ads CA$500 promotional credit eligibility and CA$30 manual payment/billing balance verification (where accessible; billing/payment services are restricted for Explorer access and promo eligibility may require the Google Ads UI).
 3. Conversion IDs (`VITE_GA_MEASUREMENT_ID`, `VITE_GOOGLE_ADS_ID`, `VITE_GOOGLE_ADS_CONVERSION_LABEL`) and choice of client success-URL vs server-side offline conversion upload.
 4. Live Google Ads minimum campaign daily budget confirmation (sets `minCampaignDailyBudgetCad`; CA$2/day with CA$1 min rotates 2 of 3 languages per UTC day).
