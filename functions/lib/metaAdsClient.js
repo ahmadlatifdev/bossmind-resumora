@@ -1,0 +1,388 @@
+/**
+ * Meta Marketing API read-only-first client (Graph/Marketing API v27.0).
+ * Access tokens are read from Secret Manager/env and never logged or returned.
+ * Safe to import with missing credentials; no live calls or mutations occur.
+ */
+'use strict';
+
+const { dateKeyInTimeZone, addDaysToDateKey, zonedMidnightMs } = require('./googleAdsClient');
+
+const DEFAULT_META_API_VERSION = 'v27.0';
+const REQUIRED_ENV = Object.freeze(['META_ADS_ACCESS_TOKEN', 'META_AD_ACCOUNT_ID']);
+const OPTIONAL_ENV = Object.freeze(['META_API_VERSION', 'META_PIXEL_ID']);
+
+function digitsOnly(value) {
+  return String(value || '').replace(/\D/g, '');
+}
+
+function safeMessage(err) {
+  return String(err && err.message ? err.message : err || 'unknown')
+    .replace(/(access_token|token|appsecret_proof|client_secret)\s*[=:]\s*\S+/gi, '$1=***')
+    .slice(0, 240);
+}
+
+function getMetaAdsConfig(env = process.env) {
+  const raw = Object.fromEntries(
+    REQUIRED_ENV.concat(OPTIONAL_ENV).map((k) => [k, String(env[k] || '').trim()])
+  );
+  const missing = REQUIRED_ENV.filter((k) => !raw[k]);
+  const adAccountId = digitsOnly(raw.META_AD_ACCOUNT_ID);
+  const apiVersion = /^v\d+\.\d+$/.test(raw.META_API_VERSION)
+    ? raw.META_API_VERSION
+    : DEFAULT_META_API_VERSION;
+  return {
+    configured: missing.length === 0 && adAccountId.length > 0,
+    missing,
+    adAccountId,
+    adAccountPath: adAccountId ? `act_${adAccountId}` : '',
+    apiVersion,
+    accessToken: raw.META_ADS_ACCESS_TOKEN,
+    pixelId: digitsOnly(raw.META_PIXEL_ID),
+  };
+}
+
+function baseUrl(config) {
+  return `https://graph.facebook.com/${config.apiVersion}`;
+}
+
+async function graphGet(config, path, params = {}, fetchImpl = fetch) {
+  if (!config.configured) throw new Error('Meta Ads API credentials not configured');
+  const url = new URL(`${baseUrl(config)}/${String(path).replace(/^\/+/, '')}`);
+  for (const [key, value] of Object.entries(params || {})) {
+    if (value === undefined || value === null || value === '') continue;
+    url.searchParams.set(key, String(value));
+  }
+  url.searchParams.set('access_token', config.accessToken);
+  const res = await fetchImpl(url.toString(), { method: 'GET' });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data?.error) {
+    const msg = String(data?.error?.message || 'request failed')
+      .split(String(config.accessToken || '__no_token__'))
+      .join('***')
+      .slice(0, 220);
+    throw new Error(`Meta Ads API HTTP ${res.status || 400}: ${msg}`);
+  }
+  return data;
+}
+
+async function graphPost(config, path, body = {}, fetchImpl = fetch) {
+  if (!config.configured) throw new Error('Meta Ads API credentials not configured');
+  const form = new URLSearchParams();
+  for (const [key, value] of Object.entries(body || {})) {
+    if (value === undefined || value === null) continue;
+    form.set(key, typeof value === 'object' ? JSON.stringify(value) : String(value));
+  }
+  form.set('access_token', config.accessToken);
+  const res = await fetchImpl(`${baseUrl(config)}/${String(path).replace(/^\/+/, '')}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: form.toString(),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data?.error) {
+    const msg = String(data?.error?.message || 'request failed')
+      .split(String(config.accessToken || '__no_token__'))
+      .join('***')
+      .slice(0, 220);
+    throw new Error(`Meta Ads API HTTP ${res.status || 400}: ${msg}`);
+  }
+  return data;
+}
+
+function minorToAmount(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return null;
+  return Math.round((n / 100 + Number.EPSILON) * 100) / 100;
+}
+
+function normalizeCoupons(fundingSourceDetails) {
+  const src =
+    fundingSourceDetails && typeof fundingSourceDetails === 'object' ? fundingSourceDetails : {};
+  const rawList = Array.isArray(src.COUPONS) ? src.COUPONS : src.COUPON ? [src.COUPON] : [];
+  return rawList
+    .filter((c) => c && typeof c === 'object')
+    .map((c) => ({
+      amount: c.AMOUNT !== undefined ? Number(c.AMOUNT) : null,
+      currency: c.CURRENCY || null,
+      expiration: c.EXPIRATION || null,
+      displayAmount: c.DISPLAY_AMOUNT || null,
+      displayString: c.DISPLAY_STRING || null,
+      campaignIds: Array.isArray(c.CAMPAIGN_IDS) ? c.CAMPAIGN_IDS.map(String) : [],
+    }));
+}
+
+async function readAccountSnapshot(config, fetchImpl = fetch) {
+  const fields = [
+    'id',
+    'account_id',
+    'name',
+    'account_status',
+    'currency',
+    'timezone_name',
+    'timezone_id',
+    'min_daily_budget',
+    'spend_cap',
+    'amount_spent',
+    'balance',
+    'is_prepay_account',
+    'tax_id_status',
+    'is_personal',
+    'business_country_code',
+  ].join(',');
+  const data = await graphGet(config, config.adAccountPath, { fields }, fetchImpl);
+  return {
+    id: String(data.id || config.adAccountPath),
+    accountId: String(data.account_id || config.adAccountId),
+    name: String(data.name || ''),
+    accountStatus: data.account_status ?? null,
+    currency: String(data.currency || '').toUpperCase(),
+    timeZone: String(data.timezone_name || 'America/Toronto'),
+    timezoneId: data.timezone_id ?? null,
+    minDailyBudgetMinor: data.min_daily_budget !== undefined ? Number(data.min_daily_budget) : null,
+    minDailyBudget: minorToAmount(data.min_daily_budget),
+    spendCapMinor: data.spend_cap !== undefined ? Number(data.spend_cap) : null,
+    spendCap: minorToAmount(data.spend_cap),
+    amountSpentMinor: data.amount_spent !== undefined ? Number(data.amount_spent) : null,
+    amountSpent: minorToAmount(data.amount_spent),
+    balanceMinor: data.balance !== undefined ? Number(data.balance) : null,
+    balance: minorToAmount(data.balance),
+    isPrepayAccount: data.is_prepay_account === true,
+    taxIdStatus: data.tax_id_status ?? null,
+    isPersonal: data.is_personal ?? null,
+    businessCountryCode: data.business_country_code || null,
+  };
+}
+
+async function readFundingDetails(config, fetchImpl = fetch) {
+  try {
+    const data = await graphGet(
+      config,
+      config.adAccountPath,
+      {
+        fields:
+          'funding_source_details,currency,is_prepay_account,balance,spend_cap,amount_spent,account_status',
+      },
+      fetchImpl
+    );
+    const details =
+      data.funding_source_details && typeof data.funding_source_details === 'object'
+        ? data.funding_source_details
+        : null;
+    return {
+      accessible: true,
+      currency: String(data.currency || '').toUpperCase(),
+      isPrepayAccount: data.is_prepay_account === true,
+      balance: minorToAmount(data.balance),
+      spendCap: minorToAmount(data.spend_cap),
+      amountSpent: minorToAmount(data.amount_spent),
+      paymentMethodType: details ? (details.TYPE ?? null) : null,
+      coupons: normalizeCoupons(details),
+      availablePromotionalCredits: normalizeCoupons(details).reduce(
+        (sum, c) => sum + (Number.isFinite(Number(c.amount)) ? Math.max(0, Number(c.amount)) : 0),
+        0
+      ),
+      paymentHistoryAccessible: false,
+      errors: [],
+    };
+  } catch (err) {
+    return {
+      accessible: false,
+      currency: null,
+      isPrepayAccount: null,
+      balance: null,
+      spendCap: null,
+      amountSpent: null,
+      paymentMethodType: null,
+      coupons: [],
+      availablePromotionalCredits: 0,
+      paymentHistoryAccessible: false,
+      errors: [safeMessage(err)],
+    };
+  }
+}
+
+async function readMinimumBudgets(config, fetchImpl = fetch) {
+  const data = await graphGet(config, `${config.adAccountPath}/minimum_budgets`, {}, fetchImpl);
+  const rows = Array.isArray(data.data) ? data.data : Array.isArray(data) ? data : [];
+  return rows.map((row) => ({
+    currency: String(row.currency || '').toUpperCase(),
+    minDailyBudgetImpMinor: row.min_daily_budget_imp,
+    minDailyBudgetHighFreqMinor: row.min_daily_budget_high_freq,
+    minDailyBudgetLowFreqMinor: row.min_daily_budget_low_freq,
+    minDailyBudgetVideoViewsMinor: row.min_daily_budget_video_views,
+    minDailyBudgetImp: minorToAmount(row.min_daily_budget_imp),
+    minDailyBudgetHighFreq: minorToAmount(row.min_daily_budget_high_freq),
+    minDailyBudgetLowFreq: minorToAmount(row.min_daily_budget_low_freq),
+    minDailyBudgetVideoViews: minorToAmount(row.min_daily_budget_video_views),
+  }));
+}
+
+async function listAdAccounts(config, fetchImpl = fetch) {
+  const data = await graphGet(
+    config,
+    'me/adaccounts',
+    {
+      fields: 'id,account_id,name,account_status,currency,timezone_name,min_daily_budget',
+      limit: 100,
+    },
+    fetchImpl
+  );
+  const rows = Array.isArray(data.data) ? data.data : [];
+  return rows.map((row) => ({
+    id: String(row.id || ''),
+    accountId: String(row.account_id || ''),
+    name: String(row.name || ''),
+    accountStatus: row.account_status ?? null,
+    currency: String(row.currency || '').toUpperCase(),
+    timeZone: row.timezone_name || null,
+    minDailyBudget: minorToAmount(row.min_daily_budget),
+  }));
+}
+
+function normalizeCampaignRow(row) {
+  const r = row && typeof row === 'object' ? row : {};
+  return {
+    id: String(r.id || ''),
+    name: String(r.name || ''),
+    status: String(r.status || 'UNKNOWN').toUpperCase(),
+    effectiveStatus: String(r.effective_status || 'UNKNOWN').toUpperCase(),
+    objective: String(r.objective || ''),
+    dailyBudgetMinor: r.daily_budget !== undefined ? Number(r.daily_budget) : null,
+    dailyBudget: minorToAmount(r.daily_budget),
+    lifetimeBudgetMinor: r.lifetime_budget !== undefined ? Number(r.lifetime_budget) : null,
+    lifetimeBudget: minorToAmount(r.lifetime_budget),
+    budgetRemainingMinor: r.budget_remaining !== undefined ? Number(r.budget_remaining) : null,
+    budgetRemaining: minorToAmount(r.budget_remaining),
+    startTime: r.start_time || null,
+    stopTime: r.stop_time || null,
+    createdTime: r.created_time || null,
+    updatedTime: r.updated_time || null,
+  };
+}
+
+async function readCampaignState(
+  config,
+  { campaignName = 'Resumora_Launch_Meta_Conversions' } = {},
+  fetchImpl = fetch
+) {
+  const data = await graphGet(
+    config,
+    `${config.adAccountPath}/campaigns`,
+    {
+      fields:
+        'id,name,status,effective_status,objective,daily_budget,lifetime_budget,budget_remaining,start_time,stop_time,created_time,updated_time',
+      limit: 200,
+    },
+    fetchImpl
+  );
+  const rows = Array.isArray(data.data) ? data.data : [];
+  const campaigns = rows.map(normalizeCampaignRow).filter((c) => c.name === campaignName);
+  if (!campaigns.length) return { found: false, campaignName, campaign: null, matches: 0 };
+  return { found: true, campaignName, campaign: campaigns[0], matches: campaigns.length };
+}
+
+async function readCampaignSpend(
+  config,
+  { campaignId, nowMs = Date.now(), timeZone = 'America/Toronto', days = 30 } = {},
+  fetchImpl = fetch
+) {
+  if (!campaignId) throw new Error('Meta campaignId required for spend read');
+  const tz = timeZone || 'America/Toronto';
+  const todayKey = dateKeyInTimeZone(nowMs, tz);
+  const sinceKey = addDaysToDateKey(todayKey, -(Math.max(1, Number(days) || 30) - 1));
+  const data = await graphGet(
+    config,
+    `${campaignId}/insights`,
+    {
+      fields: 'spend,account_currency,date_start,date_stop',
+      time_range: JSON.stringify({ since: sinceKey, until: todayKey }),
+      time_increment: 1,
+      limit: 500,
+    },
+    fetchImpl
+  );
+  const rows = Array.isArray(data.data) ? data.data : [];
+  const byDate = {};
+  let accountCurrency = null;
+  for (const row of rows) {
+    const date = String(row.date_start || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    if (row.account_currency) accountCurrency = String(row.account_currency).toUpperCase();
+    const spend = Math.max(0, Number(row.spend) || 0);
+    byDate[date] = Math.round(((byDate[date] || 0) + spend) * 100) / 100;
+  }
+  const dates = Object.keys(byDate).sort();
+  const latestReportDate = dates.length ? dates[dates.length - 1] : '';
+  const todayReported = Object.prototype.hasOwnProperty.call(byDate, todayKey);
+  const sumRange = (from) =>
+    Math.round(
+      Object.entries(byDate)
+        .filter(([d]) => d >= from && d <= todayKey)
+        .reduce((sum, [, value]) => sum + value, 0) * 100
+    ) / 100;
+  const monthStart = `${todayKey.slice(0, 7)}-01`;
+  const weekStart = addDaysToDateKey(todayKey, -6);
+  let staleHours = null;
+  if (latestReportDate) {
+    if (latestReportDate >= todayKey) staleHours = 0;
+    else {
+      const nextStart = zonedMidnightMs(addDaysToDateKey(latestReportDate, 1), tz);
+      staleHours = Math.max(0, Math.round(((nowMs - nextStart) / 3600000) * 10) / 10);
+    }
+  }
+  return {
+    campaignId,
+    timeZone: tz,
+    todayKey,
+    byDate,
+    accountCurrency,
+    todayReported,
+    todaySpend: todayReported ? byDate[todayKey] : null,
+    monthSpend: sumRange(monthStart),
+    last7Spend: sumRange(weekStart),
+    latestReportDate,
+    staleHours,
+    dataComplete: Boolean(latestReportDate) && staleHours !== null && staleHours <= 72,
+  };
+}
+
+async function mutateCampaignStatus(config, campaignId, status, { fetchImpl = fetch } = {}) {
+  const normalized = String(status || '').toUpperCase();
+  if (!['ACTIVE', 'PAUSED'].includes(normalized)) throw new Error('Invalid Meta campaign status');
+  return graphPost(config, campaignId, { status: normalized }, fetchImpl);
+}
+
+async function mutateCampaignBudget(
+  config,
+  campaignId,
+  { dailyBudget, lifetimeBudget, endTime } = {},
+  { fetchImpl = fetch } = {}
+) {
+  const body = {};
+  if (lifetimeBudget !== undefined && Number(lifetimeBudget) > 0) {
+    body.lifetime_budget = Math.round(Number(lifetimeBudget) * 100);
+  } else if (dailyBudget !== undefined && Number(dailyBudget) > 0) {
+    body.daily_budget = Math.round(Number(dailyBudget) * 100);
+  } else {
+    throw new Error('Valid Meta campaign budget required');
+  }
+  if (endTime) body.end_time = endTime;
+  return graphPost(config, campaignId, body, fetchImpl);
+}
+
+module.exports = {
+  DEFAULT_META_API_VERSION,
+  REQUIRED_ENV,
+  OPTIONAL_ENV,
+  getMetaAdsConfig,
+  safeMessage,
+  readAccountSnapshot,
+  readFundingDetails,
+  readMinimumBudgets,
+  listAdAccounts,
+  readCampaignState,
+  readCampaignSpend,
+  mutateCampaignStatus,
+  mutateCampaignBudget,
+  normalizeCampaignRow,
+};

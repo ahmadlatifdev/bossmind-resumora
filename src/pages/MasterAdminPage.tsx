@@ -28,6 +28,7 @@ import {
 import AdminHermesCommandChat from '../components/AdminHermesCommandChat';
 import AdminHarnessPanel from '../components/AdminHarness/AdminHarnessPanel';
 import GoogleAdsProtectionPanel from '../components/GoogleAdsProtectionPanel';
+import CentralAdvertisingFundPanel from '../components/CentralAdvertisingFundPanel';
 import { t, tFormat } from '../lib/i18n.js';
 
 const SELECTED_PROJECT_KEY = 'resumora_admin_selected_project';
@@ -1283,6 +1284,8 @@ export default function MasterAdminPage() {
           <p className="admin-master__lead">{t(lang, 'master.tasksEmpty')}</p>
         )}
       </section>
+
+      <CentralAdvertisingFundPanel password={password} ownerPassword={ownerPassword} />
 
       <GoogleAdsProtectionPanel password={password} ownerPassword={ownerPassword} />
 

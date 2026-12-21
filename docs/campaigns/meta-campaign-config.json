@@ -1,0 +1,176 @@
+{
+  "version": 1,
+  "account": {
+    "businessName": "Resumora",
+    "website": "https://resumora.net",
+    "currency": "CAD",
+    "geo": "CA",
+    "campaignName": "Resumora_Launch_Meta_Conversions",
+    "objective": "OUTCOME_SALES",
+    "conversionEvent": "PURCHASE",
+    "optimizationGoal": "OFFSITE_CONVERSIONS",
+    "billingEvent": "IMPRESSIONS",
+    "sharedBudget": true,
+    "campaignBudgetLevel": "CAMPAIGN",
+    "buyingType": "AUCTION",
+    "bidStrategy": "LOWEST_COST_WITHOUT_CAP",
+    "specialAdCategories": []
+  },
+  "policy": {
+    "fundingMode": "net20",
+    "revenueAllocationPct": 20,
+    "proposedMetaSharePct": 50,
+    "minDailyBudgetCad": 5,
+    "maxInitialDepositCad": 10,
+    "oneTimeStartupFunding": true,
+    "fixedLifetimeSpendLimit": true,
+    "endDateRequired": true,
+    "ownerApprovalRequired": true,
+    "autoRenew": false,
+    "autoRecharge": false,
+    "personalFundingIsBusinessRevenue": false,
+    "placementsList": [
+      "facebook_feed",
+      "facebook_story",
+      "facebook_reels",
+      "instagram_feed",
+      "instagram_story",
+      "instagram_reels"
+    ]
+  },
+  "audience": {
+    "countries": ["CA"],
+    "ageMin": 22,
+    "ageMax": 54,
+    "languages": ["EN", "FR", "ES"]
+  },
+  "adset": {
+    "name": "Canada_EN_FR_ES_Sales_Purchase",
+    "status": "PAUSED",
+    "optimizationGoal": "OFFSITE_CONVERSIONS",
+    "billingEvent": "IMPRESSIONS",
+    "destinationType": "WEBSITE",
+    "promotedObject": {
+      "customEventType": "PURCHASE",
+      "pixelIdEnv": "VITE_META_PIXEL_ID"
+    },
+    "placements": {
+      "facebook": ["feed", "story", "reels"],
+      "instagram": ["feed", "story", "reels"]
+    },
+    "languages": ["EN", "FR", "ES"]
+  },
+  "ads": [
+    {
+      "id": "meta-en",
+      "language": "EN",
+      "status": "PAUSED",
+      "primaryText": "Your resume should not look like a copy of the job posting. Resumora tailors it to each job in 3 steps - ATS-safe, EN/FR/ES. Launch offer: 20% off the first 20 with code LAUNCH20.",
+      "headline": "Tailor your resume, not copy it",
+      "description": "ATS-safe tailored resumes in EN/FR/ES. One-time pricing, secure checkout.",
+      "callToAction": "SHOP_NOW",
+      "destination": "https://resumora.net/pricing?utm_source=meta&utm_medium=paid&utm_campaign=launch_first20&utm_content=meta_en",
+      "assets": {
+        "verticalVideo": {
+          "path": "public/reels/tailor-en.mp4",
+          "publicUrl": "https://resumora.net/reels/tailor-en.mp4",
+          "format": "9:16",
+          "width": 1080,
+          "height": 1920,
+          "durationSeconds": 51.7,
+          "concept": "short_vertical_resume_demonstration"
+        },
+        "beforeAfterSquare": {
+          "path": "public/meta-ads/before-after-en.png",
+          "publicUrl": "https://resumora.net/meta-ads/before-after-en.png",
+          "format": "1:1",
+          "width": 1080,
+          "height": 1080,
+          "concept": "before_after_resume_presentation"
+        },
+        "beforeAfterVertical": {
+          "path": "public/meta-ads/before-after-story-en.png",
+          "publicUrl": "https://resumora.net/meta-ads/before-after-story-en.png",
+          "format": "9:16",
+          "width": 1080,
+          "height": 1920,
+          "concept": "before_after_resume_story"
+        }
+      }
+    },
+    {
+      "id": "meta-fr",
+      "language": "FR",
+      "status": "PAUSED",
+      "primaryText": "Votre CV ne devrait pas ressembler à l'offre. Resumora l'adapte en 3 étapes (ATS, FR/EN/ES). -20 % pour les 20 premiers — code LAUNCH20.",
+      "headline": "Adaptez votre CV, sans copier",
+      "description": "CV adaptés et compatibles ATS en FR/EN/ES. Paiement unique, sans abonnement.",
+      "callToAction": "SHOP_NOW",
+      "destination": "https://resumora.net/pricing?utm_source=meta&utm_medium=paid&utm_campaign=launch_first20&utm_content=meta_fr",
+      "assets": {
+        "verticalVideo": {
+          "path": "public/reels/tailor-fr.mp4",
+          "publicUrl": "https://resumora.net/reels/tailor-fr.mp4",
+          "format": "9:16",
+          "width": 1080,
+          "height": 1920,
+          "durationSeconds": 49.1,
+          "concept": "short_vertical_resume_demonstration"
+        },
+        "beforeAfterSquare": {
+          "path": "public/meta-ads/before-after-fr.png",
+          "publicUrl": "https://resumora.net/meta-ads/before-after-fr.png",
+          "format": "1:1",
+          "width": 1080,
+          "height": 1080,
+          "concept": "before_after_resume_presentation"
+        },
+        "beforeAfterVertical": {
+          "path": "public/meta-ads/before-after-story-fr.png",
+          "publicUrl": "https://resumora.net/meta-ads/before-after-story-fr.png",
+          "format": "9:16",
+          "width": 1080,
+          "height": 1920,
+          "concept": "before_after_resume_story"
+        }
+      }
+    },
+    {
+      "id": "meta-es",
+      "language": "ES",
+      "status": "PAUSED",
+      "primaryText": "Tu CV no debería parecer la oferta. Resumora lo adapta en 3 pasos (ATS, ES/EN/FR). -20 % para los primeros 20 — código LAUNCH20.",
+      "headline": "Adapta tu CV, sin copiarlo",
+      "description": "CV adaptados y compatibles con ATS en ES/EN/FR. Pago único, sin suscripción.",
+      "callToAction": "SHOP_NOW",
+      "destination": "https://resumora.net/pricing?utm_source=meta&utm_medium=paid&utm_campaign=launch_first20&utm_content=meta_es",
+      "assets": {
+        "verticalVideo": {
+          "path": "public/reels/tailor-es.mp4",
+          "publicUrl": "https://resumora.net/reels/tailor-es.mp4",
+          "format": "9:16",
+          "width": 1080,
+          "height": 1920,
+          "durationSeconds": 62.1,
+          "concept": "short_vertical_resume_demonstration"
+        },
+        "beforeAfterSquare": {
+          "path": "public/meta-ads/before-after-es.png",
+          "publicUrl": "https://resumora.net/meta-ads/before-after-es.png",
+          "format": "1:1",
+          "width": 1080,
+          "height": 1080,
+          "concept": "before_after_resume_presentation"
+        },
+        "beforeAfterVertical": {
+          "path": "public/meta-ads/before-after-story-es.png",
+          "publicUrl": "https://resumora.net/meta-ads/before-after-story-es.png",
+          "format": "9:16",
+          "width": 1080,
+          "height": 1920,
+          "concept": "before_after_resume_story"
+        }
+      }
+    }
+  ]
+}

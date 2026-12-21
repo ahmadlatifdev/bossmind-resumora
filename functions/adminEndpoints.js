@@ -67,6 +67,7 @@ const {
   verifyAndRecordGooglePause,
   CENTRAL_DOC,
 } = require('./lib/advertisingFund');
+const { forwardVerifiedPurchaseToMetaCapi } = require('./lib/metaCapi');
 
 const geminiApiKey = defineSecret('GEMINI_API_KEY');
 const adminRefundPassword = defineSecret('ADMIN_REFUND_PASSWORD');
@@ -843,15 +844,13 @@ function registerAdminEndpoints(exportsObj) {
           success: true,
         })
       );
-      res
-        .status(200)
-        .json({
-          ok: true,
-          action,
-          safetyControl: result,
-          state: sync.state || null,
-          skipped: sync.skipped || null,
-        });
+      res.status(200).json({
+        ok: true,
+        action,
+        safetyControl: result,
+        state: sync.state || null,
+        skipped: sync.skipped || null,
+      });
     } catch (err) {
       const code = err.statusCode || 500;
       res.status(code).json({ error: err.message || 'Advertising fund control failed' });
@@ -2243,11 +2242,19 @@ function registerAdminEndpoints(exportsObj) {
     },
     async (event) => {
       try {
+        const sessionId = event.params && event.params.sessionId ? event.params.sessionId : '';
         await syncCentralAdvertisingFund({
           db,
-          trigger: `revenue_ledger:${event.params && event.params.sessionId ? event.params.sessionId : 'unknown'}`,
+          trigger: `revenue_ledger:${sessionId || 'unknown'}`,
         });
         await verifyAndRecordGooglePause({ db });
+        if (sessionId) {
+          try {
+            await forwardVerifiedPurchaseToMetaCapi({ db, sessionId });
+          } catch {
+            /* best effort; consent + configuration required inside helper */
+          }
+        }
       } catch (err) {
         console.error(
           '[advertisingFund] revenue trigger failed',

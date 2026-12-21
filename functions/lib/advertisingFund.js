@@ -6,7 +6,13 @@
  */
 'use strict';
 
-const { budgetStatus, round2, convertUsdToCad } = require('./adsGuardrail');
+const {
+  budgetStatus,
+  round2,
+  convertUsdToCad,
+  convertCadToUsd,
+  CHANNELS,
+} = require('./adsGuardrail');
 const {
   isGlobalSafetyHoldActive,
   isPlatformStopped,
@@ -18,6 +24,20 @@ const {
   recordPlatformPauseVerification,
 } = require('./adSafetyLock');
 const { syncGoogleAdsProtection, safeError } = require('./googleAdsController');
+const metaAdsClient = require('./metaAdsClient');
+const metaAdsController = require('./metaAdsController');
+const {
+  META_CAMPAIGN_NAME,
+  META_OBJECTIVE,
+  META_CONVERSION_EVENT,
+  META_OPTIMIZATION_GOAL,
+  META_PLACEMENTS,
+} = require('./metaCampaign');
+const { evaluateStartupFunding, MAX_INITIAL_META_DEPOSIT_CAD } = require('./metaStartupFunding');
+const { simulateProposedAllocation, ACTIVE_DEFAULT_SPLIT } = require('./advertisingAllocation');
+const { computeAdvertisingPerformance } = require('./advertisingPerformance');
+const { evaluateCampaignOperatingRule } = require('./advertisingOperations');
+const { assessGoogleDisplayPfcEligibility } = require('./googleDisplayPfc');
 
 const CENTRAL_DOC = 'central_ad_fund';
 const COLLECTION = 'ads_guardrails';
@@ -86,6 +106,13 @@ function conversionTrackingVerified(env = process.env, accounting = {}) {
   );
 }
 
+function resolveFxRate({ googleLive, fxUsdCad }) {
+  const fromGoogle = Number(googleLive && googleLive.finance && googleLive.finance.usdCadRate);
+  if (Number.isFinite(fromGoogle) && fromGoogle > 0) return fromGoogle;
+  const provided = Number(fxUsdCad);
+  return Number.isFinite(provided) && provided > 0 ? provided : 0;
+}
+
 function computeCentralFund({
   guard,
   accounting = {},
@@ -93,9 +120,13 @@ function computeCentralFund({
   platforms = [],
   safetyControl = null,
   nowMs = Date.now(),
+  fxUsdCad = 0,
+  performance = null,
+  startupFunding = null,
 }) {
   const holdActive = isGlobalSafetyHoldActive(safetyControl);
   const globalStop = Boolean(safetyControl && safetyControl.globalEmergencyStop === true);
+  const fxRate = resolveFxRate({ googleLive, fxUsdCad });
   const eligibleRevenueUsd = Math.max(0, Number(guard.monthlyNetUsd) || 0);
   const totalAllowanceUsd = round2(Math.max(0, Number(guard.monthlyCap) || 0));
   const reservePct = 0.28; // 15% safety + 13% tax reserve default
@@ -106,7 +137,13 @@ function computeCentralFund({
         ? Number(googleLive.finance.unreportedReserveCad) || 0
         : 0)
   );
-  const monthlySpendUsd = round2(Math.max(0, Number(accounting.monthSpendCad) || 0));
+  const spendCandidate =
+    performance && performance.totals && Number.isFinite(Number(performance.totals.spendingUsd))
+      ? Number(performance.totals.spendingUsd)
+      : Number.isFinite(Number(guard.monthlySpendUsd))
+        ? Number(guard.monthlySpendUsd)
+        : Number(accounting.monthSpendCad) || 0;
+  const monthlySpendUsd = round2(Math.max(0, spendCandidate));
   const availableFundsUsd = round2(
     Math.max(0, totalAllowanceUsd - monthlySpendUsd - outstandingLiabilitiesUsd - reserveUsd)
   );
@@ -117,21 +154,29 @@ function computeCentralFund({
     Number.isFinite(Number(googleLive.finance.googleAuthorizedDailyBudgetCad))
       ? Number(googleLive.finance.googleAuthorizedDailyBudgetCad)
       : 0;
+  const conversionRate = fxRate > 0 ? fxRate : 0;
+  const toCad = (usd) => (conversionRate > 0 ? convertUsdToCad(usd, conversionRate) : null);
   return {
     currency: 'CAD',
     reportingCurrency: 'USD',
     generatedAt: new Date(nowMs).toISOString(),
+    fxUsdCad: conversionRate > 0 ? conversionRate : null,
     confirmedEligibleRevenueUsd: eligibleRevenueUsd,
+    confirmedEligibleRevenueCad: toCad(eligibleRevenueUsd),
+    confirmedPurchases: performance && performance.totals ? performance.totals.purchases : 0,
+    confirmedPurchaseRevenueUsd:
+      performance && performance.totals ? performance.totals.confirmedRevenueUsd : 0,
     totalAdvertisingAllowanceUsd: totalAllowanceUsd,
-    totalAdvertisingAllowanceCad:
-      (googleLive && googleLive.finance && Number(googleLive.finance.usdCadRate)) > 0
-        ? convertUsdToCad(totalAllowanceUsd, googleLive.finance.usdCadRate)
-        : null,
+    totalAdvertisingAllowanceCad: toCad(totalAllowanceUsd),
     reservePct,
     reservedFundsUsd: reserveUsd,
+    reservedFundsCad: toCad(reserveUsd),
     outstandingLiabilitiesUsd,
+    outstandingLiabilitiesCad: toCad(outstandingLiabilitiesUsd),
     monthlySpendUsd,
+    monthlySpendCad: toCad(monthlySpendUsd),
     availableFundsUsd,
+    availableFundsCad: toCad(availableFundsUsd),
     sharedChannelAllocationsUsd: {
       google: Math.max(0, Number(sharedChannels.google) || 0),
       meta: Math.max(0, Number(sharedChannels.meta) || 0),
@@ -144,6 +189,13 @@ function computeCentralFund({
       Boolean(
         googleLive && googleLive.finance && Number(googleLive.finance.promoCreditAvailableCad) > 0
       ),
+    startupFundingProposedMaxCad: MAX_INITIAL_META_DEPOSIT_CAD,
+    startupFundingAvailableCad:
+      startupFunding && startupFunding.active === true
+        ? Number(startupFunding.availableCad) || 0
+        : 0,
+    startupFundingIsBusinessRevenue: false,
+    personalFundingIsBusinessRevenue: false,
     safetyHoldActive: holdActive,
     safetyHold: holdActive
       ? safetyControl.safetyHold || safetyControl.holdType || 'SETUP_SAFETY_HOLD'
@@ -154,19 +206,124 @@ function computeCentralFund({
   };
 }
 
-function buildPlatformStates({
+function buildExtendedPlatformMetrics({
+  p,
   guard,
   accounting,
   googleLive,
+  safetyControl,
+  performance,
+  startupFunding,
+  fxRate,
+}) {
+  const channel = p.channel;
+  const activeSplit = guard.channelSplit || ACTIVE_DEFAULT_SPLIT;
+  const share = Math.max(0, Number(activeSplit[channel]) || 0);
+  const totalAllowanceUsd = Math.max(0, Number(guard.monthlyCap) || 0);
+  const reserveUsd = round2(totalAllowanceUsd * 0.28);
+  const perf =
+    performance && performance.byPlatform ? performance.byPlatform[channel] || null : null;
+  const dailyAllocationUsd = Math.max(0, Number(guard.channels && guard.channels[channel]) || 0);
+  const startupAvailableCad =
+    p.id === 'meta_ads' && startupFunding && startupFunding.active === true
+      ? Math.max(0, Number(startupFunding.availableCad) || 0)
+      : 0;
+  const startupAvailableUsd =
+    startupAvailableCad > 0 && fxRate > 0
+      ? round2(convertCadToUsd(startupAvailableCad, fxRate))
+      : 0;
+  const toCad = (usd) => (fxRate > 0 ? convertUsdToCad(usd, fxRate) : null);
+  const availableAdvertisingBalanceUsd = round2(dailyAllocationUsd + startupAvailableUsd);
+  const remainingFundsUsd = round2(
+    Math.max(0, dailyAllocationUsd - (Number(perf && perf.spendingTodayUsd) || 0))
+  );
+  const automatic20AllocationUsd = round2(totalAllowanceUsd * share);
+  const reservedBudgetUsd = round2(reserveUsd * share);
+  const confirmedRevenueUsd = Number(perf && perf.confirmedRevenueUsd) || 0;
+  const netRevenueUsd = Number(perf && perf.netRevenueBeforeAdsUsd) || 0;
+  const spendingMonthUsd = Number(perf && perf.spendingUsd) || 0;
+  const spendingTodayUsd = Number(perf && perf.spendingTodayUsd) || 0;
+  const netProfitAfterAdsUsd =
+    perf && Number.isFinite(Number(perf.netProfitAfterAdsUsd))
+      ? Number(perf.netProfitAfterAdsUsd)
+      : round2(netRevenueUsd - spendingMonthUsd);
+  return {
+    allocationSharePct: share,
+    total20AllowanceUsd: totalAllowanceUsd,
+    total20AllowanceCad: toCad(totalAllowanceUsd),
+    automatic20AllocationUsd,
+    automatic20AllocationCad: toCad(automatic20AllocationUsd),
+    reservedBudgetUsd,
+    reservedBudgetCad: toCad(reservedBudgetUsd),
+    availableAdvertisingBalanceUsd,
+    availableAdvertisingBalanceCad: toCad(availableAdvertisingBalanceUsd),
+    remainingFundsUsd,
+    remainingFundsCad: toCad(remainingFundsUsd),
+    confirmedRevenueUsd,
+    confirmedRevenueCad: toCad(confirmedRevenueUsd),
+    netRevenueBeforeAdsUsd: netRevenueUsd,
+    netRevenueBeforeAdsCad: toCad(netRevenueUsd),
+    actualExpenditureTodayUsd: spendingTodayUsd,
+    actualExpenditureTodayCad: toCad(spendingTodayUsd),
+    actualExpenditureMonthUsd: spendingMonthUsd,
+    actualExpenditureMonthCad: toCad(spendingMonthUsd),
+    purchases: Number(perf && perf.purchases) || 0,
+    cpaUsd: perf ? (perf.cpaUsd ?? null) : null,
+    cpaCad: perf ? (perf.cpaCad ?? null) : null,
+    roas: perf ? (perf.roas ?? null) : null,
+    advertisingProfitability: perf ? perf.advertisingProfitability : 'NO_SPEND',
+    netProfitAfterAdsUsd,
+    netProfitAfterAdsCad: toCad(netProfitAfterAdsUsd),
+    performance: perf,
+    performancePeriod: performance
+      ? {
+          period: 'month_to_date',
+          currency: 'USD',
+          reportingCurrency: 'CAD',
+          fxUsdCad: performance.fxUsdCad,
+        }
+      : null,
+    startupFundingAvailableCad: p.id === 'meta_ads' ? startupAvailableCad : 0,
+    emergencyStop: {
+      platformStopped: isPlatformStopped(safetyControl, p.id),
+      globalEmergencyStop: Boolean(
+        safetyControl &&
+        (safetyControl.globalEmergencyStop === true || safetyControl.ownerEmergencyStop === true)
+      ),
+      ownerConfirmedPaused: isPlatformOwnerPaused(safetyControl, p.id),
+    },
+    currencyDisplay: {
+      localCurrency: p.currency || 'CAD',
+      reportingCurrency: 'USD',
+      fxUsdCad: fxRate > 0 ? fxRate : null,
+    },
+  };
+}
+
+function buildPlatformStates({
+  guard,
+  accounting = {},
+  googleLive = null,
   platforms,
   safetyControl,
   conversionVerified,
+  metaConversionVerified = conversionVerified,
+  metaLive = null,
+  startupFunding = null,
+  performance = null,
+  googlePfc = null,
+  fxUsdCad = 0,
 }) {
   const holdActive = isGlobalSafetyHoldActive(safetyControl);
   const channels = guard.channels || {};
+  const fxRate = resolveFxRate({ googleLive, fxUsdCad });
   return platforms.map((p) => {
     const platformStopped = isPlatformStopped(safetyControl, p.id);
-    const stopped = holdActive || platformStopped;
+    const globalStop = Boolean(
+      safetyControl &&
+      (safetyControl.globalEmergencyStop === true || safetyControl.ownerEmergencyStop === true)
+    );
+    const stopped = holdActive || platformStopped || globalStop;
     const ownerPaused = isPlatformOwnerPaused(safetyControl, p.id);
     const pauseEntry =
       safetyControl && safetyControl.platformPauseStatus
@@ -175,10 +332,23 @@ function buildPlatformStates({
     const pauseVerified = Boolean(pauseEntry && pauseEntry.verifiedPaused === true);
     const ownerConfirmedPaused =
       ownerPaused || Boolean(pauseEntry && pauseEntry.ownerConfirmedPaused === true);
+    const metrics = buildExtendedPlatformMetrics({
+      p,
+      guard,
+      accounting,
+      googleLive,
+      safetyControl,
+      performance,
+      startupFunding,
+      fxRate,
+    });
+
     if (p.id === 'google_ads') {
       const campaignStatus = googleLive && googleLive.campaign ? googleLive.campaign.status : null;
       const liveStatus = campaignStatus || (ownerPaused ? 'OWNER_CONFIRMED_PAUSED' : 'UNKNOWN');
-      const connected = googleLive && googleLive.connectionStatus === 'CONNECTED_AND_VERIFIED';
+      const connected = Boolean(
+        googleLive && googleLive.connectionStatus === 'CONNECTED_AND_VERIFIED'
+      );
       const protection =
         googleLive && googleLive.protectionStatus ? googleLive.protectionStatus : 'UNVERIFIED';
       const authorizedCad =
@@ -192,7 +362,7 @@ function buildPlatformStates({
         name: p.name,
         priority: p.priority,
         sharedGroup: p.sharedGroup,
-        connected: Boolean(connected),
+        connected,
         connectionStatus:
           googleLive && googleLive.connectionStatus
             ? googleLive.connectionStatus
@@ -200,7 +370,7 @@ function buildPlatformStates({
               ? 'NOT_SYNCHRONIZED'
               : 'NOT_CONFIGURED',
         protectionStatus: protection,
-        authorizedDailyBudgetCad: stopped ? 0 : authorizedCad,
+        authorizedDailyBudgetCad: stopped || ownerConfirmedPaused ? 0 : authorizedCad,
         sharedAllocationUsd: Math.max(0, Number(channels.google) || 0),
         actualSpendTodayCad:
           googleLive && googleLive.finance ? googleLive.finance.actualSpendTodayCad : null,
@@ -230,28 +400,136 @@ function buildPlatformStates({
             ? googleLive.conversionActions
             : [],
         billingInfo: googleLive && googleLive.billingInfo ? googleLive.billingInfo : null,
+        startupFunding: null,
+        googlePayForConversionsEligibility: googlePfc || null,
         autoActivationStatus: stopped
           ? `BLOCKED:${holdActive ? 'SETUP_SAFETY_HOLD' : platformStopped ? 'PLATFORM_STOP' : 'OWNER_CONFIRMED_PAUSED'}`
           : ownerPaused
             ? 'BLOCKED:OWNER_CONFIRMED_PAUSED'
-            : connected && conversionVerified && authorizedCad > 0
-              ? 'ELIGIBLE_PROTECTED'
-              : 'PAUSED_OR_BLOCKED',
+            : metrics.performance && metrics.performance.pauseRecommended
+              ? 'BLOCKED:PERFORMANCE_SUSPENDED'
+              : connected && conversionVerified && authorizedCad > 0
+                ? 'ELIGIBLE_PROTECTED'
+                : 'PAUSED_OR_BLOCKED',
         suspensionReason: holdActive
           ? 'SETUP_SAFETY_HOLD'
           : ownerPaused
             ? 'owner_confirmed_paused'
-            : googleLive && googleLive.pauseReason
-              ? googleLive.pauseReason
-              : p.configured
-                ? 'protection_not_verified'
-                : 'credentials_missing',
+            : metrics.performance && metrics.performance.pauseRecommended
+              ? 'performance_suspended'
+              : googleLive && googleLive.pauseReason
+                ? googleLive.pauseReason
+                : p.configured
+                  ? 'protection_not_verified'
+                  : 'credentials_missing',
         lastSyncAt: googleLive ? googleLive.lastSyncAt || null : null,
         lastSuccessSyncAt: googleLive ? googleLive.lastSuccessSyncAt || null : null,
         conversionVerified: conversionVerified === true,
         warnings: googleLive && Array.isArray(googleLive.warnings) ? googleLive.warnings : [],
+        ...metrics,
       };
     }
+
+    if (p.id === 'meta_ads') {
+      const configuredMeta =
+        p.configured ||
+        Boolean(
+          metaLive && metaLive.connectionStatus && metaLive.connectionStatus !== 'NOT_CONFIGURED'
+        );
+      const metaConnected = Boolean(
+        metaLive && metaLive.connectionStatus === 'CONNECTED_AND_VERIFIED'
+      );
+      const metaCampaignStatus = metaLive && metaLive.campaign ? metaLive.campaign.status : null;
+      const deliveryStatus =
+        metaCampaignStatus || (ownerPaused ? 'OWNER_CONFIRMED_PAUSED' : 'UNVERIFIED');
+      const protectionStatus =
+        metaLive && metaLive.protectionStatus ? metaLive.protectionStatus : 'UNVERIFIED';
+      const authorizedUsd =
+        stopped || ownerPaused ? 0 : configuredMeta ? Math.max(0, Number(channels.meta) || 0) : 0;
+      const authorizedCad =
+        authorizedUsd > 0 && fxRate > 0 ? convertUsdToCad(authorizedUsd, fxRate) : 0;
+      let autoActivationStatus;
+      if (stopped) {
+        autoActivationStatus = `BLOCKED:${
+          holdActive
+            ? 'SETUP_SAFETY_HOLD'
+            : globalStop
+              ? 'GLOBAL_EMERGENCY_STOP'
+              : platformStopped
+                ? 'PLATFORM_STOP'
+                : 'OWNER_CONFIRMED_PAUSED'
+        }`;
+      } else if (ownerPaused) autoActivationStatus = 'BLOCKED:OWNER_CONFIRMED_PAUSED';
+      else if (metrics.performance && metrics.performance.pauseRecommended) {
+        autoActivationStatus = 'BLOCKED:PERFORMANCE_SUSPENDED';
+      } else if (!configuredMeta) autoActivationStatus = 'DISABLED_ZERO_SPENDING';
+      else if (metaConnected && metaConversionVerified && authorizedUsd > 0) {
+        autoActivationStatus = 'ELIGIBLE_PROTECTED';
+      } else autoActivationStatus = 'PAUSED_OR_BLOCKED';
+      let suspensionReason;
+      if (holdActive) suspensionReason = 'SETUP_SAFETY_HOLD';
+      else if (ownerPaused) suspensionReason = 'owner_confirmed_paused';
+      else if (platformStopped || globalStop) suspensionReason = 'owner_manual_stop';
+      else if (metrics.performance && metrics.performance.pauseRecommended) {
+        suspensionReason = 'performance_suspended';
+      } else if (metaLive && metaLive.pauseReason) suspensionReason = metaLive.pauseReason;
+      else if (p.configured) suspensionReason = 'protection_not_verified';
+      else suspensionReason = `credentials_missing:${p.missing.join(',')}`;
+      return {
+        id: p.id,
+        name: p.name,
+        priority: p.priority,
+        sharedGroup: p.sharedGroup,
+        connected: metaConnected,
+        connectionStatus:
+          metaLive && metaLive.connectionStatus
+            ? metaLive.connectionStatus
+            : p.configured
+              ? 'NOT_SYNCHRONIZED'
+              : 'NOT_CONFIGURED',
+        protectionStatus,
+        authorizedDailyBudgetUsd: authorizedUsd,
+        authorizedDailyBudgetCad: authorizedCad,
+        sharedAllocationUsd: Math.max(0, Number(channels.meta) || 0),
+        actualSpendTodayCad: metrics.actualExpenditureTodayCad,
+        actualSpendMonthCad: metrics.actualExpenditureMonthCad,
+        outstandingLiabilitiesCad: 0,
+        promoCreditAvailableCad: 0,
+        promoCreditStatus: 'unverified',
+        campaign: metaLive && metaLive.campaign ? metaLive.campaign : null,
+        deliveryStatus,
+        ownerConfirmedPaused,
+        pendingIndependentVerification: ownerConfirmedPaused && !pauseVerified,
+        pauseVerificationStatus: pauseVerified
+          ? 'PAUSED_VERIFIED'
+          : ownerConfirmedPaused
+            ? 'OWNER_CONFIRMED_PAUSED'
+            : pauseEntry && pauseEntry.status
+              ? pauseEntry.status
+              : 'UNVERIFIED — MAY STILL SPEND',
+        ownerPauseNote: pauseEntry ? pauseEntry.note || '' : '',
+        ownerConfirmedAt: pauseEntry ? pauseEntry.ownerConfirmedAt || null : null,
+        conversionActions: [],
+        metaPixelConfigured: Boolean(metaLive && metaLive.metaPixelConfigured === true),
+        billingInfo: metaLive && metaLive.account ? metaLive.account : null,
+        startupFunding: startupFunding || null,
+        googlePayForConversionsEligibility: null,
+        autoActivationStatus,
+        suspensionReason,
+        lastSyncAt: metaLive ? metaLive.lastSyncAt || null : null,
+        lastSuccessSyncAt: metaLive ? metaLive.lastSuccessSyncAt || null : null,
+        conversionVerified: metaConversionVerified === true,
+        warnings:
+          metaLive && Array.isArray(metaLive.warnings) && metaLive.warnings.length
+            ? metaLive.warnings
+            : p.configured
+              ? []
+              : [`Missing credentials: ${p.missing.join(', ')}`],
+        ...metrics,
+      };
+    }
+
+    const channelKey = p.channel;
     return {
       id: p.id,
       name: p.name,
@@ -261,9 +539,9 @@ function buildPlatformStates({
       connectionStatus: p.configured ? 'CONFIGURED_NOT_SYNCED' : 'NOT_CONFIGURED',
       protectionStatus: 'UNVERIFIED',
       authorizedDailyBudgetCad: 0,
-      sharedAllocationUsd: Math.max(0, Number(channels[p.channel]) || 0),
-      actualSpendTodayCad: null,
-      actualSpendMonthCad: null,
+      sharedAllocationUsd: Math.max(0, Number(channels[channelKey]) || 0),
+      actualSpendTodayCad: metrics.actualExpenditureTodayCad,
+      actualSpendMonthCad: metrics.actualExpenditureMonthCad,
       outstandingLiabilitiesCad: 0,
       promoCreditAvailableCad: 0,
       promoCreditStatus: 'unverified',
@@ -280,6 +558,8 @@ function buildPlatformStates({
       ownerConfirmedAt: pauseEntry ? pauseEntry.ownerConfirmedAt || null : null,
       conversionActions: [],
       billingInfo: null,
+      startupFunding: null,
+      googlePayForConversionsEligibility: null,
       autoActivationStatus: 'DISABLED_ZERO_SPENDING',
       suspensionReason: p.configured
         ? 'ad_controller_not_verified'
@@ -288,6 +568,7 @@ function buildPlatformStates({
       lastSuccessSyncAt: null,
       conversionVerified: conversionVerified === true,
       warnings: p.configured ? [] : [`Missing credentials: ${p.missing.join(', ')}`],
+      ...metrics,
     };
   });
 }
@@ -301,6 +582,8 @@ function evaluateAutomaticActivation({
   fundingConfirmed = true,
   apiVerified = true,
   minBudgetSatisfied = true,
+  performance = null,
+  startupFunding = null,
 }) {
   const reasons = [];
   if (isGlobalSafetyHoldActive(safetyControl)) reasons.push('SETUP_SAFETY_HOLD');
@@ -313,15 +596,21 @@ function evaluateAutomaticActivation({
   ) {
     reasons.push('OWNER_CONFIRMED_PAUSED');
   }
-  if (!fundingConfirmed || fund.confirmedEligibleRevenueUsd <= 0)
+  if (performance && performance.pauseRecommended === true) reasons.push('PERFORMANCE_SUSPENDED');
+  const startupActive = Boolean(
+    startupFunding && startupFunding.active === true && startupFunding.ownerApproved === true
+  );
+  if (!startupActive && (!fundingConfirmed || fund.confirmedEligibleRevenueUsd <= 0))
     reasons.push('FUNDING_UNCONFIRMED');
   if (!platformState.connected || !apiVerified) reasons.push('PROTECTION_DISCONNECTED');
   if (!conversionVerified) reasons.push('CONVERSION_TRACKING_NOT_VERIFIED');
   if (!campaignApproved) reasons.push('CAMPAIGN_NOT_APPROVED');
   if (!minBudgetSatisfied) reasons.push('MIN_BUDGET_NOT_SATISFIED');
   if (
+    !startupActive &&
     Number(platformState.authorizedDailyBudgetCad) <= 0 &&
-    Number(fund.googleAuthorizedDailyBudgetCad) <= 0
+    Number(fund.googleAuthorizedDailyBudgetCad) <= 0 &&
+    Number(platformState.authorizedDailyBudgetUsd) <= 0
   ) {
     reasons.push('INSUFFICIENT_FUNDING');
   }
@@ -342,17 +631,39 @@ function watchdogEvaluate({ central, googleLive, nowMs = Date.now(), maxAgeMs = 
   return { healthy: warnings.length === 0, warnings };
 }
 
+function aggregateMonthSpend(days, monthKey, todayKey) {
+  const spendByPlatform = { google: 0, meta: 0, linkedin: 0, tiktok: 0 };
+  const spendTodayByPlatform = { google: 0, meta: 0, linkedin: 0, tiktok: 0 };
+  for (const day of Array.isArray(days) ? days : []) {
+    const date = String(day.date || '');
+    if (!date.startsWith(monthKey)) continue;
+    const byChannel =
+      day.spendByChannel && typeof day.spendByChannel === 'object' ? day.spendByChannel : {};
+    for (const channel of CHANNELS) {
+      const amount = Math.max(0, Number(byChannel[channel]) || 0);
+      spendByPlatform[channel] = round2(spendByPlatform[channel] + amount);
+      if (date === todayKey) {
+        spendTodayByPlatform[channel] = round2(spendTodayByPlatform[channel] + amount);
+      }
+    }
+  }
+  return { spendByPlatform, spendTodayByPlatform };
+}
+
 async function syncCentralAdvertisingFund({
   db,
   env = process.env,
   nowMs = Date.now(),
   trigger = 'manual',
   notify,
+  metaClient = metaAdsClient,
+  metaController = metaAdsController,
 } = {}) {
   if (!db) throw new Error('Firestore db required');
   const { FieldValue } = require('firebase-admin/firestore');
   const { logAudit } = require('./auditLog');
   const asOf = new Date(nowMs).toISOString().slice(0, 10);
+  const monthKey = asOf.slice(0, 7);
   const collection = db.collection(COLLECTION);
 
   // Run Google Ads protection controller (fail-closed, respects safety hold).
@@ -363,22 +674,259 @@ async function syncCentralAdvertisingFund({
     googleSync = { ok: false, error: safeError(err) };
   }
 
-  const [settingsSnap, daysSnap, accountingSnap, safetyControl, googleLiveSnap] = await Promise.all(
-    [
-      collection.doc('settings').get(),
-      collection.where('date', '<=', asOf).orderBy('date', 'desc').limit(31).get(),
-      collection.doc('google_ads_accounting').get(),
-      getSafetyControl(db),
-      collection.doc('google_ads_live_state').get(),
-    ]
-  );
+  const [
+    settingsSnap,
+    daysSnap,
+    accountingSnap,
+    safetyControl,
+    googleLiveSnap,
+    previousMetaLiveSnap,
+    startupSnap,
+    metaControlSnap,
+  ] = await Promise.all([
+    collection.doc('settings').get(),
+    collection.where('date', '<=', asOf).orderBy('date', 'desc').limit(31).get(),
+    collection.doc('google_ads_accounting').get(),
+    getSafetyControl(db),
+    collection.doc('google_ads_live_state').get(),
+    collection.doc('meta_ads_live_state').get(),
+    collection.doc('meta_startup_funding').get(),
+    collection.doc('meta_ads_control').get(),
+  ]);
   const settings = settingsSnap.exists ? settingsSnap.data() || {} : {};
   const days = daysSnap.docs.map((d) => d.data());
   const accounting = accountingSnap.exists ? accountingSnap.data() || {} : {};
   const googleLive = googleLiveSnap.exists ? googleLiveSnap.data() || null : null;
+  const previousMetaLive = previousMetaLiveSnap.exists ? previousMetaLiveSnap.data() || null : null;
+  const startupDoc = startupSnap.exists ? startupSnap.data() || {} : {};
+  const metaControl = metaControlSnap.exists ? metaControlSnap.data() || {} : {};
+
   const guard = budgetStatus(settings, days, asOf);
   const platforms = discoverPlatforms(env);
   const conversionVerified = conversionTrackingVerified(env, accounting);
+  const metaConversionVerified = Boolean(
+    String(env.VITE_META_PIXEL_ID || env.META_PIXEL_ID || '').trim() &&
+    String(env.VITE_GA_MEASUREMENT_ID || '').trim() &&
+    (accounting.metaPixelConfigured === true ||
+      accounting.metaConversionTrackingVerified === true ||
+      conversionVerified)
+  );
+
+  let fxUsdCad = resolveFxRate({ googleLive, fxUsdCad: 0 });
+  if (!(fxUsdCad > 0)) {
+    try {
+      const { getFxRates } = require('./financeLedger');
+      const rates = await getFxRates();
+      const rate = Number(rates && rates.CAD);
+      if (Number.isFinite(rate) && rate > 0) fxUsdCad = rate;
+    } catch {
+      fxUsdCad = 0;
+    }
+  }
+
+  // Confirmed Stripe purchase ledger docs (dedupe handled in performance module).
+  let revenueDocs = [];
+  try {
+    const snap = await db.collection('revenue_ledger').limit(500).get();
+    revenueDocs = snap.docs.map((d) => ({ id: d.id, ...(d.data() || {}) }));
+  } catch {
+    revenueDocs = [];
+  }
+  const { spendByPlatform, spendTodayByPlatform } = aggregateMonthSpend(days, monthKey, asOf);
+  const performance = computeAdvertisingPerformance({
+    purchaseDocs: revenueDocs,
+    spendByPlatform,
+    spendTodayByPlatform,
+    fxUsdCad,
+    periodStartMs: Date.parse(`${monthKey}-01T00:00:00Z`),
+    plan: 'pro',
+  });
+
+  // Meta read-only account context (only when Meta Ads credentials exist).
+  const metaConfig = metaClient.getMetaAdsConfig(env);
+  let metaLiveInput = null;
+  let metaAccountSnapshot = null;
+  let metaFundingDetails = null;
+  let metaMinimumBudgets = [];
+  if (metaConfig.configured) {
+    try {
+      metaAccountSnapshot = await metaClient.readAccountSnapshot(metaConfig);
+      try {
+        metaFundingDetails = await metaClient.readFundingDetails(metaConfig);
+        if (metaFundingDetails && metaFundingDetails.accessible) {
+          metaAccountSnapshot = {
+            ...metaAccountSnapshot,
+            coupons: metaFundingDetails.coupons || [],
+            fundingDetails: metaFundingDetails,
+          };
+        }
+      } catch {
+        /* best effort billing detail */
+      }
+      try {
+        metaMinimumBudgets = await metaClient.readMinimumBudgets(metaConfig);
+      } catch {
+        metaMinimumBudgets = [];
+      }
+      const campaignState = await metaClient.readCampaignState(metaConfig, {
+        campaignName: META_CAMPAIGN_NAME,
+      });
+      const metaSpend =
+        campaignState && campaignState.found && campaignState.campaign
+          ? await metaClient.readCampaignSpend(metaConfig, {
+              campaignId: campaignState.campaign.id,
+              nowMs,
+              timeZone: metaAccountSnapshot.timeZone,
+            })
+          : null;
+      metaLiveInput = {
+        connected: true,
+        account: metaAccountSnapshot,
+        campaignFound: Boolean(campaignState && campaignState.found),
+        campaign: campaignState && campaignState.campaign ? campaignState.campaign : null,
+        matches: campaignState ? campaignState.matches : 0,
+        spend: metaSpend,
+        fundingDetails: metaFundingDetails,
+      };
+    } catch (err) {
+      metaLiveInput = { connected: false, error: safeError(err) };
+    }
+  }
+
+  const startupFunding = evaluateStartupFunding({
+    startup: startupDoc,
+    metaAccount: metaAccountSnapshot,
+    minimumBudgets: metaMinimumBudgets,
+    fxUsdCad,
+    nowMs,
+  });
+
+  const provisionalFund = computeCentralFund({
+    guard,
+    accounting,
+    googleLive,
+    platforms,
+    safetyControl,
+    nowMs,
+    fxUsdCad,
+    performance,
+    startupFunding,
+  });
+  const provisionalMetaLive =
+    metaLiveInput && metaLiveInput.connected
+      ? {
+          connectionStatus: 'CONNECTED_UNVERIFIED',
+          protectionStatus: 'UNVERIFIED',
+          campaign: metaLiveInput.campaign,
+          lastSyncAt: new Date(nowMs).toISOString(),
+        }
+      : previousMetaLive;
+  const provisionalStates = buildPlatformStates({
+    guard,
+    accounting,
+    googleLive,
+    platforms,
+    safetyControl,
+    conversionVerified,
+    metaConversionVerified,
+    metaLive: provisionalMetaLive,
+    startupFunding,
+    performance,
+    fxUsdCad,
+  });
+  const metaPreview = provisionalStates.find((s) => s.id === 'meta_ads') || {};
+  const metaConnectedVerified = Boolean(
+    metaConfig.configured &&
+    metaLiveInput &&
+    metaLiveInput.connected &&
+    metaLiveInput.account &&
+    metaLiveInput.campaignFound &&
+    metaLiveInput.spend &&
+    metaLiveInput.spend.dataComplete === true
+  );
+  const metaCampaignStatus =
+    metaLiveInput && metaLiveInput.campaign
+      ? metaLiveInput.campaign.status
+      : previousMetaLive && previousMetaLive.campaign
+        ? previousMetaLive.campaign.status
+        : 'UNKNOWN';
+  const metaAuthorizedUsd = Math.max(0, Number(guard.channels && guard.channels.meta) || 0);
+  const metaMinBudgetUsd = 5;
+  const metaFunding = {
+    fundingConfirmed: Boolean(provisionalFund.fundingConfirmed || startupFunding.active),
+    net20AllowanceAvailable: metaAuthorizedUsd > 0,
+    availableUsd: metaAuthorizedUsd,
+    minBudgetSatisfied:
+      startupFunding.active === true ? true : metaAuthorizedUsd >= metaMinBudgetUsd,
+  };
+  const metaOperation = evaluateCampaignOperatingRule({
+    platformId: 'meta_ads',
+    safetyControl,
+    apiVerified: Boolean(
+      metaConfig.configured &&
+      metaLiveInput &&
+      metaLiveInput.connected &&
+      metaLiveInput.account &&
+      metaLiveInput.campaignFound
+    ),
+    connectionVerified: metaConnectedVerified,
+    protectionVerified: metaConnectedVerified,
+    conversionVerified: metaConversionVerified,
+    campaignApproved: metaControl.campaignApprovedByOwner === true,
+    funding: metaFunding,
+    startupFunding,
+    performance: performance.byPlatform.meta,
+    liveStatus: metaCampaignStatus,
+    lastSuspensionWasSystem: Boolean(
+      previousMetaLive &&
+      previousMetaLive.protectionPaused === true &&
+      previousMetaLive.ownerManualPause !== true
+    ),
+  });
+  let budgetTarget = null;
+  if (
+    metaConfig.configured &&
+    metaLiveInput &&
+    metaLiveInput.account &&
+    metaOperation.desiredStatus === 'ACTIVE'
+  ) {
+    const currency = String(metaLiveInput.account.currency || 'CAD').toUpperCase();
+    if (
+      metaOperation.fundingSource === 'STARTUP' &&
+      Number(startupFunding.fixedLifetimeSpendLimitCad) > 0
+    ) {
+      const amount =
+        currency === 'USD' && fxUsdCad > 0
+          ? round2(Number(startupFunding.fixedLifetimeSpendLimitCad) / fxUsdCad)
+          : Number(startupFunding.fixedLifetimeSpendLimitCad);
+      budgetTarget = {
+        type: 'lifetime',
+        amount,
+        currency,
+        endTime: startupFunding.endDate,
+      };
+    } else if (metaOperation.fundingSource === 'NET20' && metaAuthorizedUsd > 0) {
+      const amount =
+        currency === 'CAD' && fxUsdCad > 0
+          ? convertUsdToCad(metaAuthorizedUsd, fxUsdCad)
+          : metaAuthorizedUsd;
+      budgetTarget = { type: 'daily', amount, currency };
+    }
+  }
+  const metaControlResult = await metaController.applyMetaAdsControl({
+    db,
+    live: metaLiveInput,
+    operationDecision: metaOperation,
+    env,
+    config: metaConfig,
+    safetyControl,
+    previousState: previousMetaLive,
+    nowMs,
+    budgetTarget,
+    persist: true,
+  });
+  const metaLive = metaControlResult.state || null;
+
   const fund = computeCentralFund({
     guard,
     accounting,
@@ -386,7 +934,84 @@ async function syncCentralAdvertisingFund({
     platforms,
     safetyControl,
     nowMs,
+    fxUsdCad,
+    performance,
+    startupFunding,
   });
+
+  const activeSplit = guard.channelSplit || ACTIVE_DEFAULT_SPLIT;
+  const proposedAllocationSimulation = {
+    enabled: false,
+    approved: false,
+    requiresOwnerApproval: true,
+    proposedSplit: { google: 0.4, meta: 0.5, linkedin: 0.1, tiktok: 0 },
+    activeSplit,
+    currentCeiling: simulateProposedAllocation({
+      ceilingUsd: guard.ceiling,
+      fxUsdCad,
+      activeSplit,
+      approved: false,
+    }),
+    atApprovedGlobalCeiling: simulateProposedAllocation({
+      ceilingUsd: guard.hardCeilingUsd || 10,
+      fxUsdCad,
+      activeSplit,
+      approved: false,
+    }),
+  };
+
+  const googlePurchaseAction = (
+    googleLive && Array.isArray(googleLive.conversionActions) ? googleLive.conversionActions : []
+  ).find((a) => String(a.category || '').toUpperCase() === 'PURCHASE');
+  const googleDisplayPfc = assessGoogleDisplayPfcEligibility({
+    conversionHistory:
+      googleLive && googleLive.conversionHistory
+        ? googleLive.conversionHistory
+        : { verifiedWithGoogle: false },
+    accountEligibility: {
+      verifiedWithGoogle: Boolean(
+        googleLive && googleLive.connectionStatus === 'CONNECTED_AND_VERIFIED'
+      ),
+      eligible: false,
+      payForConversionsBillingAvailable: false,
+    },
+    campaign: {
+      type: 'DISPLAY',
+      biddingStrategy: 'TARGET_CPA',
+      payForConversions: false,
+      sharedBudget: false,
+      portfolioBidStrategy: false,
+    },
+    conversionAction: googlePurchaseAction
+      ? {
+          ...googlePurchaseAction,
+          includeInConversions: googlePurchaseAction.includeInConversions !== false,
+          storeVisitsIncluded: false,
+          storeVisitsExcluded: true,
+          verifiedWithGoogle: Boolean(
+            googleLive && googleLive.connectionStatus === 'CONNECTED_AND_VERIFIED'
+          ),
+        }
+      : {
+          name: 'Resumora Purchase',
+          category: 'PURCHASE',
+          verifiedWithGoogle: false,
+          eligible: false,
+        },
+    financials: {
+      verifiedNetRevenueUsd: Number(guard.monthlyNetUsd) || 0,
+      purchases: performance.totals.purchases,
+      availableAdvertisingFundsUsd: fund.availableFundsUsd,
+    },
+    targetCpaUsd: null,
+    fxUsdCad,
+    safetyHoldActive: isGlobalSafetyHoldActive(safetyControl),
+    fundingConfirmed: fund.fundingConfirmed === true,
+    ownerApproved: false,
+    campaignApproved: false,
+    existingCampaignOwnerPaused: true,
+  });
+
   const platformStates = buildPlatformStates({
     guard,
     accounting,
@@ -394,22 +1019,144 @@ async function syncCentralAdvertisingFund({
     platforms,
     safetyControl,
     conversionVerified,
+    metaConversionVerified,
+    metaLive,
+    startupFunding,
+    performance,
+    googlePfc: googleDisplayPfc,
+    fxUsdCad,
   });
-  const activationDecisions = Object.fromEntries(
-    platformStates.map((p) => [
-      p.id,
-      evaluateAutomaticActivation({
-        platformState: p,
-        fund,
-        safetyControl,
-        conversionVerified,
-        campaignApproved: p.id === 'google_ads' ? true : false,
-        fundingConfirmed: fund.fundingConfirmed,
-        apiVerified: p.connected,
-        minBudgetSatisfied: p.id === 'google_ads' ? Number(p.authorizedDailyBudgetCad) >= 1 : false,
-      }),
-    ])
-  );
+
+  const activationDecisions = {};
+  for (const p of platformStates) {
+    const channelKey =
+      p.id === 'linkedin_ads'
+        ? 'linkedin'
+        : p.id === 'tiktok_ads'
+          ? 'tiktok'
+          : p.id === 'meta_ads'
+            ? 'meta'
+            : 'google';
+    const liveStatus =
+      p.id === 'meta_ads'
+        ? metaLive && metaLive.campaign
+          ? metaLive.campaign.status
+          : metaCampaignStatus
+        : p.id === 'google_ads'
+          ? googleLive && googleLive.campaign
+            ? googleLive.campaign.status
+            : 'UNKNOWN'
+          : 'UNKNOWN';
+    const fundingForRule =
+      p.id === 'meta_ads'
+        ? metaFunding
+        : p.id === 'google_ads'
+          ? {
+              fundingConfirmed: fund.fundingConfirmed,
+              net20AllowanceAvailable: Number(guard.channels && guard.channels.google) > 0,
+              availableUsd: Number(guard.channels && guard.channels.google) || 0,
+              minBudgetSatisfied: true,
+            }
+          : {
+              fundingConfirmed: fund.fundingConfirmed,
+              net20AllowanceAvailable: Number(guard.channels && guard.channels[channelKey]) > 0,
+              availableUsd: Number(guard.channels && guard.channels[channelKey]) || 0,
+              minBudgetSatisfied: false,
+            };
+    const operating = evaluateCampaignOperatingRule({
+      platformId: p.id,
+      safetyControl,
+      apiVerified:
+        p.id === 'google_ads'
+          ? Boolean(p.connected)
+          : p.id === 'meta_ads'
+            ? Boolean(
+                metaConfig.configured &&
+                metaLiveInput &&
+                metaLiveInput.connected &&
+                metaLiveInput.campaignFound
+              )
+            : false,
+      connectionVerified:
+        p.id === 'google_ads'
+          ? p.connected === true
+          : p.id === 'meta_ads'
+            ? metaConnectedVerified
+            : false,
+      protectionVerified:
+        p.id === 'google_ads'
+          ? Boolean(
+              googleLive &&
+              googleLive.connectionStatus === 'CONNECTED_AND_VERIFIED' &&
+              googleLive.readbackVerified === true
+            )
+          : p.id === 'meta_ads'
+            ? metaConnectedVerified
+            : false,
+      conversionVerified: p.id === 'meta_ads' ? metaConversionVerified : conversionVerified,
+      campaignApproved:
+        p.id === 'google_ads'
+          ? true
+          : p.id === 'meta_ads'
+            ? metaControl.campaignApprovedByOwner === true
+            : false,
+      funding: fundingForRule,
+      startupFunding: p.id === 'meta_ads' ? startupFunding : null,
+      performance: performance.byPlatform[channelKey] || null,
+      liveStatus,
+      lastSuspensionWasSystem:
+        p.id === 'google_ads'
+          ? Boolean(
+              googleLive && googleLive.protectionPaused === true && !googleLive.ownerManualPause
+            )
+          : p.id === 'meta_ads'
+            ? Boolean(
+                previousMetaLive &&
+                previousMetaLive.protectionPaused === true &&
+                !previousMetaLive.ownerManualPause
+              )
+            : false,
+    });
+    const legacy = evaluateAutomaticActivation({
+      platformState: p,
+      fund,
+      safetyControl,
+      conversionVerified: p.id === 'meta_ads' ? metaConversionVerified : conversionVerified,
+      campaignApproved:
+        p.id === 'google_ads'
+          ? true
+          : p.id === 'meta_ads'
+            ? metaControl.campaignApprovedByOwner === true
+            : false,
+      fundingConfirmed: p.id === 'meta_ads' ? metaFunding.fundingConfirmed : fund.fundingConfirmed,
+      apiVerified:
+        p.id === 'google_ads'
+          ? Boolean(p.connected)
+          : p.id === 'meta_ads'
+            ? Boolean(metaConnectedVerified)
+            : false,
+      minBudgetSatisfied:
+        p.id === 'meta_ads'
+          ? metaFunding.minBudgetSatisfied
+          : p.id === 'google_ads'
+            ? Number(p.authorizedDailyBudgetCad) >= 1
+            : false,
+      performance: performance.byPlatform[channelKey] || null,
+      startupFunding: p.id === 'meta_ads' ? startupFunding : null,
+    });
+    activationDecisions[p.id] = {
+      ...legacy,
+      eligible: operating.desiredStatus === 'ACTIVE' && operating.action !== 'HOLD_PAUSED',
+      reasons: [...new Set([...(operating.reasons || []), ...(legacy.reasons || [])])],
+      operatingAction: operating.action,
+      operatingReasons: operating.reasons,
+      desiredStatus: operating.desiredStatus,
+      fundingSource: operating.fundingSource,
+      startupTransitionedToNet20: operating.startupTransitionedToNet20,
+      ownerManualStop: operating.ownerManualStop,
+      systemPaused: operating.systemPaused,
+    };
+  }
 
   // SETUP_SAFETY_HOLD release only when every verification passes; otherwise keep active.
   const releaseEval = evaluateHoldRelease({
@@ -450,6 +1197,8 @@ async function syncCentralAdvertisingFund({
       monthlyCap: guard.monthlyCap,
       guardrailCap: guard.guardrailCap,
       ceiling: guard.ceiling,
+      hardCeilingUsd: guard.hardCeilingUsd,
+      channelSplit: guard.channelSplit,
       channels: guard.channels,
       paused: guard.paused,
       pauseReasons: guard.pauseReasons || [],
@@ -476,6 +1225,40 @@ async function syncCentralAdvertisingFund({
           error: googleSync.error || null,
         }
       : null,
+    metaSync: {
+      ok: metaControlResult.ok !== false,
+      configured: metaConfig.configured,
+      connectionStatus: metaLive ? metaLive.connectionStatus : 'NOT_CONFIGURED',
+      actions: metaLive && Array.isArray(metaLive.actions) ? metaLive.actions : [],
+      operationDecision: metaOperation,
+      account: metaAccountSnapshot,
+      fundingDetails: metaFundingDetails,
+      minimumBudgets: metaMinimumBudgets,
+    },
+    metaCampaign: {
+      campaignName: META_CAMPAIGN_NAME,
+      objective: META_OBJECTIVE,
+      conversionEvent: META_CONVERSION_EVENT,
+      optimizationGoal: META_OPTIMIZATION_GOAL,
+      geo: 'CA',
+      languages: ['EN', 'FR', 'ES'],
+      platforms: ['facebook', 'instagram'],
+      placements: META_PLACEMENTS,
+      sharedBudget: true,
+      status: 'PAUSED_PREPARED',
+      livePublish: false,
+      ownerApproved: metaControl.campaignApprovedByOwner === true,
+      promotionPolicy: 'LAUNCH20 while valid',
+    },
+    startupFunding,
+    proposedAllocationSimulation,
+    performance,
+    googleDisplayPfc,
+    currencyDisplay: {
+      localCurrency: 'CAD',
+      reportingCurrency: 'USD',
+      fxUsdCad: fxUsdCad > 0 ? fxUsdCad : null,
+    },
     updatedAt: FieldValue.serverTimestamp(),
     updatedAtIso: new Date(nowMs).toISOString(),
   };
@@ -485,7 +1268,7 @@ async function syncCentralAdvertisingFund({
     endpoint: 'advertisingFund',
     action: 'sync',
     targetId: 'central',
-    summary: `trigger=${trigger} eligibleRevenueUsd=$${fund.confirmedEligibleRevenueUsd} total20=$${fund.totalAdvertisingAllowanceUsd} available=$${fund.availableFundsUsd} hold=${fund.safetyHoldActive ? fund.safetyHold : 'off'} platforms=${platformStates.map((p) => `${p.id}:${p.connectionStatus}/${p.deliveryStatus}`).join(' ')}`,
+    summary: `trigger=${trigger} eligibleRevenueUsd=$${fund.confirmedEligibleRevenueUsd} total20=$${fund.totalAdvertisingAllowanceUsd} available=$${fund.availableFundsUsd} hold=${fund.safetyHoldActive ? fund.safetyHold : 'off'} metaStartup=${startupFunding.status} meta=${metaLive ? metaLive.connectionStatus : 'NOT_CONFIGURED'} platforms=${platformStates.map((p) => `${p.id}:${p.connectionStatus}/${p.deliveryStatus}`).join(' ')}`,
     success: true,
   });
   return {
@@ -495,6 +1278,12 @@ async function syncCentralAdvertisingFund({
     activationDecisions,
     safetyHold: doc.safetyHold,
     holdReleaseEvaluation: releaseEval,
+    startupFunding,
+    proposedAllocationSimulation,
+    performance,
+    googleDisplayPfc,
+    metaOperation,
+    metaSync: doc.metaSync,
   };
 }
 

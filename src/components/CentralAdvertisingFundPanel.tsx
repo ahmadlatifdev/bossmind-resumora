@@ -1,0 +1,534 @@
+import { useCallback, useEffect, useState } from 'react';
+import { fetchAdsGuardrailStatus, postAdvertisingFundControl } from '../lib/adminApi';
+
+type MoneyPairProps = { usd: number | null | undefined; cad: number | null | undefined };
+
+function usdText(value: number | null | undefined) {
+  if (value == null || !Number.isFinite(Number(value))) return '—';
+  return `$${Number(value).toFixed(2)} USD`;
+}
+
+function cadText(value: number | null | undefined) {
+  if (value == null || !Number.isFinite(Number(value))) return 'CA$—';
+  return `CA$${Number(value).toFixed(2)} CAD`;
+}
+
+function MoneyPair({ usd, cad }: MoneyPairProps) {
+  return (
+    <span>
+      {usdText(usd)} <span className="admin-master__lead">/ {cadText(cad)}</span>
+    </span>
+  );
+}
+
+type PlatformRow = {
+  id: string;
+  name?: string;
+  connectionStatus?: string;
+  protectionStatus?: string;
+  startupFunding?: StartupFunding | null;
+  authorizedDailyBudgetUsd?: number;
+  authorizedDailyBudgetCad?: number;
+  availableAdvertisingBalanceUsd?: number;
+  availableAdvertisingBalanceCad?: number | null;
+  confirmedRevenueUsd?: number;
+  confirmedRevenueCad?: number | null;
+  automatic20AllocationUsd?: number;
+  automatic20AllocationCad?: number | null;
+  reservedBudgetUsd?: number;
+  reservedBudgetCad?: number | null;
+  actualExpenditureTodayUsd?: number;
+  actualExpenditureTodayCad?: number | null;
+  actualExpenditureMonthUsd?: number;
+  actualExpenditureMonthCad?: number | null;
+  remainingFundsUsd?: number;
+  remainingFundsCad?: number | null;
+  purchases?: number;
+  cpaUsd?: number | null;
+  cpaCad?: number | null;
+  roas?: number | null;
+  advertisingProfitability?: string;
+  netProfitAfterAdsUsd?: number;
+  netProfitAfterAdsCad?: number | null;
+  automaticActivationStatus?: string;
+  suspensionReason?: string;
+  googlePayForConversionsEligibility?: GooglePfc | null;
+  ownerConfirmedPaused?: boolean;
+  pendingIndependentVerification?: boolean;
+  pauseVerificationStatus?: string;
+  emergencyStop?: {
+    platformStopped?: boolean;
+    globalEmergencyStop?: boolean;
+    ownerConfirmedPaused?: boolean;
+  };
+  conversionVerified?: boolean;
+};
+
+type StartupFunding = {
+  status?: string;
+  proposedMaxDepositCad?: number;
+  authorizedDepositCad?: number;
+  spentCad?: number;
+  availableCad?: number;
+  fixedLifetimeSpendLimitCad?: number | null;
+  endDate?: string | null;
+  minimumViableCampaignCad?: number | null;
+  minimumDailyBudgetCad?: number | null;
+  requiredAdditionalApprovalCad?: number | null;
+  accountCurrency?: string | null;
+  accountVerified?: boolean;
+  accountVerificationReason?: string;
+  ownerApproved?: boolean;
+  paymentVerified?: boolean;
+  autoRenew?: boolean;
+  autoRecharge?: boolean;
+  personalFundingIsBusinessRevenue?: boolean;
+  transitionToNet20?: boolean;
+  fundingSource?: string;
+  reasons?: string[];
+};
+
+type GooglePfc = {
+  status?: string;
+  eligible?: boolean;
+  disabled?: boolean;
+  billingMode?: string;
+  biddingStrategy?: string;
+  genuinePayForConversionsOnly?: boolean;
+  ordinaryTargetCpaSubstitutionAllowed?: boolean;
+  unapprovedConversionActionsCharged?: boolean;
+  targetCpaUsd?: number | null;
+  affordableTargetCpa?: { affordableTargetCpaUsd?: number; reason?: string };
+  reasons?: string[];
+  existingCampaign?: { name?: string; ownerPausedPreserved?: boolean };
+};
+
+type CentralFundDoc = {
+  lastSyncAt?: string;
+  trigger?: string;
+  fund?: {
+    confirmedEligibleRevenueUsd?: number;
+    confirmedEligibleRevenueCad?: number | null;
+    totalAdvertisingAllowanceUsd?: number;
+    totalAdvertisingAllowanceCad?: number | null;
+    reservedFundsUsd?: number;
+    reservedFundsCad?: number | null;
+    availableFundsUsd?: number;
+    availableFundsCad?: number | null;
+    outstandingLiabilitiesUsd?: number;
+    monthlySpendUsd?: number;
+    monthlySpendCad?: number | null;
+    fxUsdCad?: number | null;
+    safetyHoldActive?: boolean;
+    safetyHold?: string | null;
+    globalEmergencyStop?: boolean;
+    startupFundingAvailableCad?: number;
+    startupFundingIsBusinessRevenue?: boolean;
+  };
+  safetyHold?: {
+    active?: boolean;
+    safetyHold?: string | null;
+    globalEmergencyStop?: boolean;
+    platformStops?: Record<string, boolean>;
+  };
+  platforms?: PlatformRow[];
+  startupFunding?: StartupFunding;
+  metaCampaign?: {
+    campaignName?: string;
+    objective?: string;
+    conversionEvent?: string;
+    geo?: string;
+    languages?: string[];
+    placements?: Record<string, string[]>;
+    sharedBudget?: boolean;
+    status?: string;
+    livePublish?: boolean;
+    ownerApproved?: boolean;
+  };
+  metaSync?: { configured?: boolean; connectionStatus?: string };
+  proposedAllocationSimulation?: {
+    enabled?: boolean;
+    approved?: boolean;
+    requiresOwnerApproval?: boolean;
+    currentCeiling?: AllocationScenario;
+    atApprovedGlobalCeiling?: AllocationScenario;
+  };
+  googleDisplayPfc?: GooglePfc;
+  performance?: {
+    totals?: {
+      purchases?: number;
+      spendingUsd?: number;
+      spendingCad?: number | null;
+      spendingTodayUsd?: number;
+      spendingTodayCad?: number | null;
+      confirmedRevenueUsd?: number;
+      confirmedRevenueCad?: number | null;
+      netProfitAfterAdsUsd?: number;
+      netProfitAfterAdsCad?: number | null;
+      cpaUsd?: number | null;
+      cpaCad?: number | null;
+      roas?: number | null;
+    };
+  };
+  currencyDisplay?: { fxUsdCad?: number | null };
+};
+
+type AllocationScenario = {
+  ceilingUsd?: number;
+  ceilingCad?: number | null;
+  effectiveAllocationUsd?: Record<string, number>;
+  effectiveAllocationCad?: Record<string, number | null> | null;
+  metaMinimumSatisfied?: boolean;
+  metaShortfallFundedUsd?: number;
+  ceilingUnchanged?: boolean;
+  totalEffectiveUsd?: number;
+  heldUnallocatedUsd?: number;
+  simulationOnly?: boolean;
+  approved?: boolean;
+  activated?: boolean;
+  requiresOwnerApproval?: boolean;
+  reasons?: Record<string, string[]>;
+};
+
+type Props = { password: string; ownerPassword?: string };
+
+export default function CentralAdvertisingFundPanel({ password, ownerPassword = '' }: Props) {
+  const [status, setStatus] = useState<Record<string, unknown> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      setError('');
+      const data = await fetchAdsGuardrailStatus(password);
+      setStatus(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load central advertising fund');
+    }
+  }, [password]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const runControl = async (
+    action: 'global_stop' | 'clear_global_stop' | 'platform_stop' | 'clear_platform_stop',
+    platform?: string
+  ) => {
+    if (!ownerPassword) {
+      setError('Owner authorization is required for advertising emergency controls.');
+      return;
+    }
+    try {
+      setBusy(true);
+      setError('');
+      setMessage('');
+      await postAdvertisingFundControl(ownerPassword, action, platform);
+      setMessage(`Emergency control completed: ${action}${platform ? ` (${platform})` : ''}`);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Central advertising control failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const central = (status?.advertisingFund || null) as CentralFundDoc | null;
+  const safety = (central?.safetyHold || status?.globalSafetyControl || null) as {
+    active?: boolean;
+    safetyHold?: string | null;
+    globalEmergencyStop?: boolean;
+    platformStops?: Record<string, boolean>;
+  } | null;
+  const holdActive = Boolean(safety?.active || status?.safetyHoldActive);
+  const fund = central?.fund || {};
+  const platforms = central?.platforms || [];
+  const startup = central?.startupFunding || null;
+  const alloc = central?.proposedAllocationSimulation || null;
+  const pfc = central?.googleDisplayPfc || null;
+  const perf = central?.performance?.totals || null;
+  const fx = central?.currencyDisplay?.fxUsdCad ?? fund.fxUsdCad ?? null;
+
+  return (
+    <section
+      id="central-advertising-fund"
+      className="admin-master__card"
+      aria-label="Central Advertising Fund"
+    >
+      <h2>CENTRAL ADVERTISING FUND</h2>
+      <p className="admin-master__lead">
+        Global maximum 20% of verified eligible net revenue across all platforms (fees, taxes,
+        refunds, disputes and chargebacks deducted; one shared allowance; no per-platform 20%).
+        Impressions, clicks and engagement never increase spend.
+      </p>
+      <p className="admin-master__lead">
+        Safety hold:{' '}
+        <strong>
+          {holdActive ? `${safety?.safetyHold || 'SETUP_SAFETY_HOLD'} ACTIVE` : 'off'}
+        </strong>{' '}
+        · Global emergency stop: <strong>{safety?.globalEmergencyStop ? 'ACTIVE' : 'off'}</strong> ·
+        Last central sync: {central?.lastSyncAt || 'never'} · FX: 1 USD ={' '}
+        {fx ? `${Number(fx).toFixed(4)} CAD` : 'unverified'}
+      </p>
+      {error ? (
+        <p className="admin-master__alert" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {message ? <p className="admin-master__lead">{message}</p> : null}
+
+      <div className="admin-grid">
+        <div>
+          <strong>Confirmed eligible net revenue (month)</strong>
+          <p className="admin-master__lead">
+            <MoneyPair
+              usd={fund.confirmedEligibleRevenueUsd}
+              cad={fund.confirmedEligibleRevenueCad}
+            />
+          </p>
+        </div>
+        <div>
+          <strong>Automatic 20% advertising allocation</strong>
+          <p className="admin-master__lead">
+            <MoneyPair
+              usd={fund.totalAdvertisingAllowanceUsd}
+              cad={fund.totalAdvertisingAllowanceCad}
+            />
+          </p>
+        </div>
+        <div>
+          <strong>Reserved budget (15% safety + 13% tax)</strong>
+          <p className="admin-master__lead">
+            <MoneyPair usd={fund.reservedFundsUsd} cad={fund.reservedFundsCad} />
+          </p>
+        </div>
+        <div>
+          <strong>Available advertising funds</strong>
+          <p className="admin-master__lead">
+            <MoneyPair usd={fund.availableFundsUsd} cad={fund.availableFundsCad} />
+          </p>
+        </div>
+        <div>
+          <strong>Actual advertising expenditure</strong>
+          <p className="admin-master__lead">
+            Today: <MoneyPair usd={perf?.spendingTodayUsd} cad={perf?.spendingTodayCad} /> · Month:{' '}
+            <MoneyPair usd={perf?.spendingUsd} cad={perf?.spendingCad} />
+          </p>
+        </div>
+        <div>
+          <strong>Purchases / CPA / ROAS / net profit after ads</strong>
+          <p className="admin-master__lead">
+            {perf?.purchases ?? 0} purchases · CPA {usdText(perf?.cpaUsd)} · ROAS{' '}
+            {perf?.roas != null ? `${Number(perf.roas).toFixed(2)}×` : '—'} · Net after ads{' '}
+            <MoneyPair usd={perf?.netProfitAfterAdsUsd} cad={perf?.netProfitAfterAdsCad} />
+          </p>
+        </div>
+        <div>
+          <strong>Outstanding advertising liabilities</strong>
+          <p className="admin-master__lead">
+            <MoneyPair usd={fund.outstandingLiabilitiesUsd} cad={undefined} />
+          </p>
+        </div>
+        <div>
+          <strong>Monthly tracked spend</strong>
+          <p className="admin-master__lead">
+            <MoneyPair usd={fund.monthlySpendUsd} cad={fund.monthlySpendCad} />
+          </p>
+        </div>
+      </div>
+
+      <div style={{ marginTop: 14 }}>
+        <h3>Meta (Facebook + Instagram) startup funding</h3>
+        <p className="admin-master__lead">
+          Status: {startup?.status || 'AWAITING_OWNER_APPROVAL'} · Proposed max one-time deposit{' '}
+          {cadText(startup?.proposedMaxDepositCad ?? 10)} · Authorized{' '}
+          {cadText(startup?.authorizedDepositCad ?? 0)} · Available{' '}
+          {cadText(startup?.availableCad ?? 0)} · Fixed lifetime limit{' '}
+          {cadText(startup?.fixedLifetimeSpendLimitCad)} · End date {startup?.endDate || 'not set'}{' '}
+          · Account {startup?.accountVerified ? 'verified' : 'unverified'} (
+          {startup?.accountVerificationReason || 'pending'}) · Owner approved:{' '}
+          {startup?.ownerApproved ? 'yes' : 'no'} · Auto-renew:{' '}
+          {startup?.autoRenew ? 'ON (blocked)' : 'off'} · Auto-recharge:{' '}
+          {startup?.autoRecharge ? 'ON (blocked)' : 'off'} · Personal funding counted as business
+          revenue: {startup?.personalFundingIsBusinessRevenue ? 'yes (blocked)' : 'no'}.
+        </p>
+        {startup?.requiredAdditionalApprovalCad ? (
+          <p className="admin-master__alert">
+            Minimum viable Meta campaign requires {cadText(startup.requiredAdditionalApprovalCad)} —
+            remains PAUSED pending explicit owner approval.
+          </p>
+        ) : null}
+        {startup?.reasons?.length ? (
+          <p className="admin-master__lead">Reasons: {startup.reasons.join('; ')}</p>
+        ) : null}
+      </div>
+
+      <div style={{ marginTop: 14 }}>
+        <h3>Proposed channel allocation (simulation only — not activated)</h3>
+        <p className="admin-master__lead">
+          Proposed Google 40% · Facebook+Instagram 50% · LinkedIn 10% · TikTok 0%. Active split
+          unchanged. Owner approval required: {alloc?.requiresOwnerApproval ? 'yes' : 'no'}.
+        </p>
+        {alloc?.atApprovedGlobalCeiling ? (
+          <p className="admin-master__lead">
+            At global ceiling {usdText(alloc.atApprovedGlobalCeiling.ceilingUsd)} (unchanged):
+            Google {usdText(alloc.atApprovedGlobalCeiling.effectiveAllocationUsd?.google)} / Meta{' '}
+            {usdText(alloc.atApprovedGlobalCeiling.effectiveAllocationUsd?.meta)} / LinkedIn{' '}
+            {usdText(alloc.atApprovedGlobalCeiling.effectiveAllocationUsd?.linkedin)} / TikTok{' '}
+            {usdText(alloc.atApprovedGlobalCeiling.effectiveAllocationUsd?.tiktok)} · Meta minimum
+            satisfied: {alloc.atApprovedGlobalCeiling.metaMinimumSatisfied ? 'yes' : 'no'} ·
+            Unallocated/held {usdText(alloc.atApprovedGlobalCeiling.heldUnallocatedUsd)} · Ceiling
+            unchanged: {alloc.atApprovedGlobalCeiling.ceilingUnchanged ? 'yes' : 'no'}.
+          </p>
+        ) : null}
+        {alloc?.currentCeiling ? (
+          <p className="admin-master__lead">
+            At current net20 ceiling {usdText(alloc.currentCeiling.ceilingUsd)}: effective total{' '}
+            {usdText(alloc.currentCeiling.totalEffectiveUsd)}
+          </p>
+        ) : null}
+      </div>
+
+      <div style={{ marginTop: 14 }}>
+        <h3>Prepared Meta campaign</h3>
+        <p className="admin-master__lead">
+          {central?.metaCampaign?.campaignName || 'Resumora_Launch_Meta_Conversions'} · Objective{' '}
+          {central?.metaCampaign?.objective || 'OUTCOME_SALES'} · Conversion{' '}
+          {central?.metaCampaign?.conversionEvent || 'PURCHASE'} · Geo{' '}
+          {central?.metaCampaign?.geo || 'CA'} · Languages{' '}
+          {(central?.metaCampaign?.languages || ['EN', 'FR', 'ES']).join('/')} · Shared budget{' '}
+          {central?.metaCampaign?.sharedBudget ? 'yes' : 'no'} · Placements Facebook+Instagram
+          Feed/Stories/Reels · Status {central?.metaCampaign?.status || 'PAUSED_PREPARED'} ·
+          Published: {central?.metaCampaign?.livePublish ? 'yes' : 'no'} · Live connection:{' '}
+          {central?.metaSync?.connectionStatus || 'NOT_CONFIGURED'}.
+        </p>
+      </div>
+
+      <div style={{ marginTop: 14 }}>
+        <h3>Google Display — genuine Pay for Conversions readiness</h3>
+        <p className="admin-master__lead">
+          Status: {pfc?.status || 'DISABLED_PENDING_ELIGIBILITY'} · Billing mode:{' '}
+          {pfc?.billingMode || 'PAY_FOR_CONVERSIONS'} · Bidding:{' '}
+          {pfc?.biddingStrategy || 'TARGET_CPA'} · Ordinary Target CPA substitution allowed:{' '}
+          {pfc?.ordinaryTargetCpaSubstitutionAllowed ? 'YES (blocked)' : 'no'} · Unapproved
+          conversion actions charged:{' '}
+          {pfc?.unapprovedConversionActionsCharged ? 'YES (blocked)' : 'no'} · Affordable Target
+          CPA: {usdText(pfc?.affordableTargetCpa?.affordableTargetCpaUsd)} · Target CPA:{' '}
+          {usdText(pfc?.targetCpaUsd)} · Existing campaign{' '}
+          {pfc?.existingCampaign?.name || 'Power Resume Builder'} manual pause preserved:{' '}
+          {pfc?.existingCampaign?.ownerPausedPreserved ? 'yes' : 'no'}.
+        </p>
+        {pfc?.reasons?.length ? (
+          <p className="admin-master__lead">Eligibility blockers: {pfc.reasons.join('; ')}</p>
+        ) : null}
+      </div>
+
+      <div style={{ marginTop: 14 }}>
+        <h3>Per-platform status</h3>
+        {platforms.length === 0 ? (
+          <p className="admin-master__lead">Central fund not synchronized yet.</p>
+        ) : null}
+        {platforms.map((p) => (
+          <div key={p.id} className="admin-master__card" style={{ marginBottom: 8 }}>
+            <strong>{p.name || p.id}</strong>
+            <p className="admin-master__lead">
+              Connection: {p.connectionStatus || 'NOT_CONFIGURED'} · Protection:{' '}
+              {p.protectionStatus || 'UNVERIFIED'} · Activation:{' '}
+              {p.automaticActivationStatus || 'PAUSED_OR_BLOCKED'} · Suspension reason:{' '}
+              {p.suspensionReason || 'unverified'}
+              {p.ownerConfirmedPaused || p.pauseVerificationStatus === 'OWNER_CONFIRMED_PAUSED'
+                ? ` · Pause: ${p.pauseVerificationStatus || 'OWNER_CONFIRMED_PAUSED'}${p.pendingIndependentVerification ? ' (pending independent verification)' : ''}`
+                : ''}
+            </p>
+            <p className="admin-master__lead">
+              Authorized daily budget: {usdText(p.authorizedDailyBudgetUsd)}{' '}
+              {p.authorizedDailyBudgetCad != null ? `/ ${cadText(p.authorizedDailyBudgetCad)}` : ''}{' '}
+              · Startup funding: {p.startupFunding ? p.startupFunding.status : 'not applicable'} ·
+              Available advertising balance:{' '}
+              <MoneyPair
+                usd={p.availableAdvertisingBalanceUsd}
+                cad={p.availableAdvertisingBalanceCad}
+              />
+            </p>
+            <p className="admin-master__lead">
+              Confirmed revenue:{' '}
+              <MoneyPair usd={p.confirmedRevenueUsd} cad={p.confirmedRevenueCad} /> · Automatic 20%
+              allocation:{' '}
+              <MoneyPair usd={p.automatic20AllocationUsd} cad={p.automatic20AllocationCad} /> ·
+              Reserved budget: <MoneyPair usd={p.reservedBudgetUsd} cad={p.reservedBudgetCad} />
+            </p>
+            <p className="admin-master__lead">
+              Actual spend today:{' '}
+              <MoneyPair usd={p.actualExpenditureTodayUsd} cad={p.actualExpenditureTodayCad} /> ·
+              Month:{' '}
+              <MoneyPair usd={p.actualExpenditureMonthUsd} cad={p.actualExpenditureMonthCad} /> ·
+              Remaining funds: <MoneyPair usd={p.remainingFundsUsd} cad={p.remainingFundsCad} />
+            </p>
+            <p className="admin-master__lead">
+              Purchases: {p.purchases ?? 0} · CPA: <MoneyPair usd={p.cpaUsd} cad={p.cpaCad} /> ·
+              ROAS: {p.roas != null ? `${Number(p.roas).toFixed(2)}×` : '—'} · Advertising
+              profitability: {p.advertisingProfitability || 'NO_SPEND'} · Net profit after ads:{' '}
+              <MoneyPair usd={p.netProfitAfterAdsUsd} cad={p.netProfitAfterAdsCad} /> · Conversion
+              verified: {p.conversionVerified ? 'yes' : 'no'}
+            </p>
+            {p.googlePayForConversionsEligibility ? (
+              <p className="admin-master__lead">
+                Google Pay for Conversions eligibility:{' '}
+                {p.googlePayForConversionsEligibility.status || 'DISABLED_PENDING_ELIGIBILITY'} ·
+                Genuine PFC only:{' '}
+                {p.googlePayForConversionsEligibility.genuinePayForConversionsOnly ? 'yes' : 'no'}
+              </p>
+            ) : null}
+            {ownerPassword ? (
+              <button
+                type="button"
+                className="admin-master__btn admin-master__btn--ghost"
+                disabled={busy}
+                onClick={() =>
+                  void runControl(
+                    safety?.platformStops?.[p.id] || p.emergencyStop?.platformStopped
+                      ? 'clear_platform_stop'
+                      : 'platform_stop',
+                    p.id
+                  )
+                }
+              >
+                {safety?.platformStops?.[p.id] || p.emergencyStop?.platformStopped
+                  ? `Clear ${p.name || p.id} emergency stop`
+                  : `${p.name || p.id} emergency stop`}
+              </button>
+            ) : null}
+          </div>
+        ))}
+      </div>
+
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+        <button
+          type="button"
+          className="admin-master__btn"
+          disabled={busy}
+          onClick={() => void load()}
+        >
+          Refresh central fund
+        </button>
+        <button
+          type="button"
+          className="admin-master__btn admin-master__btn--ghost"
+          disabled={busy || !ownerPassword}
+          onClick={() => void runControl('global_stop')}
+        >
+          Global emergency stop
+        </button>
+        <button
+          type="button"
+          className="admin-master__btn admin-master__btn--ghost"
+          disabled={busy || !ownerPassword}
+          onClick={() => void runControl('clear_global_stop')}
+        >
+          Clear global stop
+        </button>
+      </div>
+    </section>
+  );
+}
