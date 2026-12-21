@@ -93,7 +93,6 @@ const rewrites = (firebaseJson.hosting?.rewrites || []).map((r) => {
   if (r.destination) out.path = r.destination;
   if (r.function) out.function = r.function;
   if (r.run) out.run = r.run;
-  if (r.region && r.function) out.region = r.region;
   return out;
 });
 const headers = (firebaseJson.hosting?.headers || []).map((h) => {
