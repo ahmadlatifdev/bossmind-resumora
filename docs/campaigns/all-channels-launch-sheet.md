@@ -1,35 +1,37 @@
-# Resumora launch sheet for all paid channels
+# Resumora paid campaign launch sheet
 
-**Keep paid campaigns paused until the owner approves each launch.** Organic Facebook,
-Instagram, LinkedIn, organic search and manual TikTok activity stay active at $0.
-Use the [unified 20% budget](budget-guardrail.md) before entering any paid amount.
-All figures are USD. A CSV amount or a platform suggestion cannot override a hold.
+**Keep all paid drafts paused until the owner approves the amounts, accounts and dates.**
+Organic search and organic social continue at $0. Use the [single shared budget](budget-guardrail.md)
+for Google Search, Facebook, Instagram, WhatsApp Business, LinkedIn, TikTok and future approved
+channels. Provider suggestions and CSV amounts never override a hold.
 
-## Establish today's limit
+## Check today's limit
 
-1. Use current UTC observations. Net equals gross revenue less Stripe fees, refunds,
-   disputes and tax. In `net20`, floor 20% of today's net, trailing seven-day net and
-   month-to-date net separately. Subtract the previous six days' spend from the weekly
-   limit and prior calendar-month-to-date spend from the monthly limit. Use the lowest
-   remaining limit and the $10 default daily hard ceiling. At net ≤ $0 all paid budgets are $0.
-2. Before sales, only the owner can authorize `owner_funded`. Limit the first 30 UTC days
-   to the smaller of `externalDailyBudgetUsd` and `hardCeilingUsd`. Enforce the net limits
-   as soon as positive net appears or the window ends. Never raise a ceiling automatically.
-3. Check the current report and `GET /api/admin/ads-guardrail-status`. Deduct today's
-   actual spend once. Hold any unusable share. A zero channel amount means pause that
-   channel. `paused=true` means pause all paid ads in every console.
+1. Combine all revenue once, less processing fees, refunds, disputes and tax. Use USD and UTC.
+   Floor 20% of today's net, trailing seven-day net and calendar month-to-date net. Deduct
+   earlier gross spend within each window, take the lowest remaining cap and apply the daily
+   and lifetime ceilings. Deduct today's spend and outstanding commitments once. Keep at
+   least 80% of positive earnings. Nonpositive net in any required window means $0 in `net20`.
+2. Only the owner may approve a pre-sales exception. Set daily startup and hard limits,
+   lifetime maximum and verified minimums for the selected platforms. Hold unselected
+   amounts. The first positive net observation or 30 UTC days ends the exception permanently.
+   Never charge extra owner funds or increase the ceiling automatically.
+3. Open [Advertising budget](https://resumora.net/admin/master#advertising). Import a
+   complete current report, preview it and confirm only verified figures. Check daily, weekly
+   and monthly net, gross spend, open commitments, credit coverage and every pause reason.
+   All paid platforms currently require manual enforcement.
 
-| Channel | Share | $40 owner budget and $40 ceiling at zero net | $100 net → $20 cap → $10 default ceiling |
+| Group | Share | $40/day owner ceiling at zero net, nominal maximum | $100 net → $20 cap → $10 default ceiling, usable |
 | --- | ---: | ---: | ---: |
 | Google Search | 40% | $16 | $4 |
-| Meta, Facebook and Instagram combined | 35% | $14 | $0 |
+| Facebook + Instagram + WhatsApp Business | 35% | $14 | $0 |
 | LinkedIn | 25% | $10 | $0 |
 | TikTok | 0% | $0 | $0 |
-| **Usable before spend and other holds** | **100% allocated** | **$40** | **$4 with $6 held** |
+| **Total** | **100%** | **$40 before startup minimums** | **$4 with $6 held** |
 
-At $10, Meta's rounded $4 and LinkedIn's $2 fall below minimums. Keep those dollars
-unspent. Use 60/40 Google/Meta only if the owner explicitly disables both LinkedIn and
-TikTok. The $40 calculation is illustrative and has no effect on live accounts.
+The $40 breakdown grants no approval. Use only selected minimums within each share. At $10,
+hold Meta's $4 and LinkedIn's $2. Use 60/40 Google/Meta only with LinkedIn and TikTok
+explicitly disabled and no additional channels.
 
 ### Exact UTM links (use these, do not improvise)
 
@@ -54,7 +56,10 @@ TikTok. The $40 calculation is illustrative and has no effect on live accounts.
 - Use `Resumora_Launch_Meta_Conversions` with Sales → Purchase and retargeting.
   Read `metaRegions.canada` for Canada EN/FR and `metaRegions.franceSpain` for the
   France/Spain group. Use $5–$7 per funded region, never more than `metaEffective`
-  across Facebook and Instagram. At $14 this funds $7 per region.
+  across Facebook, Instagram and WhatsApp. At $14 this funds $7 per region.
+- Reconcile the three individual spending lines and remaining amounts against Meta.
+  Use the same invoice ID for a cross-listed click-to-WhatsApp charge. Record separate
+  WhatsApp marketing expenses once in the same region and allocation.
 - Check the $10 WhatsApp offer in Meta billing. Verify eligibility for the intended
   placements and any required spend. Record only credit actually applied.
 
@@ -78,16 +83,19 @@ unless a complete split is provided. Recheck all minimums. Never invent account 
 
 ## Release and review
 
-- [ ] Confirm each account, conversion reporting, billing, credit eligibility and expiry.
-      Follow the existing [tracking setup](tracking-setup.md). Import drafts only.
-- [ ] Run `node scripts/ads-budget-guardrail.mjs --report "$REPORT"` with complete inputs.
-      Review the gross limits and per-channel holds. The optional `--apply` saves the
-      daily report in Firestore only. Never enter a fresh budget on top of unspent commitments.
-- [ ] Confirm owner approval for the specific amounts, dates and platforms. Keep drafts
-      paused if the report is missing, stale or invalid, or the limits cannot be enforced.
-- [ ] Monitor aggregate spend, purchases and credit balances. Fully credited spend costs
-      $0 cash and still counts at full value. Hold for review before depletion or expiry.
-- [ ] Pause immediately at $70 with zero purchases (the low end of $70–$100), ROAS below
-      2.5×, or seven-day CPA above the LAUNCH20 price of **Basic $23.20**, **Pro $39.20**
-      or **Business $63.20**. Record the stop, hold the affected channel and review with
-      the owner. Apply all platform stops manually, including global pauses and exhausted budgets.
+- [ ] Verify all accounts, conversion reporting, billing, available credits and expiry.
+      Use the existing [tracking setup](tracking-setup.md). Keep drafts paused.
+- [ ] Confirm the report is current, less than one hour old and on today's UTC date.
+      Update it immediately after any material change. The CLI preview is
+      `node scripts/ads-budget-guardrail.mjs --report "$REPORT"`. Use `--apply`
+      only for a verified report. A saved report does not authorize delivery.
+- [ ] Check each remaining limit and maximum possible charge. Leave the platform paused
+      if a daily or lifetime maximum cannot be guaranteed. Honor every minimum and hold.
+- [ ] Count credit-funded spend at gross cost. Full verified coverage means $0 cash.
+      Stop before credit depletion or expiry. Never switch automatically to cash.
+- [ ] Stop at $70 with zero purchases across the pool or for any single group, ROAS
+      below 2.5×, or seven-day CPA above LAUNCH20 prices of Basic $23.20, Pro $39.20
+      or Business $63.20. Keep the affected group on hold pending owner review.
+- [ ] On an emergency, exhausted limits, missing data or unconfirmed calculations, use
+      **Emergency stop** and pause every affected paid campaign in its provider console.
+      Check that delivery has stopped. Organic activity remains active.

@@ -1,12 +1,16 @@
 # Google Search launch · paused
 
-All paid platforms share the [20% net-income budget](budget-guardrail.md).
-Use daily, trailing seven-day and month-to-date limits together. In `net20` a nonpositive
-net gives $0. Only the owner can authorize a limited pre-sales `owner_funded` period.
-Read the current remaining amount from `GET /api/admin/ads-guardrail-status`. Leave
-the campaign paused if the report is missing, `paused=true`, the channel is held or
-a binding limit cannot be enforced. Check [all release conditions](all-channels-launch-sheet.md)
-and obtain explicit owner approval before any activation.
+Use the [unified 20% budget](budget-guardrail.md). Count each sale once across Google
+Search, Facebook, Instagram, WhatsApp Business, LinkedIn, TikTok and any approved additions.
+Use the lowest daily, trailing seven-day and month-to-date net-income limits. Include
+gross credit-funded spending and all open commitments. Keep at least 80% of net earnings
+in `net20`. A nonpositive window gives $0. Only the owner can approve pre-sales minimums
+within explicit daily and lifetime limits. Positive net ends the exception.
+
+Check [Advertising budget](https://resumora.net/admin/master#advertising) and
+`GET /api/admin/ads-guardrail-status`. Stop manually on a hold, missing data or a report
+60 minutes old. Follow [all release conditions](all-channels-launch-sheet.md). Require
+specific owner approval and enforceable spending caps before activation.
 
 ## Search allocation
 
@@ -18,6 +22,7 @@ after any CSV import.
 Google Ads → Billing → Promotions shows the credit terms. Confirm eligibility, activation,
 balance and expiry of the **$500 USD** offer. Track actual use separately. Full coverage
 costs $0 cash and counts in full toward the cap. Pause before depletion or expiry for review.
+Keep the campaign paused if automatic cash spending cannot be prevented.
 
 Stop at **$70 with zero purchases**, **ROAS below 2.5×**, or **seven-day CPA above the
 LAUNCH20 price** for the relevant plan. Basic is **$23.20**, Pro **$39.20** and Business

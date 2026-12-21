@@ -1,14 +1,17 @@
-# Resumora paid advertising budget
+# Resumora shared advertising budget
 
-**One budget covers Google Search, Facebook and Instagram together, LinkedIn and TikTok.**
-The default `net20` policy limits total gross paid spend, including credits, to 20% of net income.
-Organic posts, organic search and manual content cost $0 and continue during every paid hold.
-Only the owner can approve a launch. This policy changes no platform settings.
+**Use one budget for all paid acquisition.** Google Search, Facebook, Instagram, WhatsApp
+Business, LinkedIn, TikTok and future approved channels draw from the same pool. A platform
+can qualify without making a sale itself. Organic posts and search continue at $0.
+No report, funding preference or credit balance authorizes a campaign launch.
 
 ## Calculate the available amount
 
-Use USD and UTC calendar days. Net income is gross revenue minus Stripe fees, refunds,
-disputes and tax. Keep cents until computing each limit. Include negative days in the sums.
+Use USD and UTC calendar days. Combine all settled revenue once, then subtract processing
+fees, refunds, disputes and taxes. The server uses the existing read-only balance feed.
+Deduplicate by transaction ID across pages. Marketing reports identify the source of a
+sale and never add to income. Unassigned sales remain in the pool. Include days with losses.
+Keep cents until computing each whole-dollar limit.
 
 | Window | Limit on gross spend | Amount available for today's allocation |
 | --- | --- | --- |
@@ -16,102 +19,123 @@ disputes and tax. Keep cents until computing each limit. Include negative days i
 | Trailing seven days, including today | floor(20% × seven-day net) | Weekly limit less spend on the previous six days |
 | Calendar month through today | floor(20% × month-to-date net) | Monthly limit less this month's spend through yesterday |
 
-Round remaining amounts down to whole dollars and clamp each at $0. Use the smallest
-remaining amount and the owner’s `hardCeilingUsd` (default **$10/day total**).
-Deduct today's gross spend from each channel's allocation once. A zero or negative net
-in any required window gives all paid channels $0 in `net20`. Prior spend can exhaust a
-window even with positive income. A refund can reduce today's cap below spend already
-incurred. Pause immediately and review any overrun.
+Take the lowest remaining limit, the daily owner ceiling (default **$10 total**) and
+any remaining lifetime ceiling through yesterday. Round down and clamp at zero. Then
+subtract today's settled gross spend and all open commitments once. Check the same exposure
+against the assigned channel and region. If any net window is zero or negative in
+`net20`, all paid amounts are zero. A refund can drive the limit below incurred spend.
+Stop new spending and reconcile. The engine cannot reverse a settled charge.
 
-## Owner-funded launch
+The business keeps at least 80% of positive net income under the income-funded rule.
+The dashboard shows the reserve floor and actual net less spend and commitments separately.
+Gross spend includes provider credits. Never add commitments on top of a displayed balance.
 
-The audited owner setting `owner_funded` allows a pre-sales budget for up to 30 UTC days,
-starting with `ownerFundedSince`. At zero net, the smaller of `externalDailyBudgetUsd` and
-`hardCeilingUsd` applies. The external amount defaults to zero. A missing start date blocks
-this mode until the owner records it through the funding endpoint. Pausing or changing
-modes does not reset the original date.
+## Initial owner funding
 
-A positive net observation in the reporting window ends the exception. From then on,
-or on day 31, apply all three net limits as well as both owner limits. Count prior
-owner-funded spend in the same windows. If the budget shrinks below spend, stop.
-No automatic increase, transfer or change of mode is permitted.
+Only the owner may select `owner_funded` before sales. Set a positive daily startup amount
+(`externalDailyBudgetUsd`), `hardCeilingUsd`, `lifetimeCeilingUsd` and verified
+`platformMinimumsUsd` for selected platforms. Use whole USD, rounding provider minimums up.
+Each selected platform can receive only its minimum if all constraints allow it. Leave all
+others at zero. A missing selection or limit holds startup funding. There are no automatic
+owner charges or top-ups.
+
+The first approval records `ownerFundedSince`. The exception ends after 30 UTC days or at
+the first observed positive net day, whichever comes first. A durable history flag prevents
+a later refund, quiet day or new month from restarting it. Count all earlier spending in the
+applicable windows. The effective mode becomes `net20` and any tighter owner limit remains.
+The owner can lower limits or stop funding at any time.
 
 ## Allocate one ceiling
 
-| Channel | Default | Controls |
+| Group | Default share | Conditions |
 | --- | ---: | --- |
-| [Google Search](google-search-launch.md) | 40% | Brand and EN/FR/ES exact or phrase searches. Track the $500 Google offer separately. |
-| [Facebook and Instagram](meta-launch.md) | 35% | One combined Meta pool. Canada EN/FR and France/Spain each get $5–$7 when funded. Track the $10 WhatsApp offer separately. |
-| [LinkedIn](linkedin-launch.md) | 25% | Require at least $10 per ad set both before rounding the share and in remaining whole dollars. |
-| TikTok | 0% | Keep paused until the owner confirms API approval and a real live profile, and explicitly enables it. |
+| [Google Search](google-search-launch.md) | 40% | Brand and EN/FR/ES exact or phrase searches. Check the $500 Google offer. |
+| [Facebook, Instagram and WhatsApp Business](meta-launch.md) | 35% | One Meta pool, including WhatsApp marketing fees. Check the separate $10 WhatsApp offer. |
+| [LinkedIn](linkedin-launch.md) | 25% | Require $10 per ad set before rounding and in remaining spendable dollars. |
+| TikTok | 0% | Require explicit enablement, API approval and a real live profile. |
 
-Use largest fractional remainders to distribute whole dollars. Equal remainders follow
-Google, Meta, LinkedIn, TikTok order. Only explicit `linkedinEnabled=false` **and**
-`tiktokEnabled=false` select the historical 60/40 Google/Meta split, with the remainder
-going to Meta. Hold disabled shares and amounts below minimums. Never redistribute a hold.
+Distribute whole dollars by largest remainder, with ties in table order. The legacy 60/40
+Google/Meta split requires both LinkedIn and TikTok explicitly disabled and no additional
+channels. Hold unused amounts. Never increase another group's allowance after a stop.
 
-Meta receives $0 below $5. A $5–$9 allocation funds Canada only, up to $7. From $10
-through $14 split across both regions, with an odd dollar going to Canada. Hold any
-excess above $14. Deduct each region's actual spend before testing its remaining minimum.
+Meta first checks Canada EN/FR and France/Spain. Use $5–$7 per funded region, up to $14
+combined. At $5–$9 only Canada qualifies, up to $7. From $10 split between regions, with
+any odd dollar going to Canada. Subtract settled and open regional expenses. For income-funded
+planning, divide eligible remaining Meta dollars equally across Facebook, Instagram and
+WhatsApp, assigning extra whole dollars in that order. Respect platform minimums and both
+region limits simultaneously. Startup uses the owner-selected minimums instead.
 
-| Calculation before spending, with no other holds | Ceiling | Google | Meta | LinkedIn | TikTok | Held |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Owner-funded at $0 net, both owner limits $40/day | $40 | $16 | $14 ($7 + $7) | $10 | $0 | $0 |
-| $100 daily net gives a $20 cap, then the default $10 ceiling | $10 | $4 | $0 | $0 | $0 | $6 |
-| `net20` at $0 net | $0 | $0 | $0 | $0 | $0 | $0 |
+| Planning calculation before costs and performance holds | Google | Meta | LinkedIn | TikTok |
+| --- | ---: | ---: | ---: | ---: |
+| $40/day owner funding with a $40 daily ceiling, sufficient lifetime room and zero net, nominal shares | $16 | $14 | $10 | $0 |
+| $100 daily net → $20 income cap → $10 default ceiling, usable after minimums | $4 | $0 | $0 | $0 |
+| Zero net in `net20` | $0 | $0 | $0 | $0 |
 
-The $10 ceiling produces raw shares of $4, $4, $2 and $0. Only Google clears its
-minimum. The $40 calculation illustrates the policy and grants no spending approval.
+At $10 the raw shares are $4, $4, $2 and $0. Hold the $6 below minimums.
+The $40 breakdown is a maximum distribution. Actual startup funding requires verified
+minimums, owner approval and current data.
 
 ## Stop rules and credits
 
-- A global pause, budget exhaustion, missing current report or reported channel overrun
-  sets all effective budgets to $0. Pause all paid campaigns in the provider consoles.
-- Review each ad set or ad group. Stop at **$70 with zero purchases**, the conservative
-  end of the $70–$100 range, or at **ROAS below 2.5×** on measured activity.
-- Stop if seven-day cost per acquisition exceeds the applicable LAUNCH20 price.
-  Basic is **$23.20**, Pro **$39.20** and Business **$63.20**. A failing group holds its
-  whole channel for review. Keep its pause flag until the owner resolves it.
-- Count the entire gross charge toward every limit. Cash equals gross spend less the
-  confirmed credit applied today, so full coverage costs $0 cash. Record each offer's
-  actual eligibility, cumulative use and expiry. Hold the affected channel when the next
-  allocation could exhaust the balance, expiry is unknown or expiry is today or tomorrow.
-  Review before any switch to cash. An advertised offer alone provides no credit.
+- Set every paid amount to zero on emergency stop, expired or incomplete data, a failed
+  financial refresh, exhausted daily, seven-day, monthly or lifetime limits, missing settled
+  gross spend, a credit rollback, reported overrun or $70 combined spend without purchases.
+- Pause an affected group at $70 with no purchases, ROAS below 2.5× on measured activity,
+  or seven-day CPA above the applicable LAUNCH20 price. Basic is $23.20, Pro $39.20 and
+  Business $63.20. Any failing Meta group holds all three Meta platforms. Hold a platform
+  below its minimum. Never force the provider minimum above the available amount.
+- Verify eligibility, usable balance, qualifying placements and expiry in each billing
+  console. Offers alone count as $0 available. Record Google and WhatsApp credits separately.
+  Deduct confirmed coverage only from cash cost. Full coverage costs $0 cash.
+- Hold the group if an active credit is unverified, near expiry (today or tomorrow), or
+  could run out under the proposed amount plus commitments. Reconcile before spending.
+  Disabling an active or consumed offer cannot silently switch the account to cash.
 
-## Daily report and controls
+## Import the current report
 
-`functions/lib/adsGuardrail.js` computes the same decision for the admin API and the CLI.
-The CLI reads USD balance transactions for the current month and at least 30 days.
-Supply a complete local JSON report for the chosen UTC day. Keep reports out of version control.
+In [Master Admin](https://resumora.net/admin/master#advertising), open **Advertising budget**
+with owner access. Select **Import advertising report**, choose the current JSON, and use
+**Preview report**. Review the amounts and holds before **Save verified report**. Each import
+replaces the day's observations. Keep reports private and exclude personal details and keys.
+Use one complete source snapshot with the following fields.
 
-| Field | Required input |
+| Field | Required values |
 | --- | --- |
-| `date` | UTC date as `YYYY-MM-DD`. Use `--date` for a past day. |
-| `spendByChannel` | Today's gross USD for each of `google`, `meta`, `linkedin`, `tiktok`, including confirmed credits. |
-| `metaSpendByRegion` | When Meta spent money, `canada` and `franceSpain` must sum to its total. |
-| `priorSixSpendUsd`, `priorMonthSpendUsd` | Gross totals through yesterday across every platform. Each window is measured independently. |
-| `taxByDate` | Map of UTC dates to USD tax for the entire earnings window. Omitted dates mean confirmed zero tax. |
-| `metrics` | Per-channel list for every active group. Include `plan` (basic/pro/business), cumulative `spendUsd`, `purchases`, measured `roas`, seven-day `cpa7dUsd` when purchases exist, and applicable `paused` or `exhausted` flags. Required for channels with spend today. |
-| `credits` | For each relevant `google` or `meta` offer, supply `active`, cumulative `usedUsd` including today, `todayUsd` actually applied and UTC `expiresOn`. |
-| `exhausted` | Set true when the overall budget is exhausted. |
+| `date`, `observedAt` | Current UTC date (YYYY-MM-DD) and its ISO timestamp, less than 60 minutes old. |
+| `expensesFrom`, `openingSpendUsd` | Start on or before both the first of the month and six days ago. Include all open commitments. Supply lifetime gross spend before that start. |
+| `expenses` | List each invoice line once with stable `id`, UTC `date`, `platform`, `spentUsd` and the still-unspent `outstandingUsd`. Use `google`, `facebook`, `instagram`, `whatsapp`, `linkedin`, `tiktok` or an approved extra key. Include `region` of `canada` or `franceSpain` only for Meta. `kind` defaults to `ad`. Use `marketing` only for WhatsApp charges. |
+| `taxByDate` | Map UTC dates to tax in USD for the current month and at least 30 days. Omission of a date affirms zero tax on that date. |
+| `attribution` | Optional map of balance transaction IDs to a single platform. Only hashed references are retained. Unmatched transactions remain unassigned. |
+| `metrics` | Map each active platform to an array of all ad groups. Each needs `plan` (basic, pro or business), cumulative `spendUsd`, `purchases`, measured `roas` when active and `cpa7dUsd` when purchases exist. Include applicable `paused` and `exhausted` flags. Required for spending or open commitments. |
+| `credits` | Include `google` and `meta` with boolean `active` and `eligible`, cumulative `usedUsd` and applied `todayUsd`. Active offers require a fresh ISO `verifiedAt` and UTC `expiresOn`. Only WhatsApp charges qualify for the Meta offer. |
+| `exhausted` | Optional global boolean. Set true at exhaustion. |
 
-1. Run `node scripts/ads-budget-guardrail.mjs --report "$REPORT"` with the report path.
-   Review the dry run. Missing reports yield a hold. Invalid inputs abort the run. Keep
-   ads paused until the report is complete and the results are current.
-2. After review, `--apply` saves only `ads_guardrails/{YYYY-MM-DD}` using a conditional write.
-   It never changes funding settings or calls ad providers. An empty report cannot overwrite
-   a verified one. Recalculate after income, spend, credit or performance changes.
-3. Check `GET /api/admin/ads-guardrail-status` with admin access. Read `paused`, `channelReasons`,
-   `googleEffective`, `metaEffective`, `linkedinEffective`, `tiktokEffective` and `metaRegions`.
-   These are **remaining** amounts. Never add them on top of an outstanding platform budget.
-   The response includes `netUsd`, `weeklyNetUsd`, `monthlyNetUsd`, `fundingMode`,
-   `externalDailyBudgetUsd`, `hardCeiling`, `allocation`, `configuredSplit` and `channelSplit`.
-4. Only the owner can change `ads_guardrails/settings` via audited
-   `POST /api/admin/ads-funding-mode` or `POST /api/admin/ads-hard-ceiling`. The funding
-   endpoint accepts the funding limits, `paused`, `linkedinEnabled`, `tiktokEnabled`,
-   `tiktokApproved`, `tiktokProfileLive` and `channelSplit`. All three TikTok flags must
-   be true. A single `tiktok` fraction (default 0.15 after approval) scales 40/35/25
-   proportionally. A full map requires four nonnegative fractions summing to one.
-5. Follow the [launch sheet](all-channels-launch-sheet.md). Operators must enforce stops
-   in each console. If a platform can exceed the remaining limit and a binding cap is
-   unavailable, leave it paused. No automatic provider-side pause or launch is configured.
+An identical expense ID repeated by Facebook or Instagram and WhatsApp counts once under
+WhatsApp. Conflicting amounts, dates, regions or kinds block import. Use distinct IDs for
+separate message marketing charges. Never add a Meta subtotal as another expense.
+
+## Operations and enforcement
+
+- The CLI calls the same owner API using the private `RESUMORA_ADS_OWNER` runtime variable.
+  Preview with `node scripts/ads-budget-guardrail.mjs --report "$REPORT"`. After checking
+  the result, append `--apply` to save the report and history atomically. No local payment
+  credential is needed. A rejected import leaves the last accepted report in place.
+  Stop manually on any error and verify the result before continuing.
+- During a current report the existing scheduled check and authenticated dashboard reads
+  refresh earnings at 15-minute intervals. Financial refreshes never renew ad data.
+  Update the source report immediately on changes and at least hourly. A UTC date change
+  requires a new report. A missing financial feed holds new allocations.
+- `GET /api/admin/ads-guardrail-status` returns mode, net income, limits, allocations,
+  remaining amounts, regional caps, actuals, commitments, credits, holds and enforcement.
+  Attributed results use today's orders, gross return, net less ad cost and trailing
+  seven-day CPA. The stop checks use reported ad-group metrics. Keep attribution current.
+- The audited owner endpoint `POST /api/admin/ads-funding-mode` accepts either settings
+  or a complete `report` with a boolean `apply`. Use `paused=true` for **Emergency stop**.
+  The split accepts four fractions totaling one or a single TikTok fraction (15% by
+  default once all three TikTok flags are true). An approved `additionalChannels` map
+  assigns each extra platform a `share` and `minimumUsd`, reducing base shares proportionally.
+- Google, Facebook, Instagram, WhatsApp Business, LinkedIn and TikTok all require **manual**
+  provider enforcement. No paid-account API adapter is authorized here. The server supports
+  only reductions and pauses for explicitly connected adapters. Follow the
+  [launch sheet](all-channels-launch-sheet.md). Stop each manual account in its console.
+  Leave the campaign paused whenever a binding maximum cannot be enforced.

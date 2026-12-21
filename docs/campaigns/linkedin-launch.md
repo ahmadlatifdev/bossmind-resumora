@@ -1,12 +1,16 @@
 # LinkedIn launch · paused
 
-All paid platforms share the [20% net-income budget](budget-guardrail.md).
-Use daily, trailing seven-day and month-to-date limits together. In `net20` a nonpositive
-net gives $0. Only the owner can authorize a limited pre-sales `owner_funded` period.
-Read the current remaining amount from `GET /api/admin/ads-guardrail-status`. Leave
-the campaign paused if the report is missing, `paused=true`, the channel is held or
-a binding limit cannot be enforced. Check [all release conditions](all-channels-launch-sheet.md)
-and obtain explicit owner approval before any activation.
+Use the [unified 20% budget](budget-guardrail.md). Count each sale once across Google
+Search, Facebook, Instagram, WhatsApp Business, LinkedIn, TikTok and any approved additions.
+Use the lowest daily, trailing seven-day and month-to-date net-income limits. Include
+gross credit-funded spending and all open commitments. Keep at least 80% of net earnings
+in `net20`. A nonpositive window gives $0. Only the owner can approve pre-sales minimums
+within explicit daily and lifetime limits. Positive net ends the exception.
+
+Check [Advertising budget](https://resumora.net/admin/master#advertising) and
+`GET /api/admin/ads-guardrail-status`. Stop manually on a hold, missing data or a report
+60 minutes old. Follow [all release conditions](all-channels-launch-sheet.md). Require
+specific owner approval and enforceable spending caps before activation.
 
 ## LinkedIn allocation
 
@@ -137,9 +141,9 @@ Plans after LAUNCH20 (20% off first 20, one-time payment, no subscription): **Ba
 - [ ] **Billing added**: Campaign Manager → Account settings → Billing → add payment method.
 - [ ] **Campaign built PAUSED** per this sheet (Feed only, target audience, $10/day min, copy).
 - [ ] **Current budget covers at least one ad set.** `GET /api/admin/ads-guardrail-status` (admin)
-      or `node scripts/ads-budget-guardrail.mjs --report "$REPORT"` shows `linkedinEffective >= 10` and
+      shows `linkedinEffective >= 10` and
       `paused=false` (net20 with positive net, or `owner_funded` with `externalDailyBudgetUsd`
-      and `hardCeilingUsd` set via `POST /api/admin/ads-funding-mode`).
+      and `hardCeilingUsd`, a positive lifetime limit and verified LinkedIn minimum).
 - [ ] **Owner approval** — flip campaign to Active only after all above.
 
 ## Reference files
