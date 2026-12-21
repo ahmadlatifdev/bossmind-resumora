@@ -1,15 +1,27 @@
-# Google Search Launch Campaign — Preparation Sheet
+# Google Search launch · paused
 
-Status: **PAUSED / ready to create.** No Google Ads API credentials exist, so this is a
-click-by-click Google Ads guide + a Google Ads Editor import CSV. Activate only after
-adding billing + conversion tracking.
+All paid platforms share the [20% net-income budget](budget-guardrail.md).
+Use daily, trailing seven-day and month-to-date limits together. In `net20` a nonpositive
+net gives $0. Only the owner can authorize a limited pre-sales `owner_funded` period.
+Read the current remaining amount from `GET /api/admin/ads-guardrail-status`. Leave
+the campaign paused if the report is missing, `paused=true`, the channel is held or
+a binding limit cannot be enforced. Check [all release conditions](all-channels-launch-sheet.md)
+and obtain explicit owner approval before any activation.
 
-## Guardrails
+## Search allocation
 
-- Total budget: **$10/day**. Brand + high-intent exact/phrase Search only (NOT Performance Max first).
-- Manual CPC or Maximize Clicks with a **max CPC cap $1.50**.
-- Geo/language: Canada + UK + France/Spain as the ad-group split dictates.
-- Pause rule: pause any ad group with **0 conversions after $70–$100** or **CPA > plan price**.
+Use **40%** of the allowed total in the standard split. Limit combined Brand and EN/FR/ES
+exact or phrase Search groups to `googleEffective`. Use Canada, UK, France and Spain
+as appropriate for each group. Use a $1.50 maximum CPC. Check the campaign budget
+after any CSV import.
+
+Google Ads → Billing → Promotions shows the credit terms. Confirm eligibility, activation,
+balance and expiry of the **$500 USD** offer. Track actual use separately. Full coverage
+costs $0 cash and counts in full toward the cap. Pause before depletion or expiry for review.
+
+Stop at **$70 with zero purchases**, **ROAS below 2.5×**, or **seven-day CPA above the
+LAUNCH20 price** for the relevant plan. Basic is **$23.20**, Pro **$39.20** and Business
+**$63.20**. Pause the affected group in the provider console. Hold its channel until review.
 
 ## Destination (with UTM)
 
@@ -17,7 +29,7 @@ adding billing + conversion tracking.
 
 ## Campaign structure
 
-- Campaign: **`Resumora_Launch_Google_Search`** — Search, budget $10/day.
+- Campaign: **`Resumora_Launch_Google_Search`** — Search, limited to `googleEffective`.
 - **Ad group 1 — Brand**: keywords `[resumora]`, `[resumora.net]`, `"resumora"`.
 - **Ad group 2 — EN**: `"ai resume tailor"`, `"tailor resume to job description"`, `"ats resume checker"`, `"resume tailoring tool"` (phrase/exact).
 - **Ad group 3 — FR**: `"adapter cv offre emploi"`, `"cv ats ia"`.
@@ -101,22 +113,10 @@ adding billing + conversion tracking.
 
 1. **Conversion tracking**: Tools → Conversions → Website purchase (Google Ads tag + event snippet, consent-gated). Import conversions from GA4 only if a GA4 property is linked.
 2. **Billing**: Tools → Billing → add card.
-3. **Campaign**: + New campaign → Search → Website visits → Manual CPC (or Maximize Clicks with $1.50 CPC cap) → budget $10/day.
+3. **Campaign**: + New campaign → Search → Website visits → Manual CPC (or Maximize Clicks with $1.50 CPC cap) → use the approved remaining `googleEffective` limit.
 4. **Keywords + RSAs**: add the ad groups/keywords/RSAs above; paste negative keywords at campaign level.
-5. **Publish as PAUSED**; activate only after conversion tracking + billing confirmed.
+5. **Keep as a paused draft.** Check conversions, billing, available credit, the guardrail and owner approval.
 
 ## Editor import CSV
 
 `docs/campaigns/google-search-keywords.csv` (import via Google Ads Editor → Make multiple changes → paste).
-
-## Break-even CPA (after LAUNCH20 20% off)
-
-- Pro: $49 → **$39.20** gross → break-even CPA ≈ **$39**.
-- Business: $79 → **$63.20** gross → break-even CPA ≈ **$63**.
-- Pause any ad group with 0 conversions after $70–$100 or CPA > plan price.
-
-## Cheapest start order
-
-1. **Google Brand** ($10/day, or split $5 brand + $5 EN) — highest intent, lowest CPA.
-2. **Meta Canada only** ($5/day) — if budget must be minimized.
-3. Add generic Search (EN/FR/ES) + Meta EU market only after Brand proves conversion.

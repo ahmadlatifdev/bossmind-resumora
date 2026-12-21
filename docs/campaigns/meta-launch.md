@@ -1,47 +1,30 @@
-# Meta (Facebook/Instagram) Launch Campaign — Preparation Sheet
+# Facebook and Instagram launch · paused
 
-Status: **PAUSED / ready to create.** No Meta Ads API credentials exist, so this is a
-click-by-click Meta Ads Manager guide + a reference CSV. Do NOT activate until tracking is
-live, billing + the $10 credit are applied, `node scripts/ads-budget-guardrail.mjs --apply`
-reports an effective budget > $0, **and** the owner explicitly approves.
+All paid platforms share the [20% net-income budget](budget-guardrail.md).
+Use daily, trailing seven-day and month-to-date limits together. In `net20` a nonpositive
+net gives $0. Only the owner can authorize a limited pre-sales `owner_funded` period.
+Read the current remaining amount from `GET /api/admin/ads-guardrail-status`. Leave
+the campaign paused if the report is missing, `paused=true`, the channel is held or
+a binding limit cannot be enforced. Check [all release conditions](all-channels-launch-sheet.md)
+and obtain explicit owner approval before any activation.
 
-## Guardrails
+## Meta allocation
 
-- Total Meta budget: **$10/day max** (Canada $5/day EN/FR + France or Spain $5/day = $10).
-  Never exceed; the 20% net-income guardrail can force $0/day.
-- **20% self-funding guardrail:** Meta spend ≤ 20% of net income (daily + trailing 7d), hard
-  bootstrap ceiling $10/day total (Meta). **While net ≤ $0, effective budget is $0 and ads stay
-  PAUSED.** Run `node scripts/ads-budget-guardrail.mjs` (dry-run) / `--apply` after the first
-  paid sales; see `docs/campaigns/budget-guardrail.md`.
-- Objective: **Sales (Purchase)**; fallback **Leads** only if the Purchase event can't be attributed.
-- Placements: Automatic; exclude Audience Network if quality is poor.
-- Pause rules (any one): **0 purchases after $70–$100** spend, **7-day CPA > plan price**, or
-  **ROAS < 2.5×**. Reallocate within the same cap; never auto-scale.
+Facebook and Instagram share **35%** of the allowed total across both platforms.
+Fund Canada EN/FR first, then France/Spain, at $5–$7 per funded region. The combined
+maximum is $14/day and must stay within `metaEffective`. Keep settings in the reference
+CSV subordinate to the daily result. Do not reassign a held regional share.
 
-## Meta $10 USD WhatsApp marketing ad credit workflow (credit-aware, tracked separately)
+Stop at **$70 with zero purchases**, **ROAS below 2.5×**, or **seven-day CPA above the
+LAUNCH20 price** for the relevant plan. Basic is **$23.20**, Pro **$39.20** and Business
+**$63.20**. Pause the affected group in the provider console. Hold its channel until review.
 
-1. **Claim**: use the offer link/notification from Meta (Ads Manager / Business Suite banner or
-   the email Meta sent for the WhatsApp Business marketing ad credit). Sign in to the Resumora
-   ad account, select the ad account, and accept/claim the offer. If no offer banner appears,
-   check **Billing → Payment settings → Credits/Promotions**; do not enter card details on
-   unofficial pages.
-2. **Verify**: confirm the credit balance, **expiry date**, **minimum spend**, and eligibility
-   (currency, ad objective/placements, new vs existing ad account) in Billing before launching.
-   Screenshot/record the expiry so the credit isn't wasted.
-3. **Separate tracking**: log credit-funded spend separately from cash in the daily 15-min check
-   (`docs/social-launch-execution.md`). Credit spend still obeys the pause/kill rules.
-4. **Guardrail interaction**: while credit covers spend, **cash** spend is $0; once the credit is
-   exhausted, Meta cash spend folds back into the 20% cash cap. The hard ceiling stays
-   **$10/day total** regardless of credit balance.
-5. **Activation gate (all required)**: tracking live (`VITE_META_PIXEL_ID` + Pixel Purchase verified;
-   see `docs/campaigns/tracking-setup.md`) → billing + credit applied → guardrail
-   `--apply` reports positive effective budget → **owner approval** → flip campaign Active.
+## $10 WhatsApp credit
 
-## Activation gate (repeat)
-
-Do NOT flip the campaign Active while `paused=true` (net ≤ $0). Required order:
-tracking live → billing/credit applied → `node scripts/ads-budget-guardrail.mjs --apply` shows
-Meta effective budget > $0 → owner approval.
+Check the offer in Meta Ads Manager → Billing → Payment settings → Credits/Promotions
+or the original offer notice. Confirm minimum spend, eligible placements, balance
+and expiry. Record actual credit used separately from cash. Count gross spend in the cap.
+When fully covered, cash outlay is $0. Hold for review before expiry or exhaustion.
 
 ## Destination (with UTM)
 
@@ -50,9 +33,9 @@ Meta effective budget > $0 → owner approval.
 ## Campaign structure
 
 - Campaign: **`Resumora_Launch_Meta_Conversions`** (Objective: Sales → Purchase; Campaign budget NOT used — set budgets at ad-set level).
-- **Ad set A — Canada EN/FR** — $5/day, ages 22–54, locations Canada, languages EN+FR.
+- **Ad set A — Canada EN/FR** — $5–$7/day when funded, ages 22–54, locations Canada, languages EN+FR.
   Interests: Job search, Resume, Career change, LinkedIn, Indeed, Glassdoor, HR, Career coaching. Exclude existing customers (upload customer list if available).
-- **Ad set B — France (or Spain)** — $5/day, ages 22–54, France (or Spain), language FR (or ES).
+- **Ad set B — France (or Spain)** — $5–$7/day when funded, ages 22–54, France (or Spain), language FR (or ES).
   Same interests.
 
 ## Creatives (3 per ad set + 1 static)
@@ -80,22 +63,13 @@ Meta effective budget > $0 → owner approval.
 2. **Billing**: Ad account → Payment settings → add card. (Required before activation.)
 3. **Create campaign**: Campaigns → + Create → Objective **Sales** → conversion event **Purchase**
    (Pixel required). Manual campaign (no CBO).
-4. **Ad set A (Canada)**: budget $5/day · audience as above · placements Automatic.
-5. **Ad set B (France/Spain)**: budget $5/day · audience as above.
+4. **Ad set A (Canada)**: use `metaRegions.canada` · audience as above · placements Automatic.
+5. **Ad set B (France/Spain)**: use `metaRegions.franceSpain` · audience as above.
 6. **Ads**: 3 video ads + 1 static per ad set; paste the copy above; destination = the UTM URL.
-7. **Publish as PAUSED** (or keep draft). Flip to Active only after Pixel + billing confirmed.
+7. **Keep as a paused draft.** Check purchase reporting, credit terms, billing, available budget and owner approval.
 
 ## Reference CSV (for bulk reference; paste into Manager or use Ads API later)
 
 `docs/campaigns/meta-launch.csv`
 
-## Monitoring (Stripe)
-
-- Stripe Dashboard → Promotion codes → filter `LAUNCH20` (redemptions).
-- Stripe Dashboard → Payments (amount, net after fee) — break-even CPA below.
-
-## Break-even CPA (after LAUNCH20 20% off)
-
-- Basic: $29 → **$23.20** gross · Pro: $49 → **$39.20** gross · Business: $79 → **$63.20** gross.
-- Rule: if a customer costs more than the plan price, or ROAS < 2.5×, pause that ad set/creative.
-- Kill rule: 0 purchases after $70–$100 spend ⇒ pause and review creative/audience.
+Review payments, LAUNCH20 redemptions, regional spend and performance daily.

@@ -1,28 +1,24 @@
-# LinkedIn Ads Launch Campaign — Preparation Sheet
+# LinkedIn launch · paused
 
-Status: **PAUSED / ready to build.** No LinkedIn Ads API credentials exist; this is a
-click-by-click LinkedIn Campaign Manager guide + copy/targeting blocks. **Do NOT activate**
-until Insight Tag + conversion are verified, billing is added, the 3-channel guardrail reports
-an effective LinkedIn budget > $0, and the owner explicitly approves.
+All paid platforms share the [20% net-income budget](budget-guardrail.md).
+Use daily, trailing seven-day and month-to-date limits together. In `net20` a nonpositive
+net gives $0. Only the owner can authorize a limited pre-sales `owner_funded` period.
+Read the current remaining amount from `GET /api/admin/ads-guardrail-status`. Leave
+the campaign paused if the report is missing, `paused=true`, the channel is held or
+a binding limit cannot be enforced. Check [all release conditions](all-channels-launch-sheet.md)
+and obtain explicit owner approval before any activation.
 
-## Guardrails
+## LinkedIn allocation
 
-- **Minimum budget:** LinkedIn requires **$10/day per ad set**. Suggested start: **$10–$15/day
-  total** (Canada EN/FR single ad set, or Canada + France/Spain split). Never exceed the
-  guardrail `linkedinEffective` budget returned by `GET /api/admin/ads-guardrail-status` or
-  `node scripts/ads-budget-guardrail.mjs`.
-- **3-channel 20% guardrail (default `net20`):** total spend across Google/Meta/LinkedIn ≤ 20%
-  of net income; `net <= 0` ⇒ $0 + PAUSED. **Owner-funded mode (`owner_funded`)** can fund ads
-  at net $0 up to `externalDailyBudgetUsd` + `hardCeilingUsd`, split 40/35/25
-  Google/Meta/LinkedIn. Because LinkedIn needs ≥ $10/day per ad set, `owner_funded` needs
-  `externalDailyBudgetUsd >= 40` for LinkedIn to receive ≥ $10 effective (e.g. $40 → Google $16 /
-  Meta $14 / LinkedIn $10) — see `docs/campaigns/budget-guardrail.md`.
-- **Expected high CPC:** LinkedIn CPCs are typically **$5–$11 USD**; bid carefully and watch
-  CPA from day one.
-- **Pause/kill rules (any one):** **0 purchases after $70–$100** spend, **7-day CPA > plan
-  price**, or **ROAS < 2.5×**. Also pause/rotate any creative with sustained CPC > $11 and no
-  conversions.
-- Costs/budgets are in USD; monitor Stripe net after fees (`LAUNCH20` 20% off).
+The default **25%** share must reach **$10/day per ad set** before rounding.
+Check that the available `linkedinEffective` amount also covers the minimum. At a
+$40 shared ceiling this allows one $10 ad set before spending. Below $40 under
+the default split, hold LinkedIn at $0. Only the owner can change funding or the
+hard ceiling. Positive income, other caps and pause rules can still limit delivery.
+
+Use the Resumora Page and confirm permission to advertise. Avoid the $250/day
+continuous draft. Check the maximum possible charge against the shared daily
+limit before considering any start date.
 
 ## Destination (with UTM)
 
@@ -38,16 +34,16 @@ the redacted Firestore `revenue_ledger` (channel = `linkedin`).
   **Lead Gen** for the Document Ad lead magnet with manual follow-up.
 - **Placements:** **LinkedIn Feed only** initially (turn off Audience Network / other placements).
 - **Audience expansion:** OFF initially (keep tight 1,000–5,000 matched audience).
-- **Budget:** $10/day minimum per ad set; start with **$10–$15/day total**.
+- **Budget:** $10/day minimum per active ad set within `linkedinEffective`.
 - **Bidding:** **Manual CPC starting $2–$3 USD** bid cap (or Maximum Delivery if Manual CPC
   under-delivers). Expect $5–$11 CPC; do not auto-scale.
-- **Schedule:** run continuously while guardrail allows; review daily for first 7 days.
+- **Schedule:** set a start and end date with an enforceable total. Review at least daily.
 
 ### Ad sets (pick one start, add second only after first proves CPA)
 
 | Ad set                   | Location       | Language | Audience                                               | Budget      |
 | ------------------------ | -------------- | -------- | ------------------------------------------------------ | ----------- |
-| `LinkedIn_CA_EN_FR`      | Canada         | EN + FR  | 22–54, job seeker / career coach / HR / recruiter / TA | $10–$15/day |
+| `LinkedIn_CA_EN_FR`      | Canada         | EN + FR  | 22–54, job seeker / career coach / HR / recruiter / TA | $10/day min |
 | `LinkedIn_FR_ES` (later) | France + Spain | FR + ES  | Same interest/title filters, local language            | $10/day min |
 
 ### Targeting
@@ -124,10 +120,10 @@ Plans after LAUNCH20 (20% off first 20, one-time payment, no subscription): **Ba
 
 ## Pause / kill rules
 
-- Pause any ad set/creative with **0 purchases after $70–$100** spend.
+- Pause any ad set/creative with **0 purchases at $70** spend.
 - Pause if **7-day CPA > plan price** (Basic $23.20 / Pro $39.20 / Business $63.20).
 - Pause if **ROAS < 2.5×**.
-- Reallocate within the same guardrail ceiling only; **never auto-scale** above it.
+- Hold unused dollars until owner review. Never auto-scale.
 - If guardrail `paused=true` or LinkedIn effective budget drops, pause the campaign in Campaign
   Manager immediately.
 
@@ -140,8 +136,8 @@ Plans after LAUNCH20 (20% off first 20, one-time payment, no subscription): **Ba
       fires `lintrk('track', { conversion_id })`.
 - [ ] **Billing added**: Campaign Manager → Account settings → Billing → add payment method.
 - [ ] **Campaign built PAUSED** per this sheet (Feed only, target audience, $10/day min, copy).
-- [ ] **Guardrail effective LinkedIn budget > 0**: `GET /api/admin/ads-guardrail-status` (admin)
-      or `node scripts/ads-budget-guardrail.mjs` shows `linkedinEffective >= 10` and
+- [ ] **Current budget covers at least one ad set.** `GET /api/admin/ads-guardrail-status` (admin)
+      or `node scripts/ads-budget-guardrail.mjs --report "$REPORT"` shows `linkedinEffective >= 10` and
       `paused=false` (net20 with positive net, or `owner_funded` with `externalDailyBudgetUsd`
       and `hardCeilingUsd` set via `POST /api/admin/ads-funding-mode`).
 - [ ] **Owner approval** — flip campaign to Active only after all above.

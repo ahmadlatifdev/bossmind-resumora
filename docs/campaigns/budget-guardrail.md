@@ -1,107 +1,117 @@
-# Ads Budget Guardrail — 3 channels (Google + Meta + LinkedIn)
+# Resumora paid advertising budget
 
-Hard rule (default `net20` mode): **daily ad spend must never exceed 20% of the previous/current day's net earnings.** An owner-controlled `owner_funded` mode allows initial ads at net $0 within an explicit external daily budget + hard ceiling (audited). Hard ceiling default: **$10/day total** until owner raises it.
+**One budget covers Google Search, Facebook and Instagram together, LinkedIn and TikTok.**
+The default `net20` policy limits total gross paid spend, including credits, to 20% of net income.
+Organic posts, organic search and manual content cost $0 and continue during every paid hold.
+Only the owner can approve a launch. This policy changes no platform settings.
 
-## Formula — `net20` (default)
+## Calculate the available amount
 
-- `net_usd = gross - fees - refunds - disputes - tax` (Stripe balance `net` / charge−fee−refund−dispute).
-- `dailyCap = max(0, floor(net_usd × 0.20))`
-- `weeklyCap = max(0, floor(sum(last 7 days net_usd) × 0.20))`
-- `guardrailCap = min(dailyCap, weeklyCap)`
-- `effective total = min(hardCeiling, guardrailCap)`
-- **`net_usd <= 0` ⇒ effective budgets = $0 and all ads PAUSED.**
-- Channel split (whole dollars, never exceeds ceiling):
-  - LinkedIn disabled/zero: **60% Google / 40% Meta**
-  - LinkedIn enabled (3 channels active): **40% Google / 35% Meta / 25% LinkedIn**
+Use USD and UTC calendar days. Net income is gross revenue minus Stripe fees, refunds,
+disputes and tax. Keep cents until computing each limit. Include negative days in the sums.
 
-## Formula — `owner_funded` mode (owner override)
+| Window | Limit on gross spend | Amount available for today's allocation |
+| --- | --- | --- |
+| Today | floor(20% × today's net) | Daily limit |
+| Trailing seven days, including today | floor(20% × seven-day net) | Weekly limit less spend on the previous six days |
+| Calendar month through today | floor(20% × month-to-date net) | Monthly limit less this month's spend through yesterday |
 
-Owner can fund initial ads even when daily net income = $0:
+Round remaining amounts down to whole dollars and clamp each at $0. Use the smallest
+remaining amount and the owner’s `hardCeilingUsd` (default **$10/day total**).
+Deduct today's gross spend from each channel's allocation once. A zero or negative net
+in any required window gives all paid channels $0 in `net20`. Prior spend can exhaust a
+window even with positive income. A refund can reduce today's cap below spend already
+incurred. Pause immediately and review any overrun.
 
-- Fields in `ads_guardrails/settings`: `fundingMode` (`"net20"` | `"owner_funded"`), `externalDailyBudgetUsd`, `hardCeilingUsd`, `updatedBy`, `updatedAt` (plus optional `paused`, `linkedinEnabled`).
-- `effective total = min(externalDailyBudgetUsd, hardCeilingUsd)` — split **40/35/25 Google/Meta/LinkedIn**.
-- Net income is still tracked/reported but does not block spend.
-- `paused = true` when `externalDailyBudgetUsd <= 0`, explicit owner `paused=true`, or ceiling <= 0.
-- Never exceeds `externalDailyBudgetUsd` or `hardCeilingUsd` unless owner raises them.
-- Switching back to `"net20"` restores the 20% rule immediately; `net<=0 ⇒ $0 + paused`.
+## Owner-funded launch
 
-## Examples
+The audited owner setting `owner_funded` allows a pre-sales budget for up to 30 UTC days,
+starting with `ownerFundedSince`. At zero net, the smaller of `externalDailyBudgetUsd` and
+`hardCeilingUsd` applies. The external amount defaults to zero. A missing start date blocks
+this mode until the owner records it through the funding endpoint. Pausing or changing
+modes does not reset the original date.
 
-| Net earnings | 20% daily cap | Effective total    | State                       |
-| ------------ | ------------- | ------------------ | --------------------------- |
-| $100         | $20           | $10 (hard ceiling) | active, Meta $5 + Google $5 |
-| $30          | $6            | $6                 | active, shrunk              |
-| $0           | $0            | $0                 | **paused**                  |
-| −$5          | $0            | $0                 | **paused**                  |
+A positive net observation in the reporting window ends the exception. From then on,
+or on day 31, apply all three net limits as well as both owner limits. Count prior
+owner-funded spend in the same windows. If the budget shrinks below spend, stop.
+No automatic increase, transfer or change of mode is permitted.
 
-## Timezone
+## Allocate one ceiling
 
-- "Day" = **UTC** (e.g., `YYYY-MM-DD`); reporting can annotate America/Toronto.
+| Channel | Default | Controls |
+| --- | ---: | --- |
+| [Google Search](google-search-launch.md) | 40% | Brand and EN/FR/ES exact or phrase searches. Track the $500 Google offer separately. |
+| [Facebook and Instagram](meta-launch.md) | 35% | One combined Meta pool. Canada EN/FR and France/Spain each get $5–$7 when funded. Track the $10 WhatsApp offer separately. |
+| [LinkedIn](linkedin-launch.md) | 25% | Require at least $10 per ad set both before rounding the share and in remaining whole dollars. |
+| TikTok | 0% | Keep paused until the owner confirms API approval and a real live profile, and explicitly enables it. |
 
-## Implementation
+Use largest fractional remainders to distribute whole dollars. Equal remainders follow
+Google, Meta, LinkedIn, TikTok order. Only explicit `linkedinEnabled=false` **and**
+`tiktokEnabled=false` select the historical 60/40 Google/Meta split, with the remainder
+going to Meta. Hold disabled shares and amounts below minimums. Never redistribute a hold.
 
-- `functions/lib/adsGuardrail.js` — pure math (`computeNetEarnings`, `computeGuardrail`, `computeThreeChannelSplit`, `computeChannelSplit`, `percent20`).
-- `scripts/ads-budget-guardrail.mjs` — reads Stripe balance transactions + `ads_guardrails/settings` → net → caps for Google/Meta/LinkedIn. **Dry-run by default**; `--apply` persists to Firestore `ads_guardrails/{date}` (net + effective budgets + fundingMode + paused).
-- Admin endpoints (`functions/adminEndpoints.js`):
-  - `GET /api/admin/ads-guardrail-status` → `getAdsGuardrailStatus` (admin RBAC) — today + 7-day net, `netUsd`, `fundingMode`, `externalDailyBudgetUsd`, per-channel `googleEffective`/`metaEffective`/`linkedinEffective` (+ `channels` object), `paused`, hard ceiling, last run.
-  - `POST /api/admin/ads-hard-ceiling` → `setAdsHardCeiling` (owner RBAC) — set `hardCeilingUsd`, audited.
-  - `POST /api/admin/ads-funding-mode` → `setAdsFundingMode` (owner RBAC) — set `fundingMode`, `externalDailyBudgetUsd`, optional `hardCeilingUsd`, `paused`, `linkedinEnabled`; audited via `logAudit` (`admin_audit`).
-- Firestore: `ads_guardrails/{YYYY-MM-DD}` (daily net + snapshot) + `ads_guardrails/settings` (`fundingMode`, `externalDailyBudgetUsd`, `hardCeilingUsd`, optional `paused`/`linkedinEnabled`, `updatedBy`, `updatedAt`). Server-only (denied to clients via the catch-all rule).
+Meta receives $0 below $5. A $5–$9 allocation funds Canada only, up to $7. From $10
+through $14 split across both regions, with an odd dollar going to Canada. Hold any
+excess above $14. Deduct each region's actual spend before testing its remaining minimum.
 
-### Enabling owner-funded mode (example)
+| Calculation before spending, with no other holds | Ceiling | Google | Meta | LinkedIn | TikTok | Held |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Owner-funded at $0 net, both owner limits $40/day | $40 | $16 | $14 ($7 + $7) | $10 | $0 | $0 |
+| $100 daily net gives a $20 cap, then the default $10 ceiling | $10 | $4 | $0 | $0 | $0 | $6 |
+| `net20` at $0 net | $0 | $0 | $0 | $0 | $0 | $0 |
 
-```powershell
-# POST /api/admin/ads-funding-mode with owner password (X-Admin-Password header)
-# Example: $40/day external budget, hard ceiling $40 -> Google $16 / Meta $14 / LinkedIn $10
-# (LinkedIn requires $10/day minimum per ad set, so >= $40/day keeps LinkedIn at $10+.)
-{
-  "fundingMode": "owner_funded",
-  "externalDailyBudgetUsd": 40,
-  "hardCeilingUsd": 40
-}
-# Pause instantly: { "paused": true }
-# Back to 20%-of-net: { "fundingMode": "net20" }
-```
+The $10 ceiling produces raw shares of $4, $4, $2 and $0. Only Google clears its
+minimum. The $40 calculation illustrates the policy and grants no spending approval.
 
-## Enforcement (no Ads API creds yet)
+## Stop rules and credits
 
-The guardrail **computes and reports** the required budgets; it does not mutate live ads. Manual steps to enforce:
+- A global pause, budget exhaustion, missing current report or reported channel overrun
+  sets all effective budgets to $0. Pause all paid campaigns in the provider consoles.
+- Review each ad set or ad group. Stop at **$70 with zero purchases**, the conservative
+  end of the $70–$100 range, or at **ROAS below 2.5×** on measured activity.
+- Stop if seven-day cost per acquisition exceeds the applicable LAUNCH20 price.
+  Basic is **$23.20**, Pro **$39.20** and Business **$63.20**. A failing group holds its
+  whole channel for review. Keep its pause flag until the owner resolves it.
+- Count the entire gross charge toward every limit. Cash equals gross spend less the
+  confirmed credit applied today, so full coverage costs $0 cash. Record each offer's
+  actual eligibility, cumulative use and expiry. Hold the affected channel when the next
+  allocation could exhaust the balance, expiry is unknown or expiry is today or tomorrow.
+  Review before any switch to cash. An advertised offer alone provides no credit.
 
-1. Run `node scripts/ads-budget-guardrail.mjs` (or `--apply`) daily.
-2. In Google Ads + Meta Ads Manager + LinkedIn Campaign Manager, set the returned `googleEffective` / `metaEffective` / `linkedinEffective` daily budgets.
-3. If `paused=true`, **pause all campaigns/ad sets/ad groups** in all three platforms.
-4. If the cap decreased, lower budgets accordingly; **never raise above the hard ceiling** without owner approval.
+## Daily report and controls
 
-When Meta/Google/LinkedIn Ads API credentials are added, the `--apply` path can also call the Ads APIs to set budgets/pause and write an `admin_audit` entry.
+`functions/lib/adsGuardrail.js` computes the same decision for the admin API and the CLI.
+The CLI reads USD balance transactions for the current month and at least 30 days.
+Supply a complete local JSON report for the chosen UTC day. Keep reports out of version control.
 
-## Alerting
+| Field | Required input |
+| --- | --- |
+| `date` | UTC date as `YYYY-MM-DD`. Use `--date` for a past day. |
+| `spendByChannel` | Today's gross USD for each of `google`, `meta`, `linkedin`, `tiktok`, including confirmed credits. |
+| `metaSpendByRegion` | When Meta spent money, `canada` and `franceSpain` must sum to its total. |
+| `priorSixSpendUsd`, `priorMonthSpendUsd` | Gross totals through yesterday across every platform. Each window is measured independently. |
+| `taxByDate` | Map of UTC dates to USD tax for the entire earnings window. Omitted dates mean confirmed zero tax. |
+| `metrics` | Per-channel list for every active group. Include `plan` (basic/pro/business), cumulative `spendUsd`, `purchases`, measured `roas`, seven-day `cpa7dUsd` when purchases exist, and applicable `paused` or `exhausted` flags. Required for channels with spend today. |
+| `credits` | For each relevant `google` or `meta` offer, supply `active`, cumulative `usedUsd` including today, `todayUsd` actually applied and UTC `expiresOn`. |
+| `exhausted` | Set true when the overall budget is exhausted. |
 
-- If actual spend > cap, or spend > $0 while `net_usd <= 0`: email `bossmind369@gmail.com` + `admin_audit` entry (wired once Ads API read is available; otherwise manual check).
-
-## Changing the hard ceiling / funding mode
-
-- Owner: `POST /api/admin/ads-hard-ceiling` with `{ "hardCeilingUsd": <n> }` (owner password) — audited.
-- Owner: `POST /api/admin/ads-funding-mode` with `{ "fundingMode": "owner_funded" | "net20", "externalDailyBudgetUsd": <n>, "hardCeilingUsd": <n>, "paused": <bool>, "linkedinEnabled": <bool> }` — audited.
-
-## Channel allocation (3-channel + 2-channel default)
-
-- `computeChannelSplit(ceiling, googleShare=0.6)` — 2 channels (LinkedIn disabled/zero): 60% Google / 40% Meta. Preserved default.
-- `computeThreeChannelSplit(ceiling)` — all 3 active (LinkedIn enabled or `owner_funded`): 40% Google / 35% Meta / 25% LinkedIn, floored to whole dollars + largest-remainder so parts always sum to ceiling and never exceed it.
-- Reallocate per CPA/ROAS only within the same ceiling.
-
-## Break-even & kill rules (prices after LAUNCH20)
-
-- Basic $29 → **$23.20** · Pro $49 → **$39.20** · Business $79 → **$63.20** (net after 20% off).
-- `computeKillRules()` pauses a channel/ad set when ANY of: **0 purchases after $70–$100** spend, **7-day CPA > plan price**, or **ROAS < 2.5×**.
-- Reallocate budget to the winning channel within the same 20% ceiling (never exceed cap).
-
-## Google $500 credit (tracked separately)
-
-- Apply manually: Google Ads → Billing → Promotions (the promo code Google emailed).
-- Track credit burn separately from cash spend; credit-funded spend still obeys pause/kill rules and folds into the 20% cash cap once exhausted. Prioritize the credit on Google Search Brand + high-intent exact/phrase (lowest CAC).
-
-## Attribution
-
-- `src/lib/attribution.js` captures `utm_*`, `gclid`, `fbclid`, `msclkid` to localStorage/sessionStorage on landing (wired in `App.tsx` `AnalyticsRouteTracker`).
-- Checkout keeps `client_reference_id` + `prefilled_email` intact; UTM passthrough on `/pricing` unchanged.
-- Server-side revenue ledger is computed from Stripe balance transactions by `scripts/ads-budget-guardrail.mjs`; offline purchase sync (CAPI + Google Ads offline conversion) is documented in `docs/campaigns/tracking-setup.md` (IDs/tokens still missing).
+1. Run `node scripts/ads-budget-guardrail.mjs --report "$REPORT"` with the report path.
+   Review the dry run. Missing reports yield a hold. Invalid inputs abort the run. Keep
+   ads paused until the report is complete and the results are current.
+2. After review, `--apply` saves only `ads_guardrails/{YYYY-MM-DD}` using a conditional write.
+   It never changes funding settings or calls ad providers. An empty report cannot overwrite
+   a verified one. Recalculate after income, spend, credit or performance changes.
+3. Check `GET /api/admin/ads-guardrail-status` with admin access. Read `paused`, `channelReasons`,
+   `googleEffective`, `metaEffective`, `linkedinEffective`, `tiktokEffective` and `metaRegions`.
+   These are **remaining** amounts. Never add them on top of an outstanding platform budget.
+   The response includes `netUsd`, `weeklyNetUsd`, `monthlyNetUsd`, `fundingMode`,
+   `externalDailyBudgetUsd`, `hardCeiling`, `allocation`, `configuredSplit` and `channelSplit`.
+4. Only the owner can change `ads_guardrails/settings` via audited
+   `POST /api/admin/ads-funding-mode` or `POST /api/admin/ads-hard-ceiling`. The funding
+   endpoint accepts the funding limits, `paused`, `linkedinEnabled`, `tiktokEnabled`,
+   `tiktokApproved`, `tiktokProfileLive` and `channelSplit`. All three TikTok flags must
+   be true. A single `tiktok` fraction (default 0.15 after approval) scales 40/35/25
+   proportionally. A full map requires four nonnegative fractions summing to one.
+5. Follow the [launch sheet](all-channels-launch-sheet.md). Operators must enforce stops
+   in each console. If a platform can exceed the remaining limit and a binding cap is
+   unavailable, leave it paused. No automatic provider-side pause or launch is configured.
