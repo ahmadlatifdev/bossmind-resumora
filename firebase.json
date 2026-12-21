@@ -258,6 +258,10 @@
         "function": "googleAdsControl"
       },
       {
+        "source": "/api/admin/advertising-fund-control",
+        "function": "advertisingFundControl"
+      },
+      {
         "source": "/api/admin/plans",
         "function": "savePlan"
       },

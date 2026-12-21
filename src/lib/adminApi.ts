@@ -503,6 +503,22 @@ export async function postGoogleAdsControl(
   return data as Record<string, unknown>;
 }
 
+export async function postAdvertisingFundControl(
+  ownerPassword: string,
+  action: 'global_stop' | 'clear_global_stop' | 'platform_stop' | 'clear_platform_stop',
+  platform?: string,
+  reason?: string
+) {
+  const res = await fetch('/api/admin/advertising-fund-control', {
+    method: 'POST',
+    headers: adminHeaders(ownerPassword, true),
+    body: JSON.stringify({ action, platform, reason }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Advertising fund control failed');
+  return data as Record<string, unknown>;
+}
+
 export async function fetchAdminFinancials(password: string) {
   const res = await fetch('/api/admin/financials', {
     headers: adminHeaders(password),

@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { fetchAdsGuardrailStatus, postGoogleAdsControl } from '../lib/adminApi';
+import {
+  fetchAdsGuardrailStatus,
+  postGoogleAdsControl,
+  postAdvertisingFundControl,
+} from '../lib/adminApi';
 
 type GoogleAdsLive = {
   connectionStatus?: string;
@@ -94,8 +98,62 @@ export default function GoogleAdsProtectionPanel({ password, ownerPassword = '' 
     }
   };
 
+  const runFundControl = async (
+    action: 'global_stop' | 'clear_global_stop' | 'platform_stop' | 'clear_platform_stop',
+    platform?: string
+  ) => {
+    if (!ownerPassword) {
+      setError('Owner authorization is required for advertising fund control actions.');
+      return;
+    }
+    try {
+      setBusy(true);
+      setError('');
+      setMessage('');
+      await postAdvertisingFundControl(ownerPassword, action, platform);
+      setMessage(`Action completed: ${action}${platform ? ` (${platform})` : ''}`);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Advertising fund control action failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const live = (status?.googleAdsLive || null) as GoogleAdsLive | null;
   const fin = live?.finance || {};
+  const safety = (status?.globalSafetyControl || null) as {
+    active?: boolean;
+    safetyHold?: string;
+    globalEmergencyStop?: boolean;
+    unverifiedPlatforms?: string[];
+  } | null;
+  const central = (status?.advertisingFund || null) as {
+    lastSyncAt?: string;
+    trigger?: string;
+    fund?: {
+      confirmedEligibleRevenueUsd?: number;
+      totalAdvertisingAllowanceUsd?: number;
+      availableFundsUsd?: number;
+      reservedFundsUsd?: number;
+      outstandingLiabilitiesUsd?: number;
+      monthlySpendUsd?: number;
+      safetyHoldActive?: boolean;
+      globalEmergencyStop?: boolean;
+    };
+    platforms?: Array<{
+      id: string;
+      name: string;
+      connectionStatus: string;
+      protectionStatus: string;
+      authorizedDailyBudgetCad: number;
+      deliveryStatus: string;
+      autoActivationStatus: string;
+      suspensionReason: string;
+      actualSpendMonthCad: number | null;
+      conversionVerified: boolean;
+    }>;
+  } | null;
   const connectedVerified =
     live?.connectionStatus === 'CONNECTED_AND_VERIFIED' && live?.connectionVerified === true;
   const statusLabel =
@@ -205,7 +263,64 @@ export default function GoogleAdsProtectionPanel({ password, ownerPassword = '' 
       {live?.errors?.length ? (
         <p className="admin-master__alert">Errors: {live.errors.join('; ')}</p>
       ) : null}
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <div style={{ marginTop: 12 }}>
+        <strong>Central Advertising Fund (all platforms)</strong>
+        <p className="admin-master__lead">
+          Safety hold:{' '}
+          {safety?.active
+            ? `${safety.safetyHold || 'SETUP_SAFETY_HOLD'} ACTIVE (activation blocked)`
+            : 'off'}{' '}
+          · Global emergency stop: {safety?.globalEmergencyStop ? 'ACTIVE' : 'off'} · Last central
+          sync: {central?.lastSyncAt || 'never'}
+        </p>
+        {central?.fund ? (
+          <p className="admin-master__lead">
+            Confirmed eligible revenue {usd(central.fund.confirmedEligibleRevenueUsd)} · Total 20%
+            allowance {usd(central.fund.totalAdvertisingAllowanceUsd)} · Available funds{' '}
+            {usd(central.fund.availableFundsUsd)} · Reserved {usd(central.fund.reservedFundsUsd)} ·
+            Liabilities {usd(central.fund.outstandingLiabilitiesUsd)} · Spend{' '}
+            {usd(central.fund.monthlySpendUsd)}
+          </p>
+        ) : (
+          <p className="admin-master__lead">Central fund not synchronized yet (NOT CONNECTED).</p>
+        )}
+        {(central?.platforms || []).map((p) => (
+          <p key={p.id} className="admin-master__lead">
+            <strong>{p.name || p.id}</strong>: connection {p.connectionStatus}, protection{' '}
+            {p.protectionStatus}, delivery {p.deliveryStatus}, authorized{' '}
+            {cad(p.authorizedDailyBudgetCad)}/day, activation {p.autoActivationStatus}, reason{' '}
+            {p.suspensionReason}, conversion {p.conversionVerified ? 'verified' : 'unverified'},
+            spend month {cad(p.actualSpendMonthCad)}
+            {ownerPassword ? (
+              <>
+                {' '}
+                <button
+                  type="button"
+                  className="admin-master__btn admin-master__btn--ghost"
+                  disabled={busy}
+                  onClick={() =>
+                    void runFundControl(
+                      safety &&
+                        (safety as { platformStops?: Record<string, boolean> }).platformStops?.[
+                          p.id
+                        ]
+                        ? 'clear_platform_stop'
+                        : 'platform_stop',
+                      p.id
+                    )
+                  }
+                >
+                  {safety &&
+                  (safety as { platformStops?: Record<string, boolean> }).platformStops?.[p.id]
+                    ? 'Clear platform stop'
+                    : 'Platform emergency stop'}
+                </button>
+              </>
+            ) : null}
+          </p>
+        ))}
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
         <button
           type="button"
           className="admin-master__btn"
@@ -237,6 +352,22 @@ export default function GoogleAdsProtectionPanel({ password, ownerPassword = '' 
           onClick={() => void runControl('clear_manual_pause')}
         >
           Clear manual pause
+        </button>
+        <button
+          type="button"
+          className="admin-master__btn admin-master__btn--ghost"
+          disabled={busy || !ownerPassword}
+          onClick={() => void runFundControl('global_stop', undefined)}
+        >
+          Global emergency stop
+        </button>
+        <button
+          type="button"
+          className="admin-master__btn admin-master__btn--ghost"
+          disabled={busy || !ownerPassword}
+          onClick={() => void runFundControl('clear_global_stop', undefined)}
+        >
+          Clear global stop
         </button>
       </div>
     </section>

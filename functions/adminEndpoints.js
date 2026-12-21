@@ -3,6 +3,7 @@
  */
 const { onRequest } = require('firebase-functions/v2/https');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
+const { onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { defineSecret } = require('firebase-functions/params');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const selfHeal = require('./selfHeal');
@@ -55,6 +56,17 @@ const {
   setOwnerManualPause,
   APPROVED_MAX_DAILY_BUDGET_CAD,
 } = require('./lib/googleAdsController');
+const {
+  isGlobalSafetyHoldActive,
+  getSafetyControl,
+  setGlobalEmergencyStop,
+} = require('./lib/adSafetyLock');
+const {
+  syncCentralAdvertisingFund,
+  runAdvertisingWatchdog,
+  verifyAndRecordGooglePause,
+  CENTRAL_DOC,
+} = require('./lib/advertisingFund');
 
 const geminiApiKey = defineSecret('GEMINI_API_KEY');
 const adminRefundPassword = defineSecret('ADMIN_REFUND_PASSWORD');
@@ -387,12 +399,22 @@ function registerAdminEndpoints(exportsObj) {
       await assertAdminAccess(req, db, readAdminPassword());
       const asOf = new Date().toISOString().slice(0, 10);
       const collection = db.collection('ads_guardrails');
-      const [snap, settingsSnap, accountingSnap, liveStateSnap, controlSnap] = await Promise.all([
+      const [
+        snap,
+        settingsSnap,
+        accountingSnap,
+        liveStateSnap,
+        controlSnap,
+        safetySnap,
+        centralSnap,
+      ] = await Promise.all([
         collection.where('date', '<=', asOf).orderBy('date', 'desc').limit(31).get(),
         collection.doc('settings').get(),
         collection.doc('google_ads_accounting').get(),
         collection.doc('google_ads_live_state').get(),
         collection.doc('google_ads_control').get(),
+        collection.doc('global_safety_control').get(),
+        collection.doc(CENTRAL_DOC).get(),
       ]);
       const days = snap.docs.map((d) => d.data());
       const settings = settingsSnap.data() || {};
@@ -400,6 +422,9 @@ function registerAdminEndpoints(exportsObj) {
       const accounting = accountingSnap.exists ? accountingSnap.data() || {} : {};
       const liveState = liveStateSnap.exists ? liveStateSnap.data() || {} : null;
       const control = controlSnap.exists ? controlSnap.data() || {} : {};
+      const safetyControl = safetySnap.exists ? safetySnap.data() || {} : null;
+      const safetyHoldActive = isGlobalSafetyHoldActive(safetyControl);
+      const centralFund = centralSnap.exists ? centralSnap.data() || null : null;
       let usdCadRate = 0;
       try {
         const rates = await getFxRates();
@@ -416,12 +441,14 @@ function registerAdminEndpoints(exportsObj) {
         outstandingLiabilitiesCad: accounting.outstandingLiabilitiesCad || 0,
         sharedGoogleEffectiveUsd: Number(guard.googleEffective) || 0,
         dayKey: asOf,
-        explicitPause: accounting.paused === true || control.ownerManualPause === true,
+        explicitPause:
+          accounting.paused === true || control.ownerManualPause === true || safetyHoldActive,
         settings: { minCampaignDailyBudgetCad: accounting.minCampaignDailyBudgetCad },
       });
-      const effectiveGoogleAllowanceCad = googleAds.paused
-        ? 0
-        : Math.min(APPROVED_MAX_DAILY_BUDGET_CAD, googleAds.effectiveDailyBudgetCad);
+      const effectiveGoogleAllowanceCad =
+        googleAds.paused || safetyHoldActive
+          ? 0
+          : Math.min(APPROVED_MAX_DAILY_BUDGET_CAD, googleAds.effectiveDailyBudgetCad);
       res.status(200).json({
         ok: true,
         ...guard,
@@ -432,7 +459,7 @@ function registerAdminEndpoints(exportsObj) {
         guard,
         googleAds,
         googleAdsEffectiveDailyBudgetCad: effectiveGoogleAllowanceCad,
-        googleAdsPaused: googleAds.paused || control.ownerManualPause === true,
+        googleAdsPaused: googleAds.paused || control.ownerManualPause === true || safetyHoldActive,
         googleAdsLive: liveState,
         googleAdsControl: {
           ownerManualPause: control.ownerManualPause === true,
@@ -441,6 +468,10 @@ function registerAdminEndpoints(exportsObj) {
         },
         googleAdsConnectionStatus:
           liveState && liveState.connectionStatus ? liveState.connectionStatus : 'NOT_SYNCHRONIZED',
+        globalSafetyControl: safetyControl,
+        safetyHoldActive,
+        globalEmergencyStop: Boolean(safetyControl && safetyControl.globalEmergencyStop),
+        advertisingFund: centralFund,
         lastRun: days[0]?.computed_at || null,
       });
     } catch (err) {
@@ -554,6 +585,19 @@ function registerAdminEndpoints(exportsObj) {
       }
       if (Object.keys(patch).length === 0) {
         res.status(400).json({ error: 'No funding settings provided' });
+        return;
+      }
+      const safety = await getSafetyControl(db);
+      if (
+        isGlobalSafetyHoldActive(safety) &&
+        (patch.fundingMode === 'owner_funded' ||
+          patch.paused === false ||
+          (patch.externalDailyBudgetUsd !== undefined && patch.externalDailyBudgetUsd > 0))
+      ) {
+        res.status(409).json({
+          error:
+            'Global paid-advertising safety hold is active (SETUP_SAFETY_HOLD); activation/funding changes are blocked.',
+        });
         return;
       }
 
@@ -726,6 +770,91 @@ function registerAdminEndpoints(exportsObj) {
     } catch (err) {
       const code = err.statusCode || 500;
       res.status(code).json({ error: err.message || 'Set Google Ads accounting failed' });
+    }
+  });
+
+  /**
+   * Owner-only global advertising emergency stop controls (audited).
+   * action: "global_stop" | "clear_global_stop" | "platform_stop" | "clear_platform_stop"
+   */
+  exportsObj.advertisingFundControl = onRequest(adminHttpOpts, async (req, res) => {
+    adminCors(res, req);
+    if (req.method === 'OPTIONS') {
+      res.status(204).send('');
+      return;
+    }
+    if (req.method !== 'POST') {
+      res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+    try {
+      assertOwnerAccess(req, readOwnerPassword());
+      const body = parseBody(req);
+      const action = String(body.action || '')
+        .trim()
+        .toLowerCase();
+      let result = null;
+      if (action === 'global_stop') {
+        result = await setGlobalEmergencyStop({
+          db,
+          stop: true,
+          reason: body.reason || 'owner_global_emergency_stop',
+        });
+      } else if (action === 'clear_global_stop') {
+        result = await setGlobalEmergencyStop({
+          db,
+          stop: false,
+          reason: 'owner_cleared_global_stop',
+        });
+      } else if (action === 'platform_stop' || action === 'clear_platform_stop') {
+        const platform = String(body.platform || '')
+          .trim()
+          .toLowerCase();
+        if (!['google_ads', 'meta_ads', 'linkedin_ads', 'tiktok_ads'].includes(platform)) {
+          res
+            .status(400)
+            .json({ error: 'platform must be google_ads, meta_ads, linkedin_ads or tiktok_ads' });
+          return;
+        }
+        result = await setGlobalEmergencyStop({
+          db,
+          stop: action === 'platform_stop',
+          platform,
+          reason: body.reason || 'owner_platform_emergency_stop',
+        });
+      } else {
+        res.status(400).json({ error: 'Invalid action' });
+        return;
+      }
+      const sync = await syncCentralAdvertisingFund({
+        db,
+        trigger: `admin_fund_${action}`,
+        nowMs: Date.now(),
+      });
+      await verifyAndRecordGooglePause({ db });
+      await logAudit(
+        db,
+        auditEntry(req, {
+          actorLevel: 'owner',
+          endpoint: 'advertisingFundControl',
+          action,
+          targetId: String(body.platform || 'all'),
+          summary: `advertising fund control action=${action} platform=${body.platform || 'all'}`,
+          success: true,
+        })
+      );
+      res
+        .status(200)
+        .json({
+          ok: true,
+          action,
+          safetyControl: result,
+          state: sync.state || null,
+          skipped: sync.skipped || null,
+        });
+    } catch (err) {
+      const code = err.statusCode || 500;
+      res.status(code).json({ error: err.message || 'Advertising fund control failed' });
     }
   });
 
@@ -2043,10 +2172,85 @@ function registerAdminEndpoints(exportsObj) {
     },
     async () => {
       try {
-        await syncGoogleAdsProtection({ db });
+        await syncCentralAdvertisingFund({ db, trigger: 'google_ads_protection_cron' });
       } catch (err) {
         console.error(
           '[googleAdsProtection] cron failed',
+          err && err.message ? String(err.message).slice(0, 240) : 'unknown'
+        );
+      }
+    }
+  );
+
+  /**
+   * Central advertising fund reconciliation (15 min). Event-driven webhook
+   * trigger below also runs immediately after each revenue_ledger write.
+   */
+  exportsObj.advertisingFundCron = onSchedule(
+    {
+      schedule: '*/15 * * * *',
+      timeZone: 'America/Toronto',
+      region: 'us-central1',
+      timeoutSeconds: 120,
+      memory: '512MiB',
+      secrets: [resendApiKey],
+    },
+    async () => {
+      try {
+        await syncCentralAdvertisingFund({ db, trigger: 'advertising_fund_cron' });
+      } catch (err) {
+        console.error(
+          '[advertisingFund] cron failed',
+          err && err.message ? String(err.message).slice(0, 240) : 'unknown'
+        );
+      }
+    }
+  );
+
+  /** Independent watchdog every 5 min: stale sync / disconnected protection alerts. */
+  exportsObj.advertisingWatchdogCron = onSchedule(
+    {
+      schedule: '*/5 * * * *',
+      timeZone: 'America/Toronto',
+      region: 'us-central1',
+      timeoutSeconds: 60,
+      memory: '256MiB',
+      secrets: [resendApiKey],
+    },
+    async () => {
+      try {
+        await runAdvertisingWatchdog({ db });
+      } catch (err) {
+        console.error(
+          '[advertisingWatchdog] failed',
+          err && err.message ? String(err.message).slice(0, 240) : 'unknown'
+        );
+      }
+    }
+  );
+
+  /**
+   * Immediate event-driven activation/reconciliation when a verified Stripe
+   * payment writes revenue_ledger/{sessionId}; never waits for daily schedule.
+   */
+  exportsObj.advertisingFundTrigger = onDocumentWritten(
+    {
+      document: 'revenue_ledger/{sessionId}',
+      region: 'us-central1',
+      timeoutSeconds: 120,
+      memory: '512MiB',
+      secrets: [resendApiKey],
+    },
+    async (event) => {
+      try {
+        await syncCentralAdvertisingFund({
+          db,
+          trigger: `revenue_ledger:${event.params && event.params.sessionId ? event.params.sessionId : 'unknown'}`,
+        });
+        await verifyAndRecordGooglePause({ db });
+      } catch (err) {
+        console.error(
+          '[advertisingFund] revenue trigger failed',
           err && err.message ? String(err.message).slice(0, 240) : 'unknown'
         );
       }

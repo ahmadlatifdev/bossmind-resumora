@@ -132,13 +132,20 @@ async function main() {
       ? Math.floor(Date.now() / 1000)
       : Math.floor(Date.parse(day + 'T23:59:59Z') / 1000);
 
-  const [sharedSnapshot, accounting, liveState] = await Promise.all([
+  const [sharedSnapshot, accounting, liveState, safetyControl] = await Promise.all([
     fsGet(`ads_guardrails/${day}`, token),
     fsGet('ads_guardrails/google_ads_accounting', token),
     fsGet('ads_guardrails/google_ads_live_state', token),
+    fsGet('ads_guardrails/global_safety_control', token),
   ]);
   const acc = accounting || {};
   const live = liveState || null;
+  const safetyHold = Boolean(
+    safetyControl &&
+      (safetyControl.active === true ||
+        safetyControl.safetyHold === 'SETUP_SAFETY_HOLD' ||
+        safetyControl.globalEmergencyStop === true)
+  );
   const net = await fetchEligibleMonthNetUsd({
     stripeKey: await stripeKey(token),
     monthKey,
@@ -186,7 +193,8 @@ async function main() {
       unreportedReserve,
     sharedGoogleEffectiveUsd,
     dayKey: day,
-    explicitPause: acc.paused === true || (live && live.ownerManualPause === true),
+    explicitPause:
+      safetyHold || acc.paused === true || (live && live.ownerManualPause === true),
     settings: {
       minCampaignDailyBudgetCad:
         flag('min-campaign-budget-cad') !== ''
@@ -199,6 +207,7 @@ async function main() {
       {
         ...finance,
         sharedSnapshotAvailable,
+        safetyHoldActive: safetyHold,
         stripePagination: {
           complete: net.complete,
           pages: net.pages,

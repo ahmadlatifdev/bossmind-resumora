@@ -17,6 +17,7 @@ const {
   convertUsdToCad,
 } = require('./adsGuardrail');
 const googleAdsClient = require('./googleAdsClient');
+const { isGlobalSafetyHoldActive, SAFETY_HOLD } = require('./adSafetyLock');
 
 const APPROVED_MAX_DAILY_BUDGET_CAD = 2;
 const DEFAULT_MAX_REPORTING_LAG_HOURS = 72;
@@ -99,6 +100,8 @@ function decideGoogleAdsControl({
   live,
   accounting = {},
   ownerManualPause = false,
+  globalSafetyHold = false,
+  safetyHoldType = SAFETY_HOLD,
   approvedMaxDailyBudgetCad = APPROVED_MAX_DAILY_BUDGET_CAD,
   maxReportingLagHours = DEFAULT_MAX_REPORTING_LAG_HOURS,
   nowMs = Date.now(),
@@ -196,6 +199,7 @@ function decideGoogleAdsControl({
   let protectionStatus = 'UNVERIFIED';
   if (!health.connected) protectionStatus = 'UNVERIFIED';
   else if (ownerManualPause) protectionStatus = 'OWNER_PAUSED';
+  else if (globalSafetyHold) protectionStatus = 'SAFETY_HOLD';
   else if (failClosed) protectionStatus = 'FAIL_CLOSED';
   else if (paused) protectionStatus = 'PAUSED_BY_PROTECTION';
   else if (desiredCampaignStatus === 'ENABLED') protectionStatus = 'ACTIVE_PROTECTED';
@@ -209,6 +213,7 @@ function decideGoogleAdsControl({
     pauseReason,
     failClosed,
     ownerManualPause: ownerManualPause === true,
+    globalSafetyHold: globalSafetyHold === true,
     approvedMaxDailyBudgetCad: capCad,
     effectiveAllowanceCad,
     desiredCampaignStatus,
@@ -411,6 +416,7 @@ function buildLiveState({
       ...new Set([...(decision.errors || []), ...(execution ? execution.errors || [] : [])]),
     ],
     ownerManualPause: ownerManualPause === true,
+    globalSafetyHold: decision.globalSafetyHold === true,
     readbackVerified,
     lastSyncAt: new Date(nowMs).toISOString(),
     lastSuccessSyncAt: connectionVerified ? new Date(nowMs).toISOString() : previousSuccess,
@@ -542,19 +548,26 @@ async function syncGoogleAdsProtection(deps = {}) {
   const collection = db.collection('ads_guardrails');
   const stateRef = collection.doc('google_ads_live_state');
   try {
-    const [settingsSnap, daysSnap, accountingSnap, controlSnap, prevSnap] = await Promise.all([
-      collection.doc('settings').get(),
-      collection.where('date', '<=', asOf).orderBy('date', 'desc').limit(31).get(),
-      collection.doc('google_ads_accounting').get(),
-      collection.doc('google_ads_control').get(),
-      stateRef.get(),
-    ]);
+    const [settingsSnap, daysSnap, accountingSnap, controlSnap, safetySnap, prevSnap] =
+      await Promise.all([
+        collection.doc('settings').get(),
+        collection.where('date', '<=', asOf).orderBy('date', 'desc').limit(31).get(),
+        collection.doc('google_ads_accounting').get(),
+        collection.doc('google_ads_control').get(),
+        collection.doc('global_safety_control').get(),
+        stateRef.get(),
+      ]);
     const settings = settingsSnap.exists ? settingsSnap.data() || {} : {};
     const days = daysSnap.docs.map((d) => d.data());
     const accounting = accountingSnap.exists ? accountingSnap.data() || {} : {};
     const control = controlSnap.exists ? controlSnap.data() || {} : {};
+    const safetyControl = safetySnap.exists ? safetySnap.data() || {} : {};
     const previousState = prevSnap.exists ? prevSnap.data() || {} : null;
     const ownerManualPause = control.ownerManualPause === true;
+    const globalSafetyHold = isGlobalSafetyHoldActive(safetyControl);
+    const safetyHoldType = String(
+      safetyControl.safetyHold || safetyControl.holdType || SAFETY_HOLD
+    );
     const guard = budgetStatus(settings, days, asOf);
     let usdCadRate = 0;
     try {
@@ -596,7 +609,7 @@ async function syncGoogleAdsProtection(deps = {}) {
       liveSpend: live.spend || null,
       liveConnected: live.connected === true,
       dayKey: asOf,
-      ownerManualPause,
+      ownerManualPause: ownerManualPause || globalSafetyHold,
       nowMs,
     });
 
@@ -605,6 +618,8 @@ async function syncGoogleAdsProtection(deps = {}) {
       live,
       accounting,
       ownerManualPause,
+      globalSafetyHold,
+      safetyHoldType,
       approvedMaxDailyBudgetCad: APPROVED_MAX_DAILY_BUDGET_CAD,
       nowMs,
     });
@@ -659,7 +674,7 @@ async function syncGoogleAdsProtection(deps = {}) {
       decision,
       execution,
       accounting,
-      ownerManualPause,
+      ownerManualPause: ownerManualPause || globalSafetyHold,
       nowMs,
       previousState,
       runId,
