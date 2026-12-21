@@ -137,7 +137,7 @@ export async function startStripeCheckoutForPlan(planId) {
           expectedCents,
           firebaseUid,
           ...(attribution ? { attribution } : {}),
-          successUrl: `${origin}/resume-studio?session_id={CHECKOUT_SESSION_ID}`,
+          successUrl: `${origin}/checkout-success?session_id={CHECKOUT_SESSION_ID}`,
           cancelUrl: `${origin}/pricing?checkout=canceled&plan=${encodeURIComponent(planId)}`,
         }),
       });

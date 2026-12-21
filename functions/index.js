@@ -119,7 +119,7 @@ function cors(res, req) {
   const allow = allowed.has(origin) ? origin : 'https://resumora.net';
   res.set('Access-Control-Allow-Origin', allow);
   res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.set('Access-Control-Allow-Headers', 'Content-Type');
+  res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   res.set('Vary', 'Origin');
 }
 
@@ -132,6 +132,7 @@ const {
   verifyPriceMatchesApproved,
   canonicalizePlanId,
 } = require('./lib/checkoutPricing');
+const { buildVerifiedPurchase } = require('./lib/checkoutVerification');
 
 async function verifyIdToken(req) {
   const header = String(req.get('authorization') || req.get('Authorization') || '');
@@ -278,7 +279,7 @@ exports.createCheckoutSession = onRequest(
       planId,
       bodyPriceId: body.priceId,
       resolveResumoraPriceId: () => (approved ? approved.priceId : ''),
-      defaultSuccessUrl: 'https://resumora.net/resume-studio?session_id={CHECKOUT_SESSION_ID}',
+      defaultSuccessUrl: 'https://resumora.net/checkout-success?session_id={CHECKOUT_SESSION_ID}',
       defaultCancelUrl: 'https://resumora.net/pricing?checkout=canceled',
       bodySuccessUrl: body.successUrl,
       bodyCancelUrl: body.cancelUrl,
@@ -401,6 +402,66 @@ exports.createCheckoutSession = onRequest(
         error: err && err.message ? err.message : 'Stripe Checkout session creation failed',
         projectId,
       });
+    }
+  }
+);
+
+/**
+ * Verified purchase confirmation for conversion tracking.
+ * Requires a signed-in Firebase user; retrieves the Stripe Checkout Session
+ * server-side, verifies paid status + ownership (compound client_reference_id
+ * UID must match), and returns ONLY safe fields (actual transaction id, value,
+ * currency, canonical planId). Never returns PII; no client-claimed amount trusted.
+ */
+exports.verifyCheckoutSession = onRequest(
+  {
+    region: 'us-central1',
+    cors: false,
+    timeoutSeconds: 30,
+    memory: '256MiB',
+    secrets: stripeApiSecrets,
+  },
+  async (req, res) => {
+    cors(res, req);
+    if (req.method === 'OPTIONS') {
+      res.status(204).send('');
+      return;
+    }
+    if (req.method !== 'POST') {
+      res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+    if (!rateLimit('checkoutVerify', req, { max: 30, windowMs: 60_000 })) {
+      res.status(429).json({ error: 'Too many requests. Please try again shortly.' });
+      return;
+    }
+    const decoded = await verifyIdToken(req);
+    if (!decoded) {
+      res.status(401).json({ error: 'Authentication required' });
+      return;
+    }
+    const body = parseBody(req);
+    const sessionId = String(body.sessionId || body.session_id || '').trim();
+    if (!/^cs_(test|live)_[A-Za-z0-9_]+$/.test(sessionId)) {
+      res.status(400).json({ error: 'Invalid sessionId' });
+      return;
+    }
+    const stripe = getStripeClient();
+    if (!stripe) {
+      res.status(503).json({ error: 'Checkout verification unavailable' });
+      return;
+    }
+    try {
+      const session = await stripe.checkout.sessions.retrieve(sessionId);
+      const result = buildVerifiedPurchase(session, { uid: decoded.uid });
+      const status = result.verified ? 200 : result.reason === 'ownership_mismatch' ? 403 : 200;
+      res.status(status).json({ ok: true, ...result });
+    } catch (err) {
+      console.error(
+        '[stripe] verifyCheckoutSession failed',
+        err && err.message ? err.message : 'unknown'
+      );
+      res.status(500).json({ error: 'Unable to verify checkout session' });
     }
   }
 );

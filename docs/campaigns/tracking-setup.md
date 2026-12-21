@@ -23,11 +23,19 @@ No-ops safely while IDs/tokens are empty (current state).
   - `trackPurchase()` - consent-gated GA4 `purchase`, Meta `fbq('track','Purchase')`, optional
     Google Ads `conversion` (`AW-<id>/<label>`), and optional LinkedIn
     `lintrk('track', { conversion_id })`. Requires a real Stripe Checkout Session ID as
-    `transactionId` (sent as `transaction_id`, Meta `eventID`), dedupes by transaction ID in
-    localStorage, and `StudioPage.tsx` only calls it after the Stripe webhook confirms the paid
-    entitlement (never on ordinary visits or the 60s timeout). Server-side `revenue_ledger/{sessionId}`
-    remains the authoritative transaction/value source for Google Ads offline conversion upload; see
-    `docs/campaigns/google-ads-automation.md`.
+    `transactionId` (sent as `transaction_id`, Meta `eventID`) and dedupes by transaction ID in
+    localStorage. Fired ONLY by `CheckoutSuccessPage.tsx` after
+    `POST /api/verify-checkout-session` (Firebase-auth required) validates the Stripe Checkout
+    Session server-side: `status=complete`, `payment_status` paid/no_payment_required, owner UID
+    matches `client_reference_id` / metadata, and returns the actual `amount_total`, currency and
+    transaction ID. Never fires on ordinary visits or pending/unpaid sessions.
+  - `trackBeginCheckout()` - consent-gated GA4 `begin_checkout` plus optional secondary Google Ads
+    conversion (`VITE_GOOGLE_ADS_ID` + `VITE_GOOGLE_ADS_CHECKOUT_CONVERSION_LABEL`) when signed-in
+    checkout starts; never counts as a purchase.
+  - Verified confirmation URL: `https://resumora.net/checkout-success?session_id={CHECKOUT_SESSION_ID}`
+    (used by Stripe Payment Links `success_url` + Checkout Session `success_url`).
+    Server-side `revenue_ledger/{sessionId}` remains the authoritative record for Google Ads
+    offline conversion upload; see `docs/campaigns/google-ads-automation.md`.
   - `CookieConsent.tsx` accept → `trackPageView()` → loaders; `App.tsx` also calls
     `ensureMetaPixelLoaded()` + `ensureLinkedInInsightLoaded()` on mount when consent was saved.
 - **Server-side Meta CAPI forwarder is NOT wired yet** (no `META_CAPI_TOKEN`). Add it in

@@ -316,9 +316,11 @@ export function trackBeginCheckout(payload = {}) {
   ensureGaConfigured();
   const gtag = getGtag();
   if (!gtag) return;
+  const currency = payload.currency || 'USD';
+  const value = Number(payload.value) || 0;
   gtag('event', 'begin_checkout', {
-    currency: payload.currency || 'USD',
-    value: Number(payload.value) || 0,
+    currency,
+    value,
     items: [
       {
         item_id: String(payload.planLabel || 'plan'),
@@ -326,4 +328,16 @@ export function trackBeginCheckout(payload = {}) {
       },
     ],
   });
+  // Optional secondary Google Ads conversion for checkout initiation.
+  const adsId = String(import.meta.env.VITE_GOOGLE_ADS_ID || '').trim();
+  const checkoutLabel = String(
+    import.meta.env.VITE_GOOGLE_ADS_CHECKOUT_CONVERSION_LABEL || ''
+  ).trim();
+  if (/^AW-[A-Z0-9]+$/i.test(adsId) && checkoutLabel) {
+    gtag('event', 'conversion', {
+      send_to: `${adsId}/${checkoutLabel}`,
+      currency,
+      value,
+    });
+  }
 }

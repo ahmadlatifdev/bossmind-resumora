@@ -24,6 +24,7 @@ import TermsOfService from './pages/TermsOfService';
 import CookiePolicy from './pages/CookiePolicy';
 import RefundPolicy from './pages/RefundPolicy';
 import ReelPlayerPage from './pages/ReelPlayerPage';
+import CheckoutSuccessPage from './pages/CheckoutSuccessPage';
 import SocialFollowBar from './components/SocialFollowBar';
 import { useLang } from './i18n/LangContext';
 import { t, tFormat } from './lib/i18n.js';
@@ -288,6 +289,7 @@ function AppRoutes() {
         <Route element={<AppLayout shell="v6" />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/checkout-success" element={<CheckoutSuccessPage />} />
           <Route path="/video-demo" element={<VideoDemoPage />} />
           <Route path="/interview-series" element={<InterviewSeriesPage />} />
           <Route path="/blog" element={<BlogPage />} />

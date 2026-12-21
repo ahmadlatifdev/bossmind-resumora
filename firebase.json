@@ -136,6 +136,10 @@
         "function": "createCheckoutSession"
       },
       {
+        "source": "/api/verify-checkout-session",
+        "function": "verifyCheckoutSession"
+      },
+      {
         "source": "/api/webhook",
         "function": "stripeWebhook"
       },
