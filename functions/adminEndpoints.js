@@ -44,7 +44,7 @@ const { runDailyStockAllocation } = require('./lib/financeAllocation');
 const brocOps = require('./lib/brocOps');
 const { logAudit } = require('./lib/auditLog');
 const { clientIp } = require('./lib/rateLimit');
-const { computeGuardrail, HARD_CEILING_USD } = require('./lib/adsGuardrail');
+const { budgetStatus, validateSplit } = require('./lib/adsGuardrail');
 
 const geminiApiKey = defineSecret('GEMINI_API_KEY');
 const adminRefundPassword = defineSecret('ADMIN_REFUND_PASSWORD');
@@ -373,53 +373,24 @@ function registerAdminEndpoints(exportsObj) {
     }
     try {
       await assertAdminAccess(req, db, readAdminPassword());
-      const snap = await db.collection('ads_guardrails').orderBy('date', 'desc').limit(8).get();
-      const days = [];
-      snap.forEach((d) => {
-        const data = d.data() || {};
-        if (data.date) days.push(data);
-      });
-      const latest = days[0] || { net_usd: 0, date: null };
-      const netUsd = Number(latest.net_usd) || 0;
-      const weeklyNetUsd = days.reduce((a, d) => a + (Number(d.net_usd) || 0), 0);
-      const settingsSnap = await db.collection('ads_guardrails').doc('settings').get();
-      const settings = settingsSnap.exists ? settingsSnap.data() || {} : {};
-      const hcRaw = Number(settings.hardCeilingUsd);
-      const hardCeiling = Number.isFinite(hcRaw) ? Math.max(0, hcRaw) : HARD_CEILING_USD;
-      const fundingMode = settings.fundingMode === 'owner_funded' ? 'owner_funded' : 'net20';
-      const extRaw = Number(settings.externalDailyBudgetUsd);
-      const externalDailyBudgetUsd = Number.isFinite(extRaw) ? Math.max(0, extRaw) : 0;
-      const linkedinEnabled =
-        settings.linkedinEnabled === true || Number(settings.linkedinDailyBudgetUsd) > 0;
-      const guard = computeGuardrail({
-        netUsd,
-        weeklyNetUsd,
-        hardCeilingUsd: hardCeiling,
-        fundingMode,
-        externalDailyBudgetUsd,
-        explicitPause: settings.paused === true,
-        linkedinEnabled,
-      });
+      const asOf = new Date().toISOString().slice(0, 10);
+      const collection = db.collection('ads_guardrails');
+      const [snap, settingsSnap] = await Promise.all([
+        collection.where('date', '<=', asOf).orderBy('date', 'desc').limit(31).get(),
+        collection.doc('settings').get(),
+      ]);
+      const days = snap.docs.map(d => d.data());
+      const settings = settingsSnap.data() || {};
+      const guard = budgetStatus(settings, days, asOf);
       res.status(200).json({
         ok: true,
-        today: latest,
-        weeklyNetUsd,
-        netUsd,
-        fundingMode: guard.fundingMode,
-        externalDailyBudgetUsd: guard.externalDailyBudgetUsd,
-        hardCeiling,
-        linkedinEnabled: guard.linkedinEnabled,
-        googleEffective: guard.googleEffective,
-        metaEffective: guard.metaEffective,
-        linkedinEffective: guard.linkedinEffective,
-        channels: {
-          google: guard.googleEffective,
-          meta: guard.metaEffective,
-          linkedin: guard.linkedinEffective,
-        },
-        paused: guard.paused,
+        ...guard,
+        hardCeiling: guard.hardCeilingUsd,
+        ownerFundedSince: settings.ownerFundedSince || null,
+        configuredSplit: settings.channelSplit || null,
+        today: days[0]?.date === asOf ? days[0] : null,
         guard,
-        lastRun: days[0] ? days[0].computed_at || null : null,
+        lastRun: days[0]?.computed_at || null,
       });
     } catch (err) {
       const code = err.statusCode || 500;
@@ -468,12 +439,7 @@ function registerAdminEndpoints(exportsObj) {
     }
   });
 
-  /**
-   * Owner-mode funding override (audited).
-   * Body: { fundingMode?: "net20"|"owner_funded", externalDailyBudgetUsd?: number,
-   *         hardCeilingUsd?: number, paused?: boolean, linkedinEnabled?: boolean }
-   * Stored in ads_guardrails/settings. net20 remains the default and unchanged.
-   */
+  // Owner-only, audited changes. No external campaign or billing actions.
   exportsObj.setAdsFundingMode = onRequest(adminHttpOpts, async (req, res) => {
     adminCors(res, req);
     if (req.method === 'OPTIONS') {
@@ -513,34 +479,46 @@ function registerAdminEndpoints(exportsObj) {
         }
         patch.hardCeilingUsd = ceiling;
       }
-      if (body.paused !== undefined) patch.paused = Boolean(body.paused);
-      if (body.linkedinEnabled !== undefined) {
-        patch.linkedinEnabled = Boolean(body.linkedinEnabled);
+      for (const field of ['paused', 'linkedinEnabled', 'tiktokEnabled', 'tiktokApproved', 'tiktokProfileLive']) {
+        if (body[field] === undefined) continue;
+        if (typeof body[field] !== 'boolean') {
+          res.status(400).json({ error: field + ' must be boolean' });
+          return;
+        }
+        patch[field] = body[field];
+      }
+      if (body.channelSplit !== undefined) {
+        try {
+          patch.channelSplit = validateSplit(body.channelSplit);
+        } catch {
+          res.status(400).json({ error: 'Invalid channelSplit fractions' });
+          return;
+        }
       }
       if (Object.keys(patch).length === 0) {
         res.status(400).json({ error: 'No funding settings provided' });
         return;
       }
 
-      await db
-        .collection('ads_guardrails')
-        .doc('settings')
-        .set(
-          { ...patch, updatedAt: FieldValue.serverTimestamp(), updatedBy: 'owner' },
-          { merge: true }
+      const ref = db.collection('ads_guardrails').doc('settings');
+      const applied = await db.runTransaction(async tx => {
+        const current = (await tx.get(ref)).data() || {};
+        const changes = { ...patch };
+        // Never reset the original bootstrap date on a pause, retry or mode change.
+        if (changes.fundingMode === 'owner_funded' && !current.ownerFundedSince) {
+          changes.ownerFundedSince = new Date().toISOString().slice(0, 10);
+        }
+        // Replace only supplied fields, including the whole split map (no stale nested keys).
+        tx.set(
+          ref,
+          { ...changes, updatedAt: FieldValue.serverTimestamp(), updatedBy: 'owner' },
+          { mergeFields: [...Object.keys(changes), 'updatedAt', 'updatedBy'] }
         );
-      const summaryParts = [];
-      if (patch.fundingMode !== undefined) summaryParts.push(`mode=${patch.fundingMode}`);
-      if (patch.externalDailyBudgetUsd !== undefined) {
-        summaryParts.push(`external=$${patch.externalDailyBudgetUsd}`);
-      }
-      if (patch.hardCeilingUsd !== undefined) {
-        summaryParts.push(`hardCeiling=$${patch.hardCeilingUsd}`);
-      }
-      if (patch.paused !== undefined) summaryParts.push(`paused=${patch.paused}`);
-      if (patch.linkedinEnabled !== undefined) {
-        summaryParts.push(`linkedinEnabled=${patch.linkedinEnabled}`);
-      }
+        return changes;
+      });
+      const summaryParts = Object.entries(applied).map(([key, value]) =>
+        key + '=' + JSON.stringify(value)
+      );
       await logAudit(
         db,
         auditEntry(req, {
@@ -550,7 +528,7 @@ function registerAdminEndpoints(exportsObj) {
           summary: `ads funding settings -> ${summaryParts.join(' ')}`,
         })
       );
-      res.status(200).json({ ok: true, settings: patch });
+      res.status(200).json({ ok: true, settings: applied });
     } catch (err) {
       const code = err.statusCode || 500;
       res.status(code).json({ error: err.message || 'Set ads funding mode failed' });
