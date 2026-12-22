@@ -60,6 +60,7 @@ const {
   isGlobalSafetyHoldActive,
   getSafetyControl,
   setGlobalEmergencyStop,
+  setPlatformSafetyRelease,
 } = require('./lib/adSafetyLock');
 const {
   syncCentralAdvertisingFund,
@@ -822,6 +823,124 @@ function registerAdminEndpoints(exportsObj) {
           stop: action === 'platform_stop',
           platform,
           reason: body.reason || 'owner_platform_emergency_stop',
+        });
+      } else if (action === 'approve_meta_launch') {
+        // Explicit owner approval for exact expenditure + Meta-scoped safety release.
+        const nowMs = Date.now();
+        const exactExpenditureCad = Number(body.exactExpenditureCad);
+        const lifetimeBudgetCad = Number(body.lifetimeBudgetCad ?? body.exactExpenditureCad);
+        const endMs = Date.parse(String(body.endDate || ''));
+        if (body.confirm !== true) {
+          res.status(400).json({ error: 'confirm:true is required for owner approval' });
+          return;
+        }
+        if (
+          !Number.isFinite(exactExpenditureCad) ||
+          exactExpenditureCad <= 0 ||
+          exactExpenditureCad > 10 + 1e-9
+        ) {
+          res.status(400).json({
+            error: 'exactExpenditureCad must be > 0 and <= CA$10 combined one-time maximum',
+          });
+          return;
+        }
+        if (
+          !Number.isFinite(lifetimeBudgetCad) ||
+          lifetimeBudgetCad <= 0 ||
+          lifetimeBudgetCad > exactExpenditureCad + 1e-9
+        ) {
+          res.status(400).json({
+            error: 'lifetimeBudgetCad must be > 0 and <= exactExpenditureCad',
+          });
+          return;
+        }
+        if (!Number.isFinite(endMs) || endMs <= nowMs) {
+          res.status(400).json({ error: 'endDate must be a valid future date' });
+          return;
+        }
+        const endDateIso = new Date(endMs).toISOString();
+        const approvalId = `meta_owner_${nowMs}`;
+        await db
+          .collection('ads_guardrails')
+          .doc('meta_ads_control')
+          .set(
+            {
+              campaignApprovedByOwner: true,
+              ownerApproval: {
+                approved: true,
+                exactExpenditureCad,
+                lifetimeBudgetCad,
+                endDate: endDateIso,
+                campaignId: body.campaignId ? String(body.campaignId).slice(0, 120) : null,
+                approvedAt: new Date(nowMs).toISOString(),
+                approvedBy: 'owner',
+                approvalId,
+              },
+              updatedAtIso: new Date(nowMs).toISOString(),
+              updatedBy: 'owner',
+            },
+            { merge: true }
+          );
+        await db
+          .collection('ads_guardrails')
+          .doc('meta_startup_funding')
+          .set(
+            {
+              approvedByOwner: true,
+              authorizedAmountCad: Math.min(exactExpenditureCad, 10),
+              maxInitialDepositCad: 10,
+              endDate: endDateIso,
+              approvedAt: new Date(nowMs).toISOString(),
+              ownerApprovalId: approvalId,
+              updatedAtIso: new Date(nowMs).toISOString(),
+              updatedBy: 'owner',
+            },
+            { merge: true }
+          );
+        result = await setPlatformSafetyRelease({
+          db,
+          platform: 'meta_ads',
+          released: true,
+          approvedByOwner: true,
+          exactExpenditureCad,
+          nowMs,
+        });
+      } else if (action === 'revoke_meta_launch_approval') {
+        const nowMs = Date.now();
+        await db
+          .collection('ads_guardrails')
+          .doc('meta_ads_control')
+          .set(
+            {
+              campaignApprovedByOwner: false,
+              ownerApproval: {
+                approved: false,
+                revokedAt: new Date(nowMs).toISOString(),
+                revokedBy: 'owner',
+              },
+              updatedAtIso: new Date(nowMs).toISOString(),
+              updatedBy: 'owner',
+            },
+            { merge: true }
+          );
+        await db
+          .collection('ads_guardrails')
+          .doc('meta_startup_funding')
+          .set(
+            {
+              approvedByOwner: false,
+              authorizedAmountCad: 0,
+              updatedAtIso: new Date(nowMs).toISOString(),
+              updatedBy: 'owner',
+            },
+            { merge: true }
+          );
+        result = await setPlatformSafetyRelease({
+          db,
+          platform: 'meta_ads',
+          released: false,
+          approvedByOwner: true,
+          nowMs,
         });
       } else {
         res.status(400).json({ error: 'Invalid action' });

@@ -6,7 +6,7 @@
 'use strict';
 
 const {
-  isGlobalSafetyHoldActive,
+  isPlatformSafetyHoldActive,
   isPlatformStopped,
   isPlatformOwnerPaused,
 } = require('./adSafetyLock');
@@ -61,7 +61,7 @@ function evaluateCampaignOperatingRule({
   }
 
   // 2) Global setup safety hold or unverified protection fails closed to paused.
-  if (isGlobalSafetyHoldActive(safetyControl)) {
+  if (isPlatformSafetyHoldActive(safetyControl, platformId)) {
     reasons.push('SETUP_SAFETY_HOLD');
     return {
       ...base,

@@ -15,6 +15,7 @@ const {
 } = require('./adsGuardrail');
 const {
   isGlobalSafetyHoldActive,
+  isPlatformSafetyHoldActive,
   isPlatformStopped,
   isPlatformOwnerPaused,
   listOwnerPausedPlatforms,
@@ -37,6 +38,7 @@ const { evaluateStartupFunding, MAX_INITIAL_META_DEPOSIT_CAD } = require('./meta
 const { simulateProposedAllocation, ACTIVE_DEFAULT_SPLIT } = require('./advertisingAllocation');
 const { computeAdvertisingPerformance } = require('./advertisingPerformance');
 const { evaluateCampaignOperatingRule } = require('./advertisingOperations');
+const { evaluateMetaEligibility } = require('./metaEligibility');
 const { assessGoogleDisplayPfcEligibility } = require('./googleDisplayPfc');
 
 const CENTRAL_DOC = 'central_ad_fund';
@@ -104,6 +106,37 @@ function conversionTrackingVerified(env = process.env, accounting = {}) {
     String(env.VITE_GOOGLE_ADS_ID || '').trim() &&
     String(env.VITE_GOOGLE_ADS_CONVERSION_LABEL || '').trim()
   );
+}
+
+/**
+ * Meta conversion tracking verification independent of Google Ads OAuth/IDs.
+ * Requires a configured Meta Pixel and verified Stripe purchase tracking.
+ */
+function metaConversionTrackingStatus(env = process.env, accounting = {}) {
+  const pixelId = String(env.VITE_META_PIXEL_ID || env.META_PIXEL_ID || '').trim();
+  const pixelConfigured = /^\d{10,20}$/.test(pixelId) || accounting.metaPixelConfigured === true;
+  const stripePurchaseTrackingVerified =
+    accounting.purchaseTrackingVerified === true ||
+    accounting.metaPurchaseTrackingVerified === true ||
+    accounting.metaStripePurchaseTrackingVerified === true;
+  const verified =
+    accounting.metaConversionTrackingVerified === true ||
+    (pixelConfigured && stripePurchaseTrackingVerified);
+  return {
+    pixelConfigured,
+    stripePurchaseTrackingVerified,
+    verified,
+    googleAdsOAuthRequired: false,
+    source: pixelId
+      ? 'env_pixel_id'
+      : accounting.metaPixelConfigured
+        ? 'accounting_pixel_flag'
+        : 'missing',
+  };
+}
+
+function metaConversionTrackingVerified(env = process.env, accounting = {}) {
+  return metaConversionTrackingStatus(env, accounting).verified;
 }
 
 function resolveFxRate({ googleLive, fxUsdCad }) {
@@ -312,12 +345,13 @@ function buildPlatformStates({
   startupFunding = null,
   performance = null,
   googlePfc = null,
+  metaEligibility = null,
   fxUsdCad = 0,
 }) {
-  const holdActive = isGlobalSafetyHoldActive(safetyControl);
   const channels = guard.channels || {};
   const fxRate = resolveFxRate({ googleLive, fxUsdCad });
   return platforms.map((p) => {
+    const holdActive = isPlatformSafetyHoldActive(safetyControl, p.id);
     const platformStopped = isPlatformStopped(safetyControl, p.id);
     const globalStop = Boolean(
       safetyControl &&
@@ -513,6 +547,7 @@ function buildPlatformStates({
         metaPixelConfigured: Boolean(metaLive && metaLive.metaPixelConfigured === true),
         billingInfo: metaLive && metaLive.account ? metaLive.account : null,
         startupFunding: startupFunding || null,
+        metaEligibility: metaEligibility || null,
         googlePayForConversionsEligibility: null,
         autoActivationStatus,
         suspensionReason,
@@ -559,6 +594,7 @@ function buildPlatformStates({
       conversionActions: [],
       billingInfo: null,
       startupFunding: null,
+      metaEligibility: null,
       googlePayForConversionsEligibility: null,
       autoActivationStatus: 'DISABLED_ZERO_SPENDING',
       suspensionReason: p.configured
@@ -586,7 +622,9 @@ function evaluateAutomaticActivation({
   startupFunding = null,
 }) {
   const reasons = [];
-  if (isGlobalSafetyHoldActive(safetyControl)) reasons.push('SETUP_SAFETY_HOLD');
+  if (isPlatformSafetyHoldActive(safetyControl, platformState.id)) {
+    reasons.push('SETUP_SAFETY_HOLD');
+  }
   if (safetyControl && safetyControl.globalEmergencyStop === true)
     reasons.push('GLOBAL_EMERGENCY_STOP');
   if (isPlatformStopped(safetyControl, platformState.id)) reasons.push('OWNER_MANUAL_STOP');
@@ -704,13 +742,8 @@ async function syncCentralAdvertisingFund({
   const guard = budgetStatus(settings, days, asOf);
   const platforms = discoverPlatforms(env);
   const conversionVerified = conversionTrackingVerified(env, accounting);
-  const metaConversionVerified = Boolean(
-    String(env.VITE_META_PIXEL_ID || env.META_PIXEL_ID || '').trim() &&
-    String(env.VITE_GA_MEASUREMENT_ID || '').trim() &&
-    (accounting.metaPixelConfigured === true ||
-      accounting.metaConversionTrackingVerified === true ||
-      conversionVerified)
-  );
+  const metaTracking = metaConversionTrackingStatus(env, accounting);
+  const metaConversionVerified = metaTracking.verified;
 
   let fxUsdCad = resolveFxRate({ googleLive, fxUsdCad: 0 });
   if (!(fxUsdCad > 0)) {
@@ -1012,6 +1045,31 @@ async function syncCentralAdvertisingFund({
     existingCampaignOwnerPaused: true,
   });
 
+  const metaEligibility = evaluateMetaEligibility({
+    metaConfig,
+    metaAccount:
+      (metaLiveInput && metaLiveInput.account) ||
+      (metaLive && metaLive.account) ||
+      metaAccountSnapshot ||
+      null,
+    metaControl,
+    safetyControl,
+    startupFunding,
+    conversionTracking: {
+      ...metaTracking,
+      verified: metaConversionVerified,
+    },
+    campaign: {
+      prepared: true,
+      name: META_CAMPAIGN_NAME,
+      objective: META_OBJECTIVE,
+      conversionEvent: META_CONVERSION_EVENT,
+      geo: 'CA',
+    },
+    net20Funding: metaFunding,
+    nowMs,
+  });
+
   const platformStates = buildPlatformStates({
     guard,
     accounting,
@@ -1024,6 +1082,7 @@ async function syncCentralAdvertisingFund({
     startupFunding,
     performance,
     googlePfc: googleDisplayPfc,
+    metaEligibility,
     fxUsdCad,
   });
 
@@ -1212,6 +1271,7 @@ async function syncCentralAdvertisingFund({
           safetyHold: safetyControl.safetyHold || safetyControl.holdType || null,
           globalEmergencyStop: safetyControl.globalEmergencyStop === true,
           platformStops: safetyControl.platformStops || {},
+          platformSafetyReleases: safetyControl.platformSafetyReleases || {},
           unverifiedPlatforms: safetyControl.unverifiedPlatforms || [],
           verifiedPausedPlatforms: safetyControl.verifiedPausedPlatforms || [],
           ownerConfirmedPausedPlatforms: listOwnerPausedPlatforms(safetyControl),
@@ -1251,6 +1311,7 @@ async function syncCentralAdvertisingFund({
       promotionPolicy: 'LAUNCH20 while valid',
     },
     startupFunding,
+    metaEligibility,
     proposedAllocationSimulation,
     performance,
     googleDisplayPfc,
@@ -1362,6 +1423,8 @@ module.exports = {
   PLATFORM_DEFS,
   discoverPlatforms,
   conversionTrackingVerified,
+  metaConversionTrackingStatus,
+  metaConversionTrackingVerified,
   computeCentralFund,
   buildPlatformStates,
   evaluateAutomaticActivation,

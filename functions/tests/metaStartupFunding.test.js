@@ -17,6 +17,8 @@ const CAD_ACCOUNT = {
   minDailyBudgetCad: 5,
   isPrepayAccount: true,
   taxIdStatus: 1,
+  taxesAndFeesVerified: true,
+  taxesAndFeesCad: 0,
 };
 
 test('startup proposal defaults to CA$10 one-time with no auto renewal/recharge/approval', () => {
@@ -99,6 +101,10 @@ test('approved one-time startup activates only after payment verification and st
   assert.equal(result.personalFundingIsBusinessRevenue, false);
   assert.equal(result.countsAsBusinessRevenue, false);
   assert.equal(result.fundingSource, 'STARTUP');
+  assert.equal(result.taxesAndFeesVerified, true);
+  assert.equal(result.taxesAndFeesCad, 0);
+  assert.equal(result.totalCashRequiredCad, 10);
+  assert.equal(result.taxesAndFeesWithinCap, true);
 
   const overCap = evaluateStartupFunding({
     startup: {
@@ -196,4 +202,54 @@ test('USD account budget uses verified FX; missing FX leaves account unverified'
   assert.equal(noFx.status, 'ACCOUNT_UNVERIFIED');
   assert.equal(noFx.accountVerified, false);
   assert.ok(noFx.reasons.includes('account_currency_fx_unverified'));
+});
+
+test('minimum affordable lifetime budget includes verified taxes and fees within CA$10 cash cap', () => {
+  const taxed = evaluateStartupFunding({
+    startup: {
+      approvedByOwner: true,
+      paymentVerified: true,
+      authorizedAmountCad: 10,
+      approvedAt: new Date(NOW).toISOString(),
+    },
+    metaAccount: { ...CAD_ACCOUNT, taxesAndFeesCad: 1.5 },
+    nowMs: NOW,
+  });
+  assert.equal(taxed.status, 'ACTIVE_APPROVED');
+  assert.equal(taxed.taxesAndFeesVerified, true);
+  assert.equal(taxed.taxesAndFeesCad, 1.5);
+  assert.equal(taxed.fixedLifetimeSpendLimitCad, 5);
+  assert.equal(taxed.totalCashRequiredCad, 6.5);
+  assert.equal(taxed.minimumViableCampaignCad, 6.5);
+  assert.equal(taxed.taxesAndFeesWithinCap, true);
+  assert.equal(taxed.availableCad, 5);
+
+  const exceeding = evaluateStartupFunding({
+    startup: {},
+    metaAccount: { ...CAD_ACCOUNT, minDailyBudgetCad: 9, taxesAndFeesCad: 3 },
+    nowMs: NOW,
+  });
+  assert.equal(exceeding.status, 'MINIMUM_EXCEEDS_DEPOSIT');
+  assert.equal(exceeding.requiredAdditionalApprovalCad, 12);
+  assert.equal(exceeding.active, false);
+  assert.equal(exceeding.taxesAndFeesWithinCap, false);
+});
+
+test('unverified taxes and fees block activation until verified', () => {
+  const unknownTax = evaluateStartupFunding({
+    startup: {
+      approvedByOwner: true,
+      paymentVerified: true,
+      authorizedAmountCad: 10,
+      approvedAt: new Date(NOW).toISOString(),
+    },
+    metaAccount: { ...CAD_ACCOUNT, taxesAndFeesVerified: false, taxesAndFeesCad: undefined },
+    nowMs: NOW,
+  });
+  assert.equal(unknownTax.status, 'TAXES_FEES_UNVERIFIED');
+  assert.equal(unknownTax.active, false);
+  assert.equal(unknownTax.availableCad, 0);
+  assert.equal(unknownTax.taxesAndFeesVerified, false);
+  assert.equal(unknownTax.totalCashRequiredCad, 10);
+  assert.ok(unknownTax.reasons.includes('meta_taxes_and_fees_unverified'));
 });

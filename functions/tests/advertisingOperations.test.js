@@ -208,6 +208,33 @@ test('Phase 5 operating rules: confirmed net revenue activates; insufficient fun
   assert.ok(unconfirmed.reasons.includes('UNCONFIRMED_FUNDING'));
 });
 
+test('platform-scoped owner safety release decouples Meta from Google global safety hold', () => {
+  const control = {
+    active: true,
+    safetyHold: 'SETUP_SAFETY_HOLD',
+    globalEmergencyStop: false,
+    platformStops: {},
+    platformSafetyReleases: {
+      meta_ads: { released: true, approvedByOwner: true, exactExpenditureCad: 10 },
+    },
+  };
+  const meta = baseDecision({ safetyControl: control });
+  assert.equal(meta.desiredStatus, 'ACTIVE');
+  assert.equal(meta.action, 'ACTIVATE');
+  assert.equal(meta.reasons.includes('SETUP_SAFETY_HOLD'), false);
+  const google = baseDecision({ platformId: 'google_ads', safetyControl: control });
+  assert.equal(google.desiredStatus, 'PAUSED');
+  assert.ok(google.reasons.includes('SETUP_SAFETY_HOLD'));
+  const metaUnapproved = baseDecision({
+    safetyControl: {
+      ...control,
+      platformSafetyReleases: { meta_ads: { released: true, approvedByOwner: false } },
+    },
+  });
+  assert.equal(metaUnapproved.desiredStatus, 'PAUSED');
+  assert.ok(metaUnapproved.reasons.includes('SETUP_SAFETY_HOLD'));
+});
+
 test('Phase 5 operating rules: performance kill rules suspend automatically without touching impressions logic', () => {
   const perf = baseDecision({
     performance: {

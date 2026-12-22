@@ -21,12 +21,49 @@ function MoneyPair({ usd, cad }: MoneyPairProps) {
   );
 }
 
+type MetaEligibility = {
+  status?: string;
+  independentOfGoogleAdsOAuth?: boolean;
+  googleAdsOAuthRequired?: boolean;
+  readyForOwnerApproval?: boolean;
+  readyToActivate?: boolean;
+  checks?: Record<string, boolean>;
+  blockers?: string[];
+  proposed?: {
+    campaignName?: string;
+    objective?: string;
+    conversionEvent?: string;
+    geo?: string;
+    lifetimeBudgetCad?: number | null;
+    taxesAndFeesCad?: number | null;
+    totalCashRequiredCad?: number | null;
+    exactExpenditureCad?: number | null;
+    endDate?: string | null;
+    maxOneTimeCashCapCad?: number;
+  };
+  approval?: {
+    campaignApprovedByOwner?: boolean;
+    exactExpenditureApproved?: boolean;
+    approvedExactExpenditureCad?: number | null;
+    safetyHoldReleasedForMeta?: boolean;
+    approvedAt?: string | null;
+  };
+  funding?: {
+    fundingSource?: string;
+    status?: string;
+    autoRenew?: boolean;
+    autoRecharge?: boolean;
+    personalFundingIsBusinessRevenue?: boolean;
+  };
+};
+
 type PlatformRow = {
   id: string;
   name?: string;
   connectionStatus?: string;
   protectionStatus?: string;
   startupFunding?: StartupFunding | null;
+  metaEligibility?: MetaEligibility | null;
   authorizedDailyBudgetUsd?: number;
   authorizedDailyBudgetCad?: number;
   availableAdvertisingBalanceUsd?: number;
@@ -78,6 +115,11 @@ type StartupFunding = {
   accountCurrency?: string | null;
   accountVerified?: boolean;
   accountVerificationReason?: string;
+  taxesAndFeesVerified?: boolean;
+  taxesAndFeesCad?: number | null;
+  totalCashRequiredCad?: number | null;
+  cashDepositCapCad?: number | null;
+  taxesAndFeesWithinCap?: boolean;
   ownerApproved?: boolean;
   paymentVerified?: boolean;
   autoRenew?: boolean;
@@ -133,6 +175,7 @@ type CentralFundDoc = {
   };
   platforms?: PlatformRow[];
   startupFunding?: StartupFunding;
+  metaEligibility?: MetaEligibility | null;
   metaCampaign?: {
     campaignName?: string;
     objective?: string;
@@ -245,6 +288,7 @@ export default function CentralAdvertisingFundPanel({ password, ownerPassword = 
   const fund = central?.fund || {};
   const platforms = central?.platforms || [];
   const startup = central?.startupFunding || null;
+  const metaEligibility = central?.metaEligibility || null;
   const alloc = central?.proposedAllocationSimulation || null;
   const pfc = central?.googleDisplayPfc || null;
   const perf = central?.performance?.totals || null;
@@ -345,7 +389,11 @@ export default function CentralAdvertisingFundPanel({ password, ownerPassword = 
           {cadText(startup?.proposedMaxDepositCad ?? 10)} · Authorized{' '}
           {cadText(startup?.authorizedDepositCad ?? 0)} · Available{' '}
           {cadText(startup?.availableCad ?? 0)} · Fixed lifetime limit{' '}
-          {cadText(startup?.fixedLifetimeSpendLimitCad)} · End date {startup?.endDate || 'not set'}{' '}
+          {cadText(startup?.fixedLifetimeSpendLimitCad)} · Taxes/fees:{' '}
+          {startup?.taxesAndFeesVerified ? cadText(startup?.taxesAndFeesCad) : 'UNVERIFIED'} · Total
+          cash required {cadText(startup?.totalCashRequiredCad)} of cash cap{' '}
+          {cadText(startup?.cashDepositCapCad ?? 10)} · Within cap:{' '}
+          {startup?.taxesAndFeesWithinCap ? 'yes' : 'no'} · End date {startup?.endDate || 'not set'}{' '}
           · Account {startup?.accountVerified ? 'verified' : 'unverified'} (
           {startup?.accountVerificationReason || 'pending'}) · Owner approved:{' '}
           {startup?.ownerApproved ? 'yes' : 'no'} · Auto-renew:{' '}
@@ -361,6 +409,34 @@ export default function CentralAdvertisingFundPanel({ password, ownerPassword = 
         ) : null}
         {startup?.reasons?.length ? (
           <p className="admin-master__lead">Reasons: {startup.reasons.join('; ')}</p>
+        ) : null}
+      </div>
+
+      <div style={{ marginTop: 14 }}>
+        <h3>Meta independent eligibility (Facebook + Instagram)</h3>
+        <p className="admin-master__lead">
+          Google Ads OAuth required: {metaEligibility?.googleAdsOAuthRequired ? 'yes' : 'no'} ·
+          Independent of Google Ads: {metaEligibility?.independentOfGoogleAdsOAuth ? 'yes' : 'no'} ·
+          Status: {metaEligibility?.status || 'BLOCKED'} · Ready for owner approval:{' '}
+          {metaEligibility?.readyForOwnerApproval ? 'yes' : 'no'} · Ready to activate:{' '}
+          {metaEligibility?.readyToActivate ? 'yes' : 'no'}
+        </p>
+        {metaEligibility?.proposed ? (
+          <p className="admin-master__lead">
+            Proposed exact expenditure {cadText(metaEligibility.proposed.exactExpenditureCad)} ·
+            Lifetime budget {cadText(metaEligibility.proposed.lifetimeBudgetCad)} · Taxes/fees{' '}
+            {cadText(metaEligibility.proposed.taxesAndFeesCad)} · Total cash{' '}
+            {cadText(metaEligibility.proposed.totalCashRequiredCad)} · End date{' '}
+            {metaEligibility.proposed.endDate || 'not set'} · Max one-time cap{' '}
+            {cadText(metaEligibility.proposed.maxOneTimeCashCapCad ?? 10)} · Owner approved:{' '}
+            {metaEligibility.approval?.campaignApprovedByOwner ? 'yes' : 'no'} · Exact expenditure
+            approved: {metaEligibility.approval?.exactExpenditureApproved ? 'yes' : 'no'} · Meta
+            safety hold released:{' '}
+            {metaEligibility.approval?.safetyHoldReleasedForMeta ? 'yes' : 'no'}
+          </p>
+        ) : null}
+        {metaEligibility?.blockers?.length ? (
+          <p className="admin-master__lead">Meta blockers: {metaEligibility.blockers.join('; ')}</p>
         ) : null}
       </div>
 

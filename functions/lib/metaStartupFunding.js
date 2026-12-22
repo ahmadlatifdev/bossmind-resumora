@@ -60,6 +60,8 @@ function resolveMetaAccountBudget({ metaAccount = null, minimumBudgets = [], fxU
     minimumBudgetsCurrency: null,
     isPrepayAccount: metaAccount ? metaAccount.isPrepayAccount === true : null,
     taxIdStatus: metaAccount ? (metaAccount.taxIdStatus ?? null) : null,
+    taxesAndFeesCad: null,
+    taxesAndFeesVerified: false,
     coupons: [],
   };
   if (!metaAccount || typeof metaAccount !== 'object') return result;
@@ -69,6 +71,21 @@ function resolveMetaAccountBudget({ metaAccount = null, minimumBudgets = [], fxU
   result.isPrepayAccount = metaAccount.isPrepayAccount === true;
   result.taxIdStatus = metaAccount.taxIdStatus ?? null;
   result.coupons = Array.isArray(metaAccount.coupons) ? metaAccount.coupons : [];
+  const taxRaw =
+    metaAccount.taxesAndFeesCad !== undefined
+      ? metaAccount.taxesAndFeesCad
+      : metaAccount.estimatedTaxesAndFeesCad;
+  const taxProvided =
+    taxRaw !== undefined &&
+    taxRaw !== null &&
+    Number.isFinite(Number(taxRaw)) &&
+    Number(taxRaw) >= 0;
+  result.taxesAndFeesVerified =
+    metaAccount.taxesAndFeesVerified === true ||
+    (taxProvided && metaAccount.taxesAndFeesVerified !== false);
+  if (result.taxesAndFeesVerified) {
+    result.taxesAndFeesCad = round2(taxProvided ? Number(taxRaw) : 0);
+  }
   const rate = Number(fxUsdCad);
   const fxOk = Number.isFinite(rate) && rate > 0;
   result.currencyConvertible = currency === 'CAD' || (currency === 'USD' && fxOk);
@@ -184,6 +201,9 @@ function evaluateStartupFunding({
   else if (!account.accountVerified) {
     reasons.push(account.accountStatusReason || 'meta_account_unverified');
   }
+  if (metaAccount && account.accountVerified && !account.taxesAndFeesVerified) {
+    reasons.push('meta_taxes_and_fees_unverified');
+  }
 
   const ownerApproved = doc.approvedByOwner === true;
   const paymentVerified = doc.paymentVerified === true;
@@ -201,6 +221,11 @@ function evaluateStartupFunding({
 
   const planningBudgetCad =
     ownerApproved && paymentVerified ? authorizedAmountCad : doc.maxInitialDepositCad;
+  const taxesAndFeesCad = account.taxesAndFeesVerified ? account.taxesAndFeesCad : 0;
+  const planningMediaBudgetCad = Math.max(
+    0,
+    round2(planningBudgetCad - (account.taxesAndFeesVerified ? taxesAndFeesCad : 0))
+  );
   const minDaily = account.minDailyBudgetCad;
   let durationDays = null;
   let fixedLifetimeSpendLimitCad = null;
@@ -210,16 +235,23 @@ function evaluateStartupFunding({
   let proposedEndDate = null;
 
   if (minDaily && minDaily > 0) {
-    if (minDaily > planningBudgetCad + 0.009) {
+    const requiredDailyCash = round2(
+      minDaily + (account.taxesAndFeesVerified ? taxesAndFeesCad : 0)
+    );
+    if (minDaily > planningMediaBudgetCad + 0.009) {
       minimumExceedsDeposit = true;
-      minimumViableCampaignCad = round2(minDaily);
-      requiredAdditionalApprovalCad = round2(minDaily);
+      minimumViableCampaignCad = requiredDailyCash;
+      requiredAdditionalApprovalCad = requiredDailyCash;
       durationDays = 1;
       reasons.push('minimum_meta_budget_exceeds_authorized_deposit');
     } else {
-      durationDays = Math.max(1, Math.floor(planningBudgetCad / minDaily + 1e-9));
-      fixedLifetimeSpendLimitCad = round2(Math.min(planningBudgetCad, durationDays * minDaily));
-      minimumViableCampaignCad = fixedLifetimeSpendLimitCad;
+      durationDays = Math.max(1, Math.floor(planningMediaBudgetCad / minDaily + 1e-9));
+      fixedLifetimeSpendLimitCad = round2(
+        Math.min(planningMediaBudgetCad, durationDays * minDaily)
+      );
+      minimumViableCampaignCad = round2(
+        fixedLifetimeSpendLimitCad + (account.taxesAndFeesVerified ? taxesAndFeesCad : 0)
+      );
       const baseMs = Date.parse(String(doc.startAt || doc.approvedAt || '')) || nowMs;
       proposedEndDate = new Date(baseMs + durationDays * 86400000).toISOString();
     }
@@ -233,8 +265,19 @@ function evaluateStartupFunding({
     fixedLifetimeSpendLimitCad > doc.maxInitialDepositCad + 0.009
   ) {
     fixedLifetimeSpendLimitCad = doc.maxInitialDepositCad;
-    minimumViableCampaignCad = fixedLifetimeSpendLimitCad;
+    minimumViableCampaignCad = round2(
+      fixedLifetimeSpendLimitCad + (account.taxesAndFeesVerified ? taxesAndFeesCad : 0)
+    );
   }
+  const totalCashRequiredCad =
+    fixedLifetimeSpendLimitCad === null
+      ? null
+      : round2(fixedLifetimeSpendLimitCad + taxesAndFeesCad);
+  const taxesAndFeesWithinCap = Boolean(
+    account.taxesAndFeesVerified &&
+    totalCashRequiredCad !== null &&
+    totalCashRequiredCad <= doc.maxInitialDepositCad + 0.009
+  );
 
   const effectiveEndDate = doc.endDate || proposedEndDate;
   const endMs = effectiveEndDate ? Date.parse(String(effectiveEndDate)) : NaN;
@@ -264,9 +307,10 @@ function evaluateStartupFunding({
   let transitionToNet20 = false;
   if (blockedFlags || doc.ownerEmergencyStop) status = 'BLOCKED_POLICY';
   else if (!account.accountVerified) status = 'ACCOUNT_UNVERIFIED';
+  else if (!account.taxesAndFeesVerified) status = 'TAXES_FEES_UNVERIFIED';
   else if (
     minimumExceedsDeposit ||
-    (ownerApproved && paymentVerified && !authorizedCoversMinimum)
+    (ownerApproved && paymentVerified && (!authorizedCoversMinimum || !taxesAndFeesWithinCap))
   ) {
     status = 'MINIMUM_EXCEEDS_DEPOSIT';
   } else if (!ownerApproved || !paymentVerified) status = 'AWAITING_OWNER_APPROVAL';
@@ -302,9 +346,22 @@ function evaluateStartupFunding({
     spentCad,
     outstandingLiabilitiesCad: liabilitiesCad,
     remainingAuthorizedCad,
-    availableCad: active ? remainingAuthorizedCad : 0,
+    remainingLifetimeMediaCad:
+      fixedLifetimeSpendLimitCad === null
+        ? null
+        : round2(Math.max(0, fixedLifetimeSpendLimitCad - spentCad - liabilitiesCad)),
+    availableCad: active
+      ? fixedLifetimeSpendLimitCad === null
+        ? remainingAuthorizedCad
+        : round2(Math.max(0, fixedLifetimeSpendLimitCad - spentCad - liabilitiesCad))
+      : 0,
     fixedLifetimeSpendLimitCad,
     minimumViableCampaignCad,
+    taxesAndFeesCad: account.taxesAndFeesVerified ? taxesAndFeesCad : null,
+    taxesAndFeesVerified: account.taxesAndFeesVerified,
+    totalCashRequiredCad,
+    cashDepositCapCad: doc.maxInitialDepositCad,
+    taxesAndFeesWithinCap,
     minimumDailyBudgetCad: minDaily,
     minimumDailyBudgetOriginal: account.minDailyBudgetOriginal,
     minimumDailyBudgetSource: account.minDailyBudgetSource,

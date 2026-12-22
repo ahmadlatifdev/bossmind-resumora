@@ -15,6 +15,8 @@ Status: **PAUSED / NOT PUBLISHED** — `SETUP_SAFETY_HOLD` active, Meta Ads cred
 - **Creatives:** short vertical résumé demonstration videos (`public/reels/tailor-en|fr|es.mp4`) + localized before/after résumé presentation cards (`public/meta-ads/`) + EN/FR/ES copy
 - **Offer/checkout:** LAUNCH20 promotional copy only while the Stripe promotion is active; destination `https://resumora.net/pricing` with UTM attribution → existing Stripe checkout
 - **Optimization:** only verified website Purchase; never impressions/followers/likes/engagement. Meta may charge for delivery even with zero purchases.
+- **Independent Meta eligibility:** `functions/lib/metaEligibility.js` evaluates Meta credentials/account/minimum budget/taxes/Meta Pixel/verified Stripe purchase tracking/owner approval/Meta-scoped safety release/emergency stops without requiring Google Ads OAuth; Google Ads remains deferred and paused.
+- **Owner approval + safety release:** `POST /api/admin/advertising-fund-control` actions `approve_meta_launch` (requires owner password, `confirm:true`, exact expenditure ≤ CA$10, lifetime budget ≤ exact expenditure, future end date) and `revoke_meta_launch_approval` record explicit approval and a Meta-platform-scoped safety hold release while preserving the global hold for Google and all emergency stops/manual pauses. No approval or release has been recorded yet; payment verification remains separate and no automatic payment is authorized.
 
 Canonical config: `docs/campaigns/meta-campaign-config.json` and
 `functions/lib/metaCampaign.js` (validated offline; API payload builder always
@@ -27,6 +29,7 @@ returns `PAUSED`, `willPublish:false`). Readiness CLI:
 - Exact currency, taxes, account minimum budget, prepay minimum and promotional credits must be read from the authorized Meta Ad Account (`min_daily_budget`, `minimum_budgets` edge, `funding_source_details`) before any payment.
 - Smallest enforceable test is derived from the account minimum daily budget, capped at CA$10, with a fixed lifetime spending limit and fixed end date.
 - `autoRenew:false`, `autoRecharge:false`, one-time only; no additional personal funding without new explicit owner approval; personal startup payments are **never business revenue** and never counted in the 20% central fund.
+- Verified taxes and fees are included before setting the lifetime media budget so total cash required (media + taxes/fees) stays within the CA$10 combined one-time maximum; unverified taxes/fees keep Meta paused as `TAXES_FEES_UNVERIFIED`.
 - If the minimum viable campaign exceeds CA$10, the exact required amount is reported and the campaign remains paused pending explicit owner approval.
 - After the approved startup period is exhausted/expired, the controller transitions automatically to NET20 revenue-based funding or pauses if NET20 is unavailable.
 

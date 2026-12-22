@@ -63,6 +63,23 @@ function isPlatformOwnerPaused(control, platform) {
   );
 }
 
+/**
+ * Platform-scoped safety hold. The global hold normally blocks every platform,
+ * but an explicit owner-approved release recorded for one platform lets that
+ * platform proceed independently while all other platforms remain blocked.
+ * Emergency stops, platform stops and owner manual pauses are separate and
+ * always win.
+ */
+function isPlatformSafetyHoldActive(control, platform) {
+  if (!isGlobalSafetyHoldActive(control)) return false;
+  const key = String(platform || '').toLowerCase();
+  const release =
+    control && control.platformSafetyReleases && typeof control.platformSafetyReleases === 'object'
+      ? control.platformSafetyReleases[key]
+      : null;
+  return !(release && release.released === true && release.approvedByOwner === true);
+}
+
 function listOwnerPausedPlatforms(control) {
   const found = new Set();
   if (!control || typeof control !== 'object') return [];
@@ -209,6 +226,53 @@ async function setGlobalEmergencyStop({
   return { ...existing, ...patch };
 }
 
+async function setPlatformSafetyRelease({
+  db,
+  platform,
+  released,
+  approvedByOwner = false,
+  exactExpenditureCad = null,
+  nowMs = Date.now(),
+} = {}) {
+  const { FieldValue } = require('firebase-admin/firestore');
+  const key = String(platform || '').toLowerCase();
+  if (!PLATFORMS.includes(key)) throw new Error('Invalid platform for safety release');
+  if (released === true && approvedByOwner !== true) {
+    throw new Error('Owner approval is required to release a platform safety hold');
+  }
+  const ref = db.collection(COLLECTION).doc(CONTROL_DOC);
+  const existingSnap = await ref.get();
+  const existing = existingSnap.exists ? existingSnap.data() || {} : {};
+  const releases = {
+    ...(existing.platformSafetyReleases && typeof existing.platformSafetyReleases === 'object'
+      ? existing.platformSafetyReleases
+      : {}),
+  };
+  if (released === true) {
+    releases[key] = {
+      released: true,
+      approvedByOwner: true,
+      exactExpenditureCad:
+        exactExpenditureCad !== null && Number.isFinite(Number(exactExpenditureCad))
+          ? Number(exactExpenditureCad)
+          : null,
+      approvedAt: new Date(nowMs).toISOString(),
+      updatedAtIso: new Date(nowMs).toISOString(),
+      updatedBy: 'owner',
+    };
+  } else {
+    delete releases[key];
+  }
+  const patch = {
+    platformSafetyReleases: releases,
+    updatedAt: FieldValue.serverTimestamp(),
+    updatedAtIso: new Date(nowMs).toISOString(),
+    updatedBy: 'owner',
+  };
+  await ref.set(patch, { merge: true });
+  return { ...existing, ...patch };
+}
+
 async function recordPlatformPauseVerification({
   db,
   platform,
@@ -310,6 +374,7 @@ module.exports = {
   CONTROL_DOC,
   PLATFORMS,
   isGlobalSafetyHoldActive,
+  isPlatformSafetyHoldActive,
   isPlatformStopped,
   isPlatformOwnerPaused,
   listOwnerPausedPlatforms,
@@ -318,6 +383,7 @@ module.exports = {
   getSafetyControl,
   setGlobalSafetyHold,
   setGlobalEmergencyStop,
+  setPlatformSafetyRelease,
   recordPlatformPauseVerification,
   recordOwnerConfirmedPause,
 };
