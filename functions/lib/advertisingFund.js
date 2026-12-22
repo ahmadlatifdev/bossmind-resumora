@@ -920,6 +920,13 @@ async function syncCentralAdvertisingFund({
     }
   }
 
+  if (!metaAccountSnapshot && metaAccounting.taxesAndFeesVerified === true) {
+    metaAccountSnapshot = {
+      taxesAndFeesVerified: true,
+      taxesAndFeesCad: Math.max(0, Number(metaAccounting.taxesAndFeesCad) || 0),
+      source: 'owner_confirmed_meta_accounting',
+    };
+  }
   const startupFunding = evaluateStartupFunding({
     startup: startupDoc,
     metaAccount: metaAccountSnapshot,
