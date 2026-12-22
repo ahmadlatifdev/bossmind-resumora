@@ -812,10 +812,20 @@ function registerAdminEndpoints(exportsObj) {
         const platform = String(body.platform || '')
           .trim()
           .toLowerCase();
-        if (!['google_ads', 'meta_ads', 'linkedin_ads', 'tiktok_ads'].includes(platform)) {
-          res
-            .status(400)
-            .json({ error: 'platform must be google_ads, meta_ads, linkedin_ads or tiktok_ads' });
+        if (
+          ![
+            'google_ads',
+            'meta_ads',
+            'linkedin_ads',
+            'tiktok_ads',
+            'bing_ads',
+            'pinterest_ads',
+          ].includes(platform)
+        ) {
+          res.status(400).json({
+            error:
+              'platform must be google_ads, meta_ads, linkedin_ads, tiktok_ads, bing_ads or pinterest_ads',
+          });
           return;
         }
         result = await setGlobalEmergencyStop({
@@ -1049,6 +1059,231 @@ function registerAdminEndpoints(exportsObj) {
         result = await setPlatformSafetyRelease({
           db,
           platform: 'meta_ads',
+          released: false,
+          approvedByOwner: true,
+          nowMs,
+        });
+      } else if (action === 'approve_bing_launch' || action === 'approve_pinterest_launch') {
+        const nowMs = Date.now();
+        const isBing = action === 'approve_bing_launch';
+        const platformId = isBing ? 'bing_ads' : 'pinterest_ads';
+        const controlDoc = isBing ? 'bing_ads_control' : 'pinterest_ads_control';
+        const exactExpenditureCad = Number(body.exactExpenditureCad);
+        const lifetimeBudgetCad = Number(body.lifetimeBudgetCad ?? body.exactExpenditureCad);
+        const endMs = body.endDate ? Date.parse(String(body.endDate)) : null;
+        if (body.confirm !== true) {
+          res.status(400).json({ error: 'confirm:true is required for owner approval' });
+          return;
+        }
+        if (
+          !Number.isFinite(exactExpenditureCad) ||
+          exactExpenditureCad <= 0 ||
+          exactExpenditureCad > 61 + 1e-9
+        ) {
+          res.status(400).json({
+            error: 'exactExpenditureCad must be > 0 and <= CA$61 combined monthly ceiling',
+          });
+          return;
+        }
+        if (
+          !Number.isFinite(lifetimeBudgetCad) ||
+          lifetimeBudgetCad <= 0 ||
+          lifetimeBudgetCad > exactExpenditureCad + 1e-9
+        ) {
+          res.status(400).json({
+            error: 'lifetimeBudgetCad must be > 0 and <= exactExpenditureCad',
+          });
+          return;
+        }
+        if (body.endDate && (!Number.isFinite(endMs) || endMs <= nowMs)) {
+          res.status(400).json({ error: 'endDate must be a valid future date when provided' });
+          return;
+        }
+        const approvalId = `${isBing ? 'bing' : 'pinterest'}_owner_${nowMs}`;
+        await db
+          .collection('ads_guardrails')
+          .doc(controlDoc)
+          .set(
+            {
+              campaignApprovedByOwner: true,
+              ownerApproval: {
+                approved: true,
+                exactExpenditureCad,
+                lifetimeBudgetCad,
+                endDate: body.endDate ? new Date(endMs).toISOString() : null,
+                campaignId: body.campaignId ? String(body.campaignId).slice(0, 120) : null,
+                approvedAt: new Date(nowMs).toISOString(),
+                approvedBy: 'owner',
+                approvalId,
+              },
+              updatedAtIso: new Date(nowMs).toISOString(),
+              updatedBy: 'owner',
+            },
+            { merge: true }
+          );
+        result = await setPlatformSafetyRelease({
+          db,
+          platform: platformId,
+          released: true,
+          approvedByOwner: true,
+          exactExpenditureCad,
+          nowMs,
+        });
+      } else if (action === 'verify_bing_account' || action === 'verify_pinterest_account') {
+        const nowMs = Date.now();
+        const isBing = action === 'verify_bing_account';
+        const platformLabel = isBing ? 'Bing' : 'Pinterest';
+        const controlDoc = isBing ? 'bing_ads_control' : 'pinterest_ads_control';
+        const accountingDoc = isBing ? 'bing_ads_accounting' : 'pinterest_ads_accounting';
+        const accountId = String(body.accountId || '').replace(/\D/g, '');
+        const accountName = String(body.accountName || '')
+          .trim()
+          .slice(0, 160);
+        const currency = String(body.accountCurrency || body.currency || '').toUpperCase();
+        const minimumDailyBudgetCad = Number(body.minimumDailyBudgetCad);
+        const taxesAndFeesCad = Number(body.taxesAndFeesCad);
+        if (body.confirm !== true) {
+          res
+            .status(400)
+            .json({ error: `confirm:true is required to verify the ${platformLabel} account` });
+          return;
+        }
+        if (!accountId) {
+          res
+            .status(400)
+            .json({ error: `accountId numeric ${platformLabel} ad account ID required` });
+          return;
+        }
+        if (!['CAD', 'USD'].includes(currency)) {
+          res.status(400).json({ error: 'accountCurrency must be CAD or USD' });
+          return;
+        }
+        if (!Number.isFinite(minimumDailyBudgetCad) || minimumDailyBudgetCad <= 0) {
+          res.status(400).json({ error: 'minimumDailyBudgetCad must be > 0' });
+          return;
+        }
+        if (!Number.isFinite(taxesAndFeesCad) || taxesAndFeesCad < 0) {
+          res.status(400).json({ error: 'taxesAndFeesCad must be >= 0' });
+          return;
+        }
+        if (body.taxesAndFeesVerified !== true) {
+          res.status(400).json({ error: 'taxesAndFeesVerified:true required after verification' });
+          return;
+        }
+        await db
+          .collection('ads_guardrails')
+          .doc(controlDoc)
+          .set(
+            {
+              accountVerifiedByOwner: true,
+              verifiedAccountId: accountId,
+              verifiedAdAccountName: accountName,
+              verifiedAccountCurrency: currency,
+              verifiedMinimumDailyBudgetCad: minimumDailyBudgetCad,
+              accountVerifiedAt: new Date(nowMs).toISOString(),
+              updatedAtIso: new Date(nowMs).toISOString(),
+              updatedBy: 'owner',
+            },
+            { merge: true }
+          );
+        await db
+          .collection('ads_guardrails')
+          .doc(accountingDoc)
+          .set(
+            {
+              accountId,
+              accountName,
+              accountCurrency: currency,
+              minimumDailyBudgetCad,
+              taxesAndFeesCad,
+              taxesAndFeesVerified: true,
+              verifiedAt: new Date(nowMs).toISOString(),
+              updatedAtIso: new Date(nowMs).toISOString(),
+              updatedBy: 'owner',
+            },
+            { merge: true }
+          );
+        result = {
+          platform: isBing ? 'bing_ads' : 'pinterest_ads',
+          accountVerifiedByOwner: true,
+          verifiedAccountId: accountId,
+          verifiedAdAccountName: accountName,
+          verifiedAccountCurrency: currency,
+          verifiedMinimumDailyBudgetCad: minimumDailyBudgetCad,
+          taxesAndFeesCad,
+          taxesAndFeesVerified: true,
+        };
+      } else if (action === 'verify_bing_tracking' || action === 'verify_pinterest_tracking') {
+        const nowMs = Date.now();
+        const isBing = action === 'verify_bing_tracking';
+        const platformLabel = isBing ? 'Bing' : 'Pinterest';
+        const accountingDoc = isBing ? 'bing_ads_accounting' : 'pinterest_ads_accounting';
+        if (body.confirm !== true) {
+          res
+            .status(400)
+            .json({ error: `confirm:true is required to verify ${platformLabel} tracking` });
+          return;
+        }
+        const tagFlag = isBing ? body.bingUetTagConfigured : body.pinterestTagConfigured;
+        const conversionFlag = isBing
+          ? body.bingConversionTrackingVerified
+          : body.pinterestConversionTrackingVerified;
+        if (tagFlag !== true || body.purchaseTrackingVerified !== true || conversionFlag !== true) {
+          res.status(400).json({
+            error: isBing
+              ? 'bingUetTagConfigured, purchaseTrackingVerified and bingConversionTrackingVerified must all be true after live verification'
+              : 'pinterestTagConfigured, purchaseTrackingVerified and pinterestConversionTrackingVerified must all be true after live verification',
+          });
+          return;
+        }
+        const patch = {
+          purchaseTrackingVerified: true,
+          trackingVerifiedAt: new Date(nowMs).toISOString(),
+          updatedAtIso: new Date(nowMs).toISOString(),
+          updatedBy: 'owner',
+        };
+        if (isBing) {
+          patch.bingUetTagConfigured = true;
+          patch.bingPurchaseTrackingVerified = true;
+          patch.bingConversionTrackingVerified = true;
+        } else {
+          patch.pinterestTagConfigured = true;
+          patch.pinterestPurchaseTrackingVerified = true;
+          patch.pinterestConversionTrackingVerified = true;
+          if (body.pinterestCapiConfigured === true) patch.pinterestCapiConfigured = true;
+        }
+        await db.collection('ads_guardrails').doc(accountingDoc).set(patch, { merge: true });
+        result = {
+          platform: isBing ? 'bing_ads' : 'pinterest_ads',
+          ...patch,
+        };
+      } else if (
+        action === 'revoke_bing_launch_approval' ||
+        action === 'revoke_pinterest_launch_approval'
+      ) {
+        const nowMs = Date.now();
+        const isBing = action === 'revoke_bing_launch_approval';
+        const platformId = isBing ? 'bing_ads' : 'pinterest_ads';
+        const controlDoc = isBing ? 'bing_ads_control' : 'pinterest_ads_control';
+        await db
+          .collection('ads_guardrails')
+          .doc(controlDoc)
+          .set(
+            {
+              campaignApprovedByOwner: false,
+              ownerApproval: {
+                approved: false,
+                revokedAt: new Date(nowMs).toISOString(),
+                revokedBy: 'owner',
+              },
+              updatedAtIso: new Date(nowMs).toISOString(),
+              updatedBy: 'owner',
+            },
+            { merge: true }
+          );
+        result = await setPlatformSafetyRelease({
+          db,
+          platform: platformId,
           released: false,
           approvedByOwner: true,
           nowMs,

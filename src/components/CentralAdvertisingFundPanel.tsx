@@ -57,13 +57,116 @@ type MetaEligibility = {
   };
 };
 
+type GrowthEligibility = MetaEligibility & {
+  platform?: string;
+  funding?: {
+    fundingSource?: string;
+    availableUsd?: number;
+    availableCad?: number | null;
+    metaStartupFundsTransferable?: boolean;
+  };
+};
+
+type SequentialAllocationEntry = {
+  platform?: string;
+  eligible?: boolean;
+  fundingSource?: string;
+  fundingAvailableCad?: number;
+  authorizedDailyCad?: number;
+  reason?: string;
+  performance?: {
+    verifiedPurchases?: number;
+    confirmedNetRevenueUsd?: number;
+    verifiedSpendUsd?: number;
+    cpaUsd?: number | null;
+    roas?: number | null;
+    hasVerifiedPerformance?: boolean;
+  };
+};
+
+type SequentialAllocation = {
+  strategy?: string;
+  combinedDailyTargetCad?: number;
+  combinedMonthlyCeilingCad?: number;
+  remainingMonthlyCeilingCad?: number;
+  eligibleDailyTargetCad?: number;
+  net20AvailableUsd?: number;
+  net20AvailableCad?: number | null;
+  metaStartupAvailableCad?: number;
+  metaStartupRemainingLifetimeCad?: number;
+  metaStartupTransferable?: boolean;
+  excludedPlatforms?: string[];
+  googleAdsPausedUntouched?: boolean;
+  priorityOrder?: string[];
+  selectedPlatformId?: string | null;
+  selectionBasis?: string;
+  allocations?: Record<string, SequentialAllocationEntry>;
+  activePlatforms?: string[];
+  totalAuthorizedDailyCad?: number;
+  performanceComparison?: Array<{
+    platform?: string;
+    verifiedPurchases?: number;
+    cpaUsd?: number | null;
+    roas?: number | null;
+    verifiedSpendUsd?: number;
+  }>;
+  recommendations?: Array<{
+    type?: string;
+    platform?: string | null;
+    action?: string;
+    reason?: string;
+  }>;
+  constraints?: Record<string, boolean>;
+  requiresOwnerApprovalForActivation?: boolean;
+  activated?: boolean;
+  simulationOnly?: boolean;
+};
+
+type PreparedGrowthCampaign = {
+  campaignName?: string;
+  objective?: string;
+  conversionEvent?: string;
+  objectiveType?: string;
+  geo?: string;
+  languages?: string[];
+  status?: string;
+  livePublish?: boolean;
+  ownerApproved?: boolean;
+  promotionPolicy?: string;
+  adGroupCount?: number;
+  validation?: { ok?: boolean; errors?: string[] };
+};
+
+type GrowthSync = {
+  configured?: boolean;
+  connectionStatus?: string;
+  campaignFound?: boolean;
+  matches?: number;
+  error?: string | null;
+  tokenHealth?: { status?: string; valid?: boolean | null; warnings?: string[] } | null;
+  tracking?: {
+    verified?: boolean;
+    uetTagConfigured?: boolean;
+    tagConfigured?: boolean;
+    capiConfigured?: boolean;
+    stripePurchaseTrackingVerified?: boolean;
+  };
+};
+
 type PlatformRow = {
   id: string;
   name?: string;
   connectionStatus?: string;
   protectionStatus?: string;
+  deliveryStatus?: string;
   startupFunding?: StartupFunding | null;
   metaEligibility?: MetaEligibility | null;
+  eligibility?: GrowthEligibility | null;
+  bingEligibility?: GrowthEligibility | null;
+  pinterestEligibility?: GrowthEligibility | null;
+  sequentialAllocation?: SequentialAllocationEntry | null;
+  fundingSource?: string;
+  excludedFromGrowthStrategy?: boolean;
   authorizedDailyBudgetUsd?: number;
   authorizedDailyBudgetCad?: number;
   availableAdvertisingBalanceUsd?: number;
@@ -204,6 +307,26 @@ type CentralFundDoc = {
   platforms?: PlatformRow[];
   startupFunding?: StartupFunding;
   metaEligibility?: MetaEligibility | null;
+  bingEligibility?: GrowthEligibility | null;
+  pinterestEligibility?: GrowthEligibility | null;
+  sequentialAllocation?: SequentialAllocation | null;
+  growthStrategy?: {
+    strategy?: string;
+    platformPriority?: string[];
+    combinedDailyTargetCad?: number;
+    combinedMonthlyCeilingCad?: number;
+    googleAdsExcluded?: boolean;
+    googleAdsPausedUntouched?: boolean;
+    metaStartupFundsTransferable?: boolean;
+    futureFunding?: string;
+    additionalPersonalFundingAllowed?: boolean;
+    autoRecharge?: boolean;
+    autoRenew?: boolean;
+  };
+  bingCampaign?: PreparedGrowthCampaign;
+  pinterestCampaign?: PreparedGrowthCampaign;
+  bingSync?: GrowthSync;
+  pinterestSync?: GrowthSync;
   metaCampaign?: {
     campaignName?: string;
     objective?: string;
@@ -338,6 +461,13 @@ export default function CentralAdvertisingFundPanel({ password, ownerPassword = 
   } | null;
   const holdActive = Boolean(safety?.active || status?.safetyHoldActive);
   const fund = central?.fund || {};
+  const sequential = central?.sequentialAllocation || null;
+  const bingCampaign = central?.bingCampaign || null;
+  const pinterestCampaign = central?.pinterestCampaign || null;
+  const bingEligibility = central?.bingEligibility || null;
+  const pinterestEligibility = central?.pinterestEligibility || null;
+  const bingSync = central?.bingSync || null;
+  const pinterestSync = central?.pinterestSync || null;
   const platforms = central?.platforms || [];
   const startup = central?.startupFunding || null;
   const metaEligibility = central?.metaEligibility || null;
@@ -519,10 +649,130 @@ export default function CentralAdvertisingFundPanel({ password, ownerPassword = 
       </div>
 
       <div style={{ marginTop: 14 }}>
-        <h3>Proposed channel allocation (simulation only — not activated)</h3>
+        <h3>Unified sequential multi-platform strategy (Bing → Meta → Pinterest)</h3>
         <p className="admin-master__lead">
-          Proposed Google 40% · Facebook+Instagram 50% · LinkedIn 10% · TikTok 0%. Active split
-          unchanged. Owner approval required: {alloc?.requiresOwnerApproval ? 'yes' : 'no'}.
+          Strategy:{' '}
+          {central?.growthStrategy?.strategy ||
+            sequential?.strategy ||
+            'sequential_single_platform'}{' '}
+          · Combined daily target {cadText(sequential?.combinedDailyTargetCad ?? 2)} · Combined
+          monthly ceiling {cadText(sequential?.combinedMonthlyCeilingCad ?? 61)} · Monthly spend{' '}
+          {cadText(
+            sequential?.remainingMonthlyCeilingCad != null
+              ? (sequential?.combinedMonthlyCeilingCad ?? 61) -
+                  sequential.remainingMonthlyCeilingCad
+              : undefined
+          )}{' '}
+          · Remaining monthly {cadText(sequential?.remainingMonthlyCeilingCad)} · Eligible daily
+          target {cadText(sequential?.eligibleDailyTargetCad)} · Net20 available{' '}
+          <MoneyPair usd={sequential?.net20AvailableUsd} cad={sequential?.net20AvailableCad} /> ·
+          Meta startup available {cadText(sequential?.metaStartupAvailableCad)} (not transferable:{' '}
+          {sequential?.metaStartupTransferable ? 'yes (blocked)' : 'no'}) · Google Ads excluded{' '}
+          {sequential?.googleAdsPausedUntouched ? '(paused/untouched)' : ''} · Priority{' '}
+          {(sequential?.priorityOrder || ['bing_ads', 'meta_ads', 'pinterest_ads']).join(' → ')}
+        </p>
+        <p className="admin-master__lead">
+          Selected platform: {sequential?.selectedPlatformId || 'none'} · Selection basis:{' '}
+          {sequential?.selectionBasis || '—'} · Active platforms:{' '}
+          {(sequential?.activePlatforms || []).join(', ') || 'none'} · Total authorized daily{' '}
+          {cadText(sequential?.totalAuthorizedDailyCad ?? 0)} · Single platform only:{' '}
+          {sequential?.constraints?.singleActivePlatformOnly ? 'yes' : 'no'} · Combined daily cap
+          enforced: {sequential?.constraints?.combinedDailyCapEnforced ? 'yes' : 'no'} · Combined
+          monthly cap enforced: {sequential?.constraints?.combinedMonthlyCapEnforced ? 'yes' : 'no'}{' '}
+          · Simulation only: {sequential?.simulationOnly ? 'yes' : 'no'} · Activated:{' '}
+          {sequential?.activated ? 'yes' : 'no'}
+        </p>
+        {Object.values(sequential?.allocations || {}).map((a) => (
+          <p key={a.platform} className="admin-master__lead">
+            {a.platform}: eligible {a.eligible ? 'yes' : 'no'} · Funding source{' '}
+            {a.fundingSource || 'NONE'} · Funding available {cadText(a.fundingAvailableCad)} ·
+            Authorized daily {cadText(a.authorizedDailyCad ?? 0)} · Reason {a.reason || '—'} ·
+            Verified purchases {a.performance?.verifiedPurchases ?? 0} · CPA{' '}
+            {usdText(a.performance?.cpaUsd)} · ROAS{' '}
+            {a.performance?.roas != null ? `${Number(a.performance.roas).toFixed(2)}×` : '—'} ·
+            Spend <MoneyPair usd={a.performance?.verifiedSpendUsd} cad={null} />
+          </p>
+        ))}
+        {sequential?.performanceComparison?.length ? (
+          <p className="admin-master__lead">
+            Performance comparison (verified purchases only):{' '}
+            {sequential.performanceComparison
+              .map(
+                (c) =>
+                  `${c.platform}: ${c.verifiedPurchases ?? 0} purchases · CPA ${usdText(c.cpaUsd)} · ROAS ${
+                    c.roas != null ? `${Number(c.roas).toFixed(2)}×` : '—'
+                  }`
+              )
+              .join(' | ')}
+          </p>
+        ) : null}
+        {sequential?.recommendations?.length ? (
+          <p className="admin-master__lead">
+            Recommendations:{' '}
+            {sequential.recommendations
+              .map(
+                (r) =>
+                  `${r.type || 'RECOMMENDATION'} (${r.platform || 'all'}): ${r.action || ''} — ${r.reason || ''}`
+              )
+              .join(' | ')}
+          </p>
+        ) : null}
+      </div>
+
+      <div style={{ marginTop: 14 }}>
+        <h3>Prepared Microsoft Bing Ads campaign</h3>
+        <p className="admin-master__lead">
+          {bingCampaign?.campaignName || 'Resumora_Launch_Bing_Search'} · Objective{' '}
+          {bingCampaign?.objective || 'PURCHASE_CONVERSIONS'} · Conversion{' '}
+          {bingCampaign?.conversionEvent || 'purchase'} · Geo {bingCampaign?.geo || 'CA'} ·
+          Languages {(bingCampaign?.languages || ['EN', 'FR', 'ES']).join('/')} · Status{' '}
+          {bingCampaign?.status || 'PAUSED_PREPARED'} · Published:{' '}
+          {bingCampaign?.livePublish ? 'yes' : 'no'} · Live connection:{' '}
+          {bingSync?.connectionStatus || 'NOT_CONFIGURED'} · Submitted campaign ID:{' '}
+          {bingSync?.campaignFound && sequential ? 'see live discovery' : 'none'} · Token health:{' '}
+          {bingSync?.tokenHealth?.status || 'UNVERIFIED'} · UET configured:{' '}
+          {bingSync?.tracking?.uetTagConfigured ? 'yes' : 'no'} · Stripe purchase tracking verified:{' '}
+          {bingSync?.tracking?.stripePurchaseTrackingVerified ? 'yes' : 'no'} · Eligibility:{' '}
+          {bingEligibility?.status || 'BLOCKED'} · Owner approved:{' '}
+          {bingCampaign?.ownerApproved ? 'yes' : 'no'}
+        </p>
+        {bingEligibility?.blockers?.length ? (
+          <p className="admin-master__lead">Bing blockers: {bingEligibility.blockers.join('; ')}</p>
+        ) : null}
+      </div>
+
+      <div style={{ marginTop: 14 }}>
+        <h3>Prepared Pinterest Ads campaign</h3>
+        <p className="admin-master__lead">
+          {pinterestCampaign?.campaignName || 'Resumora_Launch_Pinterest_Conversions'} · Objective{' '}
+          {pinterestCampaign?.objective || pinterestCampaign?.objectiveType || 'WEB_CONVERSIONS'} ·
+          Conversion {pinterestCampaign?.conversionEvent || 'checkout'} · Geo{' '}
+          {pinterestCampaign?.geo || 'CA'} · Languages{' '}
+          {(pinterestCampaign?.languages || ['EN', 'FR', 'ES']).join('/')} · Status{' '}
+          {pinterestCampaign?.status || 'PAUSED_PREPARED'} · Published:{' '}
+          {pinterestCampaign?.livePublish ? 'yes' : 'no'} · Live connection:{' '}
+          {pinterestSync?.connectionStatus || 'NOT_CONFIGURED'} · Campaign found:{' '}
+          {pinterestSync?.campaignFound ? 'yes' : 'no'} · Token health:{' '}
+          {pinterestSync?.tokenHealth?.status || 'UNVERIFIED'} · Tag configured:{' '}
+          {pinterestSync?.tracking?.tagConfigured ? 'yes' : 'no'} · CAPI configured:{' '}
+          {pinterestSync?.tracking?.capiConfigured ? 'yes' : 'no'} · Stripe purchase tracking
+          verified: {pinterestSync?.tracking?.stripePurchaseTrackingVerified ? 'yes' : 'no'} ·
+          Eligibility: {pinterestEligibility?.status || 'BLOCKED'} · Owner approved:{' '}
+          {pinterestCampaign?.ownerApproved ? 'yes' : 'no'}
+        </p>
+        {pinterestEligibility?.blockers?.length ? (
+          <p className="admin-master__lead">
+            Pinterest blockers: {pinterestEligibility.blockers.join('; ')}
+          </p>
+        ) : null}
+      </div>
+
+      <div style={{ marginTop: 14 }}>
+        <h3>Legacy channel allocation simulation (audit only — not active)</h3>
+        <p className="admin-master__lead">
+          Legacy simulation retained for historical reference only; active unified strategy is the
+          sequential CA$2/day / CA$61/month engine above with Google Ads excluded. Owner approval
+          required: {alloc?.requiresOwnerApproval ? 'yes' : 'no'}.
         </p>
         {alloc?.atApprovedGlobalCeiling ? (
           <p className="admin-master__lead">
@@ -613,6 +863,9 @@ export default function CentralAdvertisingFundPanel({ password, ownerPassword = 
             <p className="admin-master__lead">
               Authorized daily budget: {usdText(p.authorizedDailyBudgetUsd)}{' '}
               {p.authorizedDailyBudgetCad != null ? `/ ${cadText(p.authorizedDailyBudgetCad)}` : ''}{' '}
+              {p.sequentialAllocation
+                ? `· Sequential allocation ${cadText(p.sequentialAllocation.authorizedDailyCad ?? 0)} (${p.sequentialAllocation.fundingSource || 'NONE'} — ${p.sequentialAllocation.reason || '—'}) `
+                : ''}
               · Startup funding: {p.startupFunding ? p.startupFunding.status : 'not applicable'} ·
               Available advertising balance:{' '}
               <MoneyPair
@@ -647,6 +900,26 @@ export default function CentralAdvertisingFundPanel({ password, ownerPassword = 
                 {p.googlePayForConversionsEligibility.status || 'DISABLED_PENDING_ELIGIBILITY'} ·
                 Genuine PFC only:{' '}
                 {p.googlePayForConversionsEligibility.genuinePayForConversionsOnly ? 'yes' : 'no'}
+              </p>
+            ) : null}
+            {p.bingEligibility || p.pinterestEligibility || p.eligibility ? (
+              <p className="admin-master__lead">
+                Eligibility:{' '}
+                {(p.bingEligibility || p.pinterestEligibility || p.eligibility)?.status ||
+                  'BLOCKED'}{' '}
+                · Ready to activate:{' '}
+                {(p.bingEligibility || p.pinterestEligibility || p.eligibility)?.readyToActivate
+                  ? 'yes'
+                  : 'no'}{' '}
+                · Blockers:{' '}
+                {(
+                  (p.bingEligibility || p.pinterestEligibility || p.eligibility)?.blockers || []
+                ).join('; ') || 'none'}
+              </p>
+            ) : null}
+            {p.excludedFromGrowthStrategy ? (
+              <p className="admin-master__lead">
+                Excluded from the three-platform growth strategy — preserved paused and untouched.
               </p>
             ) : null}
             {ownerPassword ? (

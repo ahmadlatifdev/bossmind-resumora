@@ -42,6 +42,25 @@ const { evaluateMetaEligibility } = require('./metaEligibility');
 const { assessGoogleDisplayPfcEligibility } = require('./googleDisplayPfc');
 const { resolveSecretsIntoEnv } = require('./runtimeSecrets');
 const { submitPausedMetaCampaign } = require('./metaAdsSubmission');
+const {
+  getDefaultBingCampaignConfig,
+  buildBingCampaignPlan,
+  BING_CAMPAIGN_NAME,
+  BING_OBJECTIVE,
+} = require('./bingCampaign');
+const {
+  getDefaultPinterestCampaignConfig,
+  buildPinterestCampaignPlan,
+  PINTEREST_CAMPAIGN_NAME,
+  PINTEREST_OBJECTIVE,
+} = require('./pinterestCampaign');
+const bingAdsClient = require('./bingAdsClient');
+const pinterestAdsClient = require('./pinterestAdsClient');
+const {
+  evaluateBingEligibility,
+  evaluatePinterestEligibility,
+} = require('./bingPinterestEligibility');
+const { evaluateSequentialAllocation } = require('./sequentialAllocation');
 
 const CENTRAL_DOC = 'central_ad_fund';
 const COLLECTION = 'ads_guardrails';
@@ -50,15 +69,33 @@ const DEFAULT_GOOGLE_CAMPAIGN = 'Power Resume Builder';
 const PLATFORM_DEFS = Object.freeze([
   {
     id: 'google_ads',
-    name: 'Google Ads (Search + YouTube Ads)',
-    priority: 1,
+    name: 'Google Ads (EXCLUDED — paused/untouched)',
+    priority: 0,
     channel: 'google',
+    excludedFromGrowthStrategy: true,
     // Developer token is obsolete (sunset 2026-09-09); OAuth refresh-token
     // credentials only. Customer ID defaults to the authorized account.
     env: ['GOOGLE_ADS_CLIENT_ID', 'GOOGLE_ADS_CLIENT_SECRET', 'GOOGLE_ADS_REFRESH_TOKEN'],
     optionalEnv: ['GOOGLE_ADS_CUSTOMER_ID', 'GOOGLE_ADS_LOGIN_CUSTOMER_ID'],
     currency: 'CAD',
     sharedGroup: 'google',
+  },
+  {
+    id: 'bing_ads',
+    name: 'Microsoft Bing Ads (Search)',
+    priority: 1,
+    channel: 'bing',
+    env: [
+      'BING_ADS_CLIENT_ID',
+      'BING_ADS_CLIENT_SECRET',
+      'BING_ADS_REFRESH_TOKEN',
+      'BING_ADS_DEVELOPER_TOKEN',
+      'BING_ADS_CUSTOMER_ID',
+      'BING_ADS_ACCOUNT_ID',
+    ],
+    optionalEnv: ['BING_UET_TAG_ID', 'BING_ADS_API_VERSION'],
+    currency: 'CAD',
+    sharedGroup: 'bing',
   },
   {
     id: 'meta_ads',
@@ -68,6 +105,16 @@ const PLATFORM_DEFS = Object.freeze([
     env: ['META_ADS_ACCESS_TOKEN', 'META_AD_ACCOUNT_ID'],
     currency: 'CAD',
     sharedGroup: 'meta',
+  },
+  {
+    id: 'pinterest_ads',
+    name: 'Pinterest Ads',
+    priority: 3,
+    channel: 'pinterest',
+    env: ['PINTEREST_ACCESS_TOKEN', 'PINTEREST_AD_ACCOUNT_ID'],
+    optionalEnv: ['PINTEREST_TAG_ID', 'PINTEREST_CAPI_TOKEN', 'PINTEREST_API_VERSION'],
+    currency: 'CAD',
+    sharedGroup: 'pinterest',
   },
   {
     id: 'linkedin_ads',
@@ -139,6 +186,63 @@ function metaConversionTrackingStatus(env = process.env, accounting = {}) {
 
 function metaConversionTrackingVerified(env = process.env, accounting = {}) {
   return metaConversionTrackingStatus(env, accounting).verified;
+}
+
+/**
+ * Bing UET + verified Stripe purchase tracking status (independent of Google).
+ */
+function bingConversionTrackingStatus(env = process.env, accounting = {}) {
+  const tagId = String(env.VITE_BING_UET_TAG_ID || env.BING_UET_TAG_ID || '').trim();
+  const uetTagConfigured = /^\d{5,20}$/.test(tagId) || accounting.bingUetTagConfigured === true;
+  const stripePurchaseTrackingVerified =
+    accounting.purchaseTrackingVerified === true ||
+    accounting.bingPurchaseTrackingVerified === true;
+  const verified =
+    accounting.bingConversionTrackingVerified === true ||
+    (uetTagConfigured && stripePurchaseTrackingVerified);
+  return {
+    uetTagConfigured,
+    bingUetTagConfigured: uetTagConfigured,
+    stripePurchaseTrackingVerified,
+    verified,
+    googleAdsOAuthRequired: false,
+    source: tagId
+      ? 'env_uet_tag'
+      : accounting.bingUetTagConfigured
+        ? 'accounting_uet_flag'
+        : 'missing',
+  };
+}
+
+/**
+ * Pinterest Tag + Conversions API + verified Stripe purchase tracking status.
+ */
+function pinterestConversionTrackingStatus(env = process.env, accounting = {}) {
+  const tagId = String(env.VITE_PINTEREST_TAG_ID || env.PINTEREST_TAG_ID || '').trim();
+  const tagConfigured = /^\d{5,20}$/.test(tagId) || accounting.pinterestTagConfigured === true;
+  const capiConfigured =
+    Boolean(String(env.PINTEREST_CAPI_TOKEN || '').trim()) ||
+    accounting.pinterestCapiConfigured === true;
+  const stripePurchaseTrackingVerified =
+    accounting.purchaseTrackingVerified === true ||
+    accounting.pinterestPurchaseTrackingVerified === true;
+  const verified =
+    accounting.pinterestConversionTrackingVerified === true ||
+    (tagConfigured && stripePurchaseTrackingVerified);
+  return {
+    tagConfigured,
+    pinterestTagConfigured: tagConfigured,
+    capiConfigured,
+    pinterestCapiConfigured: capiConfigured,
+    stripePurchaseTrackingVerified,
+    verified,
+    googleAdsOAuthRequired: false,
+    source: tagId
+      ? 'env_tag_id'
+      : accounting.pinterestTagConfigured
+        ? 'accounting_tag_flag'
+        : 'missing',
+  };
 }
 
 function resolveFxRate({ googleLive, fxUsdCad }) {
@@ -214,10 +318,18 @@ function computeCentralFund({
     availableFundsCad: toCad(availableFundsUsd),
     sharedChannelAllocationsUsd: {
       google: Math.max(0, Number(sharedChannels.google) || 0),
+      bing: Math.max(0, Number(sharedChannels.bing) || 0),
       meta: Math.max(0, Number(sharedChannels.meta) || 0),
+      pinterest: Math.max(0, Number(sharedChannels.pinterest) || 0),
       linkedin: Math.max(0, Number(sharedChannels.linkedin) || 0),
       tiktok: Math.max(0, Number(sharedChannels.tiktok) || 0),
     },
+    combinedDailyTargetCad: 2,
+    combinedMonthlyCeilingCad: 61,
+    growthPlatformPriority: ['bing_ads', 'meta_ads', 'pinterest_ads'],
+    googleAdsExcludedFromGrowthStrategy: true,
+    googleAdsPausedUntouched: true,
+    metaStartupFundsTransferable: false,
     googleAuthorizedDailyBudgetCad: holdActive || globalStop ? 0 : googleAuthDailyCad,
     fundingConfirmed:
       eligibleRevenueUsd > 0 ||
@@ -368,9 +480,11 @@ function buildPlatformStates({
   googlePfc = null,
   metaEligibility = null,
   fxUsdCad = 0,
+  growth = {},
 }) {
   const channels = guard.channels || {};
   const fxRate = resolveFxRate({ googleLive, fxUsdCad });
+  const sequentialAllocation = growth.sequentialAllocation || null;
   return platforms.map((p) => {
     const holdActive = isPlatformSafetyHoldActive(safetyControl, p.id);
     const platformStopped = isPlatformStopped(safetyControl, p.id);
@@ -397,6 +511,14 @@ function buildPlatformStates({
       startupFunding,
       fxRate,
     });
+    const seqAlloc =
+      sequentialAllocation && sequentialAllocation.allocations
+        ? sequentialAllocation.allocations[p.id] || null
+        : null;
+    const sequentialFields = {
+      sequentialAllocation: seqAlloc,
+      sequentialAuthorizedDailyCad: seqAlloc ? Number(seqAlloc.authorizedDailyCad) || 0 : 0,
+    };
 
     if (p.id === 'google_ads') {
       const campaignStatus = googleLive && googleLive.campaign ? googleLive.campaign.status : null;
@@ -481,6 +603,146 @@ function buildPlatformStates({
         lastSuccessSyncAt: googleLive ? googleLive.lastSuccessSyncAt || null : null,
         conversionVerified: conversionVerified === true,
         warnings: googleLive && Array.isArray(googleLive.warnings) ? googleLive.warnings : [],
+        excludedFromGrowthStrategy: true,
+        ...sequentialFields,
+        ...metrics,
+      };
+    }
+
+    if (p.id === 'bing_ads' || p.id === 'pinterest_ads') {
+      const isBing = p.id === 'bing_ads';
+      const growthLive = isBing ? growth.bingLive || null : growth.pinterestLive || null;
+      const eligibility = isBing
+        ? growth.bingEligibility || null
+        : growth.pinterestEligibility || null;
+      const tracking = isBing ? growth.bingTracking || null : growth.pinterestTracking || null;
+      const preparedPlan = isBing
+        ? growth.bingCampaignPlan || null
+        : growth.pinterestCampaignPlan || null;
+      const configuredGrowth =
+        p.configured ||
+        Boolean(growthLive && growthLive.configured === true) ||
+        Boolean(
+          eligibility &&
+          eligibility.checks &&
+          (isBing
+            ? eligibility.checks.bingCredentialsConfigured
+            : eligibility.checks.pinterestCredentialsConfigured)
+        );
+      const connected = Boolean(growthLive && growthLive.connected === true);
+      const campaignStatus = growthLive && growthLive.campaign ? growthLive.campaign.status : null;
+      const deliveryStatus =
+        campaignStatus ||
+        (ownerPaused ? 'OWNER_CONFIRMED_PAUSED' : preparedPlan ? 'PAUSED_PREPARED' : 'UNVERIFIED');
+      const sequentialDailyCad = seqAlloc ? Number(seqAlloc.authorizedDailyCad) || 0 : 0;
+      let autoActivationStatus;
+      if (stopped) {
+        autoActivationStatus = `BLOCKED:${
+          holdActive
+            ? 'SETUP_SAFETY_HOLD'
+            : globalStop
+              ? 'GLOBAL_EMERGENCY_STOP'
+              : platformStopped
+                ? 'PLATFORM_STOP'
+                : 'OWNER_CONFIRMED_PAUSED'
+        }`;
+      } else if (ownerPaused) autoActivationStatus = 'BLOCKED:OWNER_CONFIRMED_PAUSED';
+      else if (metrics.performance && metrics.performance.pauseRecommended) {
+        autoActivationStatus = 'BLOCKED:PERFORMANCE_SUSPENDED';
+      } else if (!configuredGrowth) autoActivationStatus = 'DISABLED_ZERO_SPENDING';
+      else if (eligibility && eligibility.readyToActivate === true) {
+        autoActivationStatus = 'ELIGIBLE_PROTECTED';
+      } else {
+        autoActivationStatus = `BLOCKED:${
+          eligibility && eligibility.blockers && eligibility.blockers.length
+            ? eligibility.blockers[0]
+            : 'verification_incomplete'
+        }`;
+      }
+      let suspensionReason;
+      if (holdActive) suspensionReason = 'SETUP_SAFETY_HOLD';
+      else if (ownerPaused) suspensionReason = 'owner_confirmed_paused';
+      else if (platformStopped || globalStop) suspensionReason = 'owner_manual_stop';
+      else if (metrics.performance && metrics.performance.pauseRecommended) {
+        suspensionReason = 'performance_suspended';
+      } else if (growthLive && growthLive.error) suspensionReason = growthLive.error;
+      else if (eligibility && eligibility.blockers && eligibility.blockers.length) {
+        suspensionReason = eligibility.blockers[0];
+      } else if (p.configured) suspensionReason = 'protection_not_verified';
+      else suspensionReason = `credentials_missing:${p.missing.join(',')}`;
+      const campaignSummary =
+        growthLive && growthLive.campaign
+          ? growthLive.campaign
+          : preparedPlan
+            ? {
+                name: preparedPlan.campaignName,
+                status: 'PAUSED_PREPARED',
+                live: false,
+                objective: preparedPlan.objective || preparedPlan.objectiveType || null,
+              }
+            : null;
+      return {
+        id: p.id,
+        name: p.name,
+        priority: p.priority,
+        sharedGroup: p.sharedGroup,
+        connected,
+        connectionStatus:
+          growthLive && growthLive.connectionStatus
+            ? growthLive.connectionStatus
+            : p.configured
+              ? 'NOT_SYNCHRONIZED'
+              : 'NOT_CONFIGURED',
+        protectionStatus: connected ? 'UNVERIFIED' : 'UNVERIFIED',
+        authorizedDailyBudgetCad: sequentialDailyCad,
+        authorizedDailyBudgetUsd:
+          sequentialDailyCad > 0 && fxRate > 0
+            ? round2(convertCadToUsd(sequentialDailyCad, fxRate))
+            : 0,
+        sharedAllocationUsd: Math.max(0, Number(channels[p.channel]) || 0),
+        actualSpendTodayCad: metrics.actualExpenditureTodayCad,
+        actualSpendMonthCad: metrics.actualExpenditureMonthCad,
+        outstandingLiabilitiesCad: 0,
+        promoCreditAvailableCad: 0,
+        promoCreditStatus: 'unverified',
+        campaign: campaignSummary,
+        campaignPlan: preparedPlan || null,
+        deliveryStatus,
+        ownerConfirmedPaused,
+        pendingIndependentVerification: ownerConfirmedPaused && !pauseVerified,
+        pauseVerificationStatus: pauseVerified
+          ? 'PAUSED_VERIFIED'
+          : ownerConfirmedPaused
+            ? 'OWNER_CONFIRMED_PAUSED'
+            : pauseEntry && pauseEntry.status
+              ? pauseEntry.status
+              : 'UNVERIFIED — MAY STILL SPEND',
+        ownerPauseNote: pauseEntry ? pauseEntry.note || '' : '',
+        ownerConfirmedAt: pauseEntry ? pauseEntry.ownerConfirmedAt || null : null,
+        conversionActions: [],
+        conversionTracking: tracking,
+        billingInfo: growthLive && growthLive.account ? growthLive.account : null,
+        startupFunding: null,
+        eligibility,
+        bingEligibility: isBing ? eligibility : null,
+        pinterestEligibility: isBing ? null : eligibility,
+        metaEligibility: null,
+        googlePayForConversionsEligibility: null,
+        autoActivationStatus,
+        suspensionReason,
+        lastSyncAt: growthLive && growthLive.checkedAt ? growthLive.checkedAt : null,
+        lastSuccessSyncAt:
+          connected && growthLive && growthLive.checkedAt ? growthLive.checkedAt : null,
+        conversionVerified: Boolean(tracking && tracking.verified === true),
+        warnings:
+          growthLive && growthLive.error
+            ? [String(growthLive.error).slice(0, 200)]
+            : p.configured
+              ? []
+              : [`Missing credentials: ${p.missing.join(', ')}`],
+        excludedFromGrowthStrategy: false,
+        fundingSource: seqAlloc ? seqAlloc.fundingSource : 'NONE',
+        ...sequentialFields,
         ...metrics,
       };
     }
@@ -581,6 +843,7 @@ function buildPlatformStates({
             : p.configured
               ? []
               : [`Missing credentials: ${p.missing.join(', ')}`],
+        ...sequentialFields,
         ...metrics,
       };
     }
@@ -625,6 +888,7 @@ function buildPlatformStates({
       lastSuccessSyncAt: null,
       conversionVerified: conversionVerified === true,
       warnings: p.configured ? [] : [`Missing credentials: ${p.missing.join(', ')}`],
+      ...sequentialFields,
       ...metrics,
     };
   });
@@ -730,6 +994,17 @@ async function syncCentralAdvertisingFund({
       'META_CAPI_TOKEN',
       'META_APP_ID',
       'META_APP_SECRET',
+      'BING_ADS_CLIENT_ID',
+      'BING_ADS_CLIENT_SECRET',
+      'BING_ADS_REFRESH_TOKEN',
+      'BING_ADS_DEVELOPER_TOKEN',
+      'BING_ADS_CUSTOMER_ID',
+      'BING_ADS_ACCOUNT_ID',
+      'BING_UET_TAG_ID',
+      'PINTEREST_ACCESS_TOKEN',
+      'PINTEREST_AD_ACCOUNT_ID',
+      'PINTEREST_TAG_ID',
+      'PINTEREST_CAPI_TOKEN',
     ]);
     if (resolved && resolved.env) effectiveEnv = resolved.env;
     runtimeSecretsResolved = (resolved && resolved.resolved) || [];
@@ -760,6 +1035,10 @@ async function syncCentralAdvertisingFund({
     startupSnap,
     metaControlSnap,
     metaAccountingSnap,
+    bingControlSnap,
+    bingAccountingSnap,
+    pinterestControlSnap,
+    pinterestAccountingSnap,
   ] = await Promise.all([
     collection.doc('settings').get(),
     collection.where('date', '<=', asOf).orderBy('date', 'desc').limit(31).get(),
@@ -770,6 +1049,10 @@ async function syncCentralAdvertisingFund({
     collection.doc('meta_startup_funding').get(),
     collection.doc('meta_ads_control').get(),
     collection.doc('meta_ads_accounting').get(),
+    collection.doc('bing_ads_control').get(),
+    collection.doc('bing_ads_accounting').get(),
+    collection.doc('pinterest_ads_control').get(),
+    collection.doc('pinterest_ads_accounting').get(),
   ]);
   const settings = settingsSnap.exists ? settingsSnap.data() || {} : {};
   const days = daysSnap.docs.map((d) => d.data());
@@ -779,6 +1062,12 @@ async function syncCentralAdvertisingFund({
   const startupDoc = startupSnap.exists ? startupSnap.data() || {} : {};
   const metaControl = metaControlSnap.exists ? metaControlSnap.data() || {} : {};
   const metaAccounting = metaAccountingSnap.exists ? metaAccountingSnap.data() || {} : {};
+  const bingControl = bingControlSnap.exists ? bingControlSnap.data() || {} : {};
+  const bingAccounting = bingAccountingSnap.exists ? bingAccountingSnap.data() || {} : {};
+  const pinterestControl = pinterestControlSnap.exists ? pinterestControlSnap.data() || {} : {};
+  const pinterestAccounting = pinterestAccountingSnap.exists
+    ? pinterestAccountingSnap.data() || {}
+    : {};
   const explicitMetaAccountId = String(effectiveEnv.META_AD_ACCOUNT_ID || '').replace(/\D/g, '');
 
   const guard = budgetStatus(settings, days, asOf);
@@ -786,6 +1075,8 @@ async function syncCentralAdvertisingFund({
   const conversionVerified = conversionTrackingVerified(effectiveEnv, accounting);
   const metaTracking = metaConversionTrackingStatus(effectiveEnv, metaAccounting);
   const metaConversionVerified = metaTracking.verified;
+  const bingTracking = bingConversionTrackingStatus(effectiveEnv, bingAccounting);
+  const pinterestTracking = pinterestConversionTrackingStatus(effectiveEnv, pinterestAccounting);
   let metaDiscovery = null;
   if (
     String(effectiveEnv.META_ADS_ACCESS_TOKEN || '').trim() &&
@@ -919,6 +1210,83 @@ async function syncCentralAdvertisingFund({
       metaLiveInput = { connected: false, error: safeError(err) };
     }
   }
+
+  // Microsoft Bing Ads + Pinterest read-only live context (only when configured).
+  const bingConfig = bingAdsClient.getBingAdsConfig(effectiveEnv);
+  let bingLiveInput = null;
+  if (bingConfig.configured) {
+    try {
+      bingLiveInput = await bingAdsClient.readLiveState(bingConfig, {
+        campaignName: BING_CAMPAIGN_NAME,
+        nowMs,
+      });
+    } catch (err) {
+      bingLiveInput = {
+        connected: false,
+        configured: true,
+        connectionStatus: 'CONNECTION_FAILED',
+        error: safeError(err),
+        account: null,
+        campaigns: [],
+        campaignFound: false,
+        campaign: null,
+        matches: 0,
+        tokenHealth: bingAdsClient.evaluateBingTokenHealth({
+          configured: true,
+          tokenValid: false,
+          error: safeError(err),
+        }),
+      };
+    }
+  }
+  const pinterestConfig = pinterestAdsClient.getPinterestAdsConfig(effectiveEnv);
+  let pinterestLiveInput = null;
+  if (pinterestConfig.configured) {
+    try {
+      pinterestLiveInput = await pinterestAdsClient.readLiveState(pinterestConfig, {
+        campaignName: PINTEREST_CAMPAIGN_NAME,
+        nowMs,
+      });
+    } catch (err) {
+      pinterestLiveInput = {
+        connected: false,
+        configured: true,
+        connectionStatus: 'CONNECTION_FAILED',
+        error: safeError(err),
+        account: null,
+        campaigns: [],
+        conversionTags: [],
+        campaignFound: false,
+        campaign: null,
+        matches: 0,
+        tokenHealth: pinterestAdsClient.evaluatePinterestTokenHealth({
+          configured: true,
+          tokenValid: false,
+          nowMs,
+          error: safeError(err),
+        }),
+      };
+    }
+  }
+  const bingTokenHealth = bingLiveInput
+    ? bingLiveInput.tokenHealth
+    : bingAdsClient.evaluateBingTokenHealth({ configured: false });
+  const pinterestTokenHealth = pinterestLiveInput
+    ? pinterestLiveInput.tokenHealth
+    : pinterestAdsClient.evaluatePinterestTokenHealth({ configured: false });
+  const bingLiveForState = bingLiveInput;
+  const pinterestLiveForState = pinterestLiveInput;
+  const promoStatusSnapshot = settings.promoStatus || settings.launchPromo || null;
+  const bingCampaignPlan = buildBingCampaignPlan(
+    getDefaultBingCampaignConfig(),
+    promoStatusSnapshot,
+    nowMs
+  );
+  const pinterestCampaignPlan = buildPinterestCampaignPlan(
+    getDefaultPinterestCampaignConfig(),
+    promoStatusSnapshot,
+    nowMs
+  );
 
   if (!metaAccountSnapshot && metaAccounting.taxesAndFeesVerified === true) {
     metaAccountSnapshot = {
@@ -1268,6 +1636,111 @@ async function syncCentralAdvertisingFund({
     nowMs,
   });
 
+  // Bing + Pinterest use only the shared 20% verified-net-revenue allowance.
+  // Meta startup funds are separate and never transferable.
+  const growthNet20Funding = {
+    fundingConfirmed: fund.fundingConfirmed === true || Number(fund.availableFundsUsd) > 0,
+    net20AllowanceAvailable: Number(fund.availableFundsUsd) > 0,
+    availableUsd: Math.max(0, Number(fund.availableFundsUsd) || 0),
+    availableCad:
+      fxUsdCad > 0
+        ? convertUsdToCad(Math.max(0, Number(fund.availableFundsUsd) || 0), fxUsdCad)
+        : null,
+    metaStartupFundsTransferable: false,
+  };
+  const bingEligibility = evaluateBingEligibility({
+    bingConfig,
+    bingAccount: (bingLiveForState && bingLiveForState.account) || {
+      id: bingAccounting.accountId || bingConfig.accountId || '',
+      currency: bingAccounting.accountCurrency || bingControl.verifiedAccountCurrency || '',
+      taxesAndFeesVerified: bingAccounting.taxesAndFeesVerified === true,
+    },
+    bingControl,
+    bingAccounting,
+    safetyControl,
+    conversionTracking: bingTracking,
+    campaign: {
+      prepared: true,
+      name: BING_CAMPAIGN_NAME,
+      objective: BING_OBJECTIVE,
+      conversionEvent: 'purchase',
+      geo: 'CA',
+    },
+    net20Funding: growthNet20Funding,
+    tokenHealth: bingTokenHealth,
+    fxUsdCad,
+    nowMs,
+  });
+  const pinterestEligibility = evaluatePinterestEligibility({
+    pinterestConfig,
+    pinterestAccount: (pinterestLiveForState && pinterestLiveForState.account) || {
+      id: pinterestAccounting.accountId || pinterestConfig.adAccountId || '',
+      currency:
+        pinterestAccounting.accountCurrency || pinterestControl.verifiedAccountCurrency || '',
+      taxesAndFeesVerified: pinterestAccounting.taxesAndFeesVerified === true,
+    },
+    pinterestControl,
+    pinterestAccounting,
+    safetyControl,
+    conversionTracking: pinterestTracking,
+    campaign: {
+      prepared: true,
+      name: PINTEREST_CAMPAIGN_NAME,
+      objective: PINTEREST_OBJECTIVE,
+      conversionEvent: 'checkout',
+      geo: 'CA',
+    },
+    net20Funding: growthNet20Funding,
+    tokenHealth: pinterestTokenHealth,
+    fxUsdCad,
+    nowMs,
+  });
+
+  const metaStartupAuthorization = {
+    active:
+      startupFunding.active === true &&
+      startupFunding.ownerApproved === true &&
+      metaControl.campaignApprovedByOwner === true,
+    ownerApproved: metaControl.campaignApprovedByOwner === true,
+    availableCad: Math.max(0, Number(startupFunding.availableCad) || 0),
+    remainingLifetimeCad: Math.max(
+      0,
+      (Number(startupFunding.fixedLifetimeSpendLimitCad) || 0) -
+        (Number(startupFunding.spentCad) || 0)
+    ),
+  };
+  const sequentialAllocation = evaluateSequentialAllocation({
+    platforms: [
+      {
+        id: 'bing_ads',
+        eligible: bingEligibility.readyToActivate === true,
+        minimumDailyBudgetCad:
+          Number(
+            bingControl.verifiedMinimumDailyBudgetCad ?? bingAccounting.minimumDailyBudgetCad
+          ) || 0,
+      },
+      {
+        id: 'meta_ads',
+        eligible: metaEligibility.readyToActivate === true,
+        minimumDailyBudgetCad: Number(startupFunding.minimumDailyBudgetCad) || 0,
+      },
+      {
+        id: 'pinterest_ads',
+        eligible: pinterestEligibility.readyToActivate === true,
+        minimumDailyBudgetCad:
+          Number(
+            pinterestControl.verifiedMinimumDailyBudgetCad ??
+              pinterestAccounting.minimumDailyBudgetCad
+          ) || 0,
+      },
+    ],
+    performanceByPlatform: performance.byPlatform,
+    net20AvailableUsd: growthNet20Funding.availableUsd,
+    fxUsdCad,
+    monthlySpendCad: Number(fund.monthlySpendCad) || 0,
+    metaStartupAuthorization,
+  });
+
   const platformStates = buildPlatformStates({
     guard,
     accounting,
@@ -1282,20 +1755,53 @@ async function syncCentralAdvertisingFund({
     googlePfc: googleDisplayPfc,
     metaEligibility,
     fxUsdCad,
+    growth: {
+      bingLive: bingLiveForState,
+      pinterestLive: pinterestLiveForState,
+      bingEligibility,
+      pinterestEligibility,
+      bingTracking,
+      pinterestTracking,
+      bingCampaignPlan,
+      pinterestCampaignPlan,
+      sequentialAllocation,
+    },
   });
 
   const activationDecisions = {};
   for (const p of platformStates) {
-    const channelKey =
-      p.id === 'linkedin_ads'
-        ? 'linkedin'
-        : p.id === 'tiktok_ads'
-          ? 'tiktok'
-          : p.id === 'meta_ads'
-            ? 'meta'
-            : 'google';
-    const liveStatus =
-      p.id === 'meta_ads'
+    const isBing = p.id === 'bing_ads';
+    const isPinterest = p.id === 'pinterest_ads';
+    const isGrowth = isBing || isPinterest;
+    const channelKey = isBing
+      ? 'bing'
+      : isPinterest
+        ? 'pinterest'
+        : p.id === 'linkedin_ads'
+          ? 'linkedin'
+          : p.id === 'tiktok_ads'
+            ? 'tiktok'
+            : p.id === 'meta_ads'
+              ? 'meta'
+              : 'google';
+    const growthLive = isBing ? bingLiveForState : pinterestLiveForState;
+    const growthConfig = isBing ? bingConfig : pinterestConfig;
+    const growthControl = isBing ? bingControl : pinterestControl;
+    const growthTrackingVerified = isBing
+      ? bingTracking.verified === true
+      : pinterestTracking.verified === true;
+    const growthEligibility = isBing ? bingEligibility : pinterestEligibility;
+    const growthConnectedVerified = Boolean(
+      growthConfig.configured && growthLive && growthLive.connected && growthLive.account
+    );
+    const growthApiVerified = Boolean(
+      growthConnectedVerified && growthLive && growthLive.campaignFound
+    );
+    const liveStatus = isGrowth
+      ? growthLive && growthLive.campaign
+        ? growthLive.campaign.status
+        : 'UNKNOWN'
+      : p.id === 'meta_ads'
         ? metaLive && metaLive.campaign
           ? metaLive.campaign.status
           : metaCampaignStatus
@@ -1304,8 +1810,18 @@ async function syncCentralAdvertisingFund({
             ? googleLive.campaign.status
             : 'UNKNOWN'
           : 'UNKNOWN';
-    const fundingForRule =
-      p.id === 'meta_ads'
+    const fundingForRule = isGrowth
+      ? {
+          fundingConfirmed: growthNet20Funding.fundingConfirmed,
+          net20AllowanceAvailable: growthNet20Funding.net20AllowanceAvailable,
+          availableUsd: growthNet20Funding.availableUsd,
+          minBudgetSatisfied: Boolean(
+            growthEligibility &&
+            growthEligibility.checks &&
+            growthEligibility.checks.minimumBudgetSatisfied
+          ),
+        }
+      : p.id === 'meta_ads'
         ? metaFunding
         : p.id === 'google_ads'
           ? {
@@ -1323,8 +1839,9 @@ async function syncCentralAdvertisingFund({
     const operating = evaluateCampaignOperatingRule({
       platformId: p.id,
       safetyControl,
-      apiVerified:
-        p.id === 'google_ads'
+      apiVerified: isGrowth
+        ? growthApiVerified
+        : p.id === 'google_ads'
           ? Boolean(p.connected)
           : p.id === 'meta_ads'
             ? Boolean(
@@ -1334,14 +1851,16 @@ async function syncCentralAdvertisingFund({
                 metaLiveInput.campaignFound
               )
             : false,
-      connectionVerified:
-        p.id === 'google_ads'
+      connectionVerified: isGrowth
+        ? growthConnectedVerified
+        : p.id === 'google_ads'
           ? p.connected === true
           : p.id === 'meta_ads'
             ? metaConnectedVerified
             : false,
-      protectionVerified:
-        p.id === 'google_ads'
+      protectionVerified: isGrowth
+        ? growthConnectedVerified
+        : p.id === 'google_ads'
           ? Boolean(
               googleLive &&
               googleLive.connectionStatus === 'CONNECTED_AND_VERIFIED' &&
@@ -1350,9 +1869,14 @@ async function syncCentralAdvertisingFund({
           : p.id === 'meta_ads'
             ? metaConnectedVerified
             : false,
-      conversionVerified: p.id === 'meta_ads' ? metaConversionVerified : conversionVerified,
-      campaignApproved:
-        p.id === 'google_ads'
+      conversionVerified: isGrowth
+        ? growthTrackingVerified
+        : p.id === 'meta_ads'
+          ? metaConversionVerified
+          : conversionVerified,
+      campaignApproved: isGrowth
+        ? growthControl.campaignApprovedByOwner === true
+        : p.id === 'google_ads'
           ? true
           : p.id === 'meta_ads'
             ? metaControl.campaignApprovedByOwner === true
@@ -1361,8 +1885,9 @@ async function syncCentralAdvertisingFund({
       startupFunding: p.id === 'meta_ads' ? startupFunding : null,
       performance: performance.byPlatform[channelKey] || null,
       liveStatus,
-      lastSuspensionWasSystem:
-        p.id === 'google_ads'
+      lastSuspensionWasSystem: isGrowth
+        ? false
+        : p.id === 'google_ads'
           ? Boolean(
               googleLive && googleLive.protectionPaused === true && !googleLive.ownerManualPause
             )
@@ -1378,22 +1903,37 @@ async function syncCentralAdvertisingFund({
       platformState: p,
       fund,
       safetyControl,
-      conversionVerified: p.id === 'meta_ads' ? metaConversionVerified : conversionVerified,
-      campaignApproved:
-        p.id === 'google_ads'
+      conversionVerified: isGrowth
+        ? growthTrackingVerified
+        : p.id === 'meta_ads'
+          ? metaConversionVerified
+          : conversionVerified,
+      campaignApproved: isGrowth
+        ? growthControl.campaignApprovedByOwner === true
+        : p.id === 'google_ads'
           ? true
           : p.id === 'meta_ads'
             ? metaControl.campaignApprovedByOwner === true
             : false,
-      fundingConfirmed: p.id === 'meta_ads' ? metaFunding.fundingConfirmed : fund.fundingConfirmed,
-      apiVerified:
-        p.id === 'google_ads'
+      fundingConfirmed: isGrowth
+        ? growthNet20Funding.fundingConfirmed
+        : p.id === 'meta_ads'
+          ? metaFunding.fundingConfirmed
+          : fund.fundingConfirmed,
+      apiVerified: isGrowth
+        ? growthApiVerified
+        : p.id === 'google_ads'
           ? Boolean(p.connected)
           : p.id === 'meta_ads'
             ? Boolean(metaConnectedVerified)
             : false,
-      minBudgetSatisfied:
-        p.id === 'meta_ads'
+      minBudgetSatisfied: isGrowth
+        ? Boolean(
+            growthEligibility &&
+            growthEligibility.checks &&
+            growthEligibility.checks.minimumBudgetSatisfied
+          )
+        : p.id === 'meta_ads'
           ? metaFunding.minBudgetSatisfied
           : p.id === 'google_ads'
             ? Number(p.authorizedDailyBudgetCad) >= 1
@@ -1516,6 +2056,96 @@ async function syncCentralAdvertisingFund({
     },
     startupFunding,
     metaEligibility,
+    growthStrategy: {
+      strategy: 'sequential_single_platform',
+      platformPriority: ['bing_ads', 'meta_ads', 'pinterest_ads'],
+      combinedDailyTargetCad: 2,
+      combinedMonthlyCeilingCad: 61,
+      googleAdsExcluded: true,
+      googleAdsPausedUntouched: true,
+      metaStartupFundsTransferable: false,
+      futureFunding: '20% of verified net revenue only',
+      additionalPersonalFundingAllowed: false,
+      autoRecharge: false,
+      autoRenew: false,
+    },
+    bingCampaign: {
+      campaignName: BING_CAMPAIGN_NAME,
+      objective: BING_OBJECTIVE,
+      conversionEvent: 'purchase',
+      geo: 'CA',
+      languages: ['EN', 'FR', 'ES'],
+      status: 'PAUSED_PREPARED',
+      livePublish: false,
+      ownerApproved: bingControl.campaignApprovedByOwner === true,
+      promotionPolicy: 'LAUNCH20 while valid',
+      adGroupCount: bingCampaignPlan.adGroups.length,
+      sharedNegativeKeywordCount: bingCampaignPlan.sharedNegativeKeywords.length,
+      validation: bingCampaignPlan.validation,
+      plan: bingCampaignPlan,
+    },
+    bingEligibility,
+    bingSync: {
+      ok: !(bingLiveForState && bingLiveForState.error),
+      configured: bingConfig.configured,
+      connectionStatus:
+        bingLiveForState && bingLiveForState.connectionStatus
+          ? bingLiveForState.connectionStatus
+          : bingConfig.configured
+            ? 'NOT_SYNCHRONIZED'
+            : 'NOT_CONFIGURED',
+      account: bingLiveForState ? bingLiveForState.account || null : null,
+      campaigns: bingLiveForState ? bingLiveForState.campaigns || [] : [],
+      campaignFound: Boolean(bingLiveForState && bingLiveForState.campaignFound),
+      matches: bingLiveForState ? bingLiveForState.matches || 0 : 0,
+      error: bingLiveForState ? bingLiveForState.error || null : null,
+      tokenHealth: bingTokenHealth,
+      tracking: bingTracking,
+      control: bingControl,
+      accounting: bingAccounting,
+      runtimeSecretsResolved,
+      readOnly: true,
+      mutationSupported: false,
+    },
+    pinterestCampaign: {
+      campaignName: PINTEREST_CAMPAIGN_NAME,
+      objective: PINTEREST_OBJECTIVE,
+      conversionEvent: 'checkout',
+      geo: 'CA',
+      languages: ['EN', 'FR', 'ES'],
+      status: 'PAUSED_PREPARED',
+      livePublish: false,
+      ownerApproved: pinterestControl.campaignApprovedByOwner === true,
+      promotionPolicy: 'LAUNCH20 while valid',
+      adGroupCount: pinterestCampaignPlan.adGroups.length,
+      validation: pinterestCampaignPlan.validation,
+      plan: pinterestCampaignPlan,
+    },
+    pinterestEligibility,
+    pinterestSync: {
+      ok: !(pinterestLiveForState && pinterestLiveForState.error),
+      configured: pinterestConfig.configured,
+      connectionStatus:
+        pinterestLiveForState && pinterestLiveForState.connectionStatus
+          ? pinterestLiveForState.connectionStatus
+          : pinterestConfig.configured
+            ? 'NOT_SYNCHRONIZED'
+            : 'NOT_CONFIGURED',
+      account: pinterestLiveForState ? pinterestLiveForState.account || null : null,
+      campaigns: pinterestLiveForState ? pinterestLiveForState.campaigns || [] : [],
+      conversionTags: pinterestLiveForState ? pinterestLiveForState.conversionTags || [] : [],
+      campaignFound: Boolean(pinterestLiveForState && pinterestLiveForState.campaignFound),
+      matches: pinterestLiveForState ? pinterestLiveForState.matches || 0 : 0,
+      error: pinterestLiveForState ? pinterestLiveForState.error || null : null,
+      tokenHealth: pinterestTokenHealth,
+      tracking: pinterestTracking,
+      control: pinterestControl,
+      accounting: pinterestAccounting,
+      runtimeSecretsResolved,
+      readOnly: true,
+      mutationSupported: false,
+    },
+    sequentialAllocation,
     proposedAllocationSimulation,
     performance,
     googleDisplayPfc,
@@ -1533,7 +2163,7 @@ async function syncCentralAdvertisingFund({
     endpoint: 'advertisingFund',
     action: 'sync',
     targetId: 'central',
-    summary: `trigger=${trigger} eligibleRevenueUsd=$${fund.confirmedEligibleRevenueUsd} total20=$${fund.totalAdvertisingAllowanceUsd} available=$${fund.availableFundsUsd} hold=${fund.safetyHoldActive ? fund.safetyHold : 'off'} metaStartup=${startupFunding.status} meta=${metaLive ? metaLive.connectionStatus : 'NOT_CONFIGURED'} platforms=${platformStates.map((p) => `${p.id}:${p.connectionStatus}/${p.deliveryStatus}`).join(' ')}`,
+    summary: `trigger=${trigger} eligibleRevenueUsd=$${fund.confirmedEligibleRevenueUsd} total20=$${fund.totalAdvertisingAllowanceUsd} available=$${fund.availableFundsUsd} hold=${fund.safetyHoldActive ? fund.safetyHold : 'off'} metaStartup=${startupFunding.status} meta=${metaLive ? metaLive.connectionStatus : 'NOT_CONFIGURED'} bing=${bingLiveForState ? bingLiveForState.connectionStatus : 'NOT_CONFIGURED'} pinterest=${pinterestLiveForState ? pinterestLiveForState.connectionStatus : 'NOT_CONFIGURED'} sequentialSelected=${sequentialAllocation.selectedPlatformId || 'none'} platforms=${platformStates.map((p) => `${p.id}:${p.connectionStatus}/${p.deliveryStatus}`).join(' ')}`,
     success: true,
   });
   return {
@@ -1544,11 +2174,19 @@ async function syncCentralAdvertisingFund({
     safetyHold: doc.safetyHold,
     holdReleaseEvaluation: releaseEval,
     startupFunding,
+    metaEligibility,
+    bingEligibility,
+    pinterestEligibility,
+    sequentialAllocation,
+    bingCampaign: doc.bingCampaign,
+    pinterestCampaign: doc.pinterestCampaign,
     proposedAllocationSimulation,
     performance,
     googleDisplayPfc,
     metaOperation,
     metaSync: doc.metaSync,
+    bingSync: doc.bingSync,
+    pinterestSync: doc.pinterestSync,
   };
 }
 
@@ -1629,6 +2267,8 @@ module.exports = {
   conversionTrackingVerified,
   metaConversionTrackingStatus,
   metaConversionTrackingVerified,
+  bingConversionTrackingStatus,
+  pinterestConversionTrackingStatus,
   computeCentralFund,
   buildPlatformStates,
   evaluateAutomaticActivation,

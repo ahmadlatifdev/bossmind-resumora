@@ -10,6 +10,10 @@ const SAFETY_HOLD = 'SETUP_SAFETY_HOLD';
 const COLLECTION = 'ads_guardrails';
 const CONTROL_DOC = 'global_safety_control';
 const PLATFORMS = Object.freeze(['google_ads', 'meta_ads', 'linkedin_ads', 'tiktok_ads']);
+// New sequential growth platforms: keep the legacy initial-hold document shape
+// for backward compatibility but allow platform-scoped stops/releases for these.
+const GROWTH_PLATFORMS = Object.freeze(['bing_ads', 'pinterest_ads']);
+const RELEASABLE_PLATFORMS = Object.freeze([...PLATFORMS, ...GROWTH_PLATFORMS]);
 
 function isGlobalSafetyHoldActive(control) {
   if (!control || typeof control !== 'object') return false;
@@ -236,7 +240,7 @@ async function setPlatformSafetyRelease({
 } = {}) {
   const { FieldValue } = require('firebase-admin/firestore');
   const key = String(platform || '').toLowerCase();
-  if (!PLATFORMS.includes(key)) throw new Error('Invalid platform for safety release');
+  if (!RELEASABLE_PLATFORMS.includes(key)) throw new Error('Invalid platform for safety release');
   if (released === true && approvedByOwner !== true) {
     throw new Error('Owner approval is required to release a platform safety hold');
   }
@@ -373,6 +377,8 @@ module.exports = {
   COLLECTION,
   CONTROL_DOC,
   PLATFORMS,
+  GROWTH_PLATFORMS,
+  RELEASABLE_PLATFORMS,
   isGlobalSafetyHoldActive,
   isPlatformSafetyHoldActive,
   isPlatformStopped,

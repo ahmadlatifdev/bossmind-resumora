@@ -37,9 +37,17 @@ function guard(overrides = {}) {
 
 test('platform discovery: only authorized/configured platforms enabled; missing stay zero-spend', () => {
   const platforms = discoverPlatforms({});
-  assert.equal(platforms.length, 4);
+  assert.equal(platforms.length, 6);
   assert.ok(platforms.every((p) => p.configured === false));
   assert.ok(platforms.find((p) => p.id === 'meta_ads').missing.includes('META_ADS_ACCESS_TOKEN'));
+  assert.ok(
+    platforms.find((p) => p.id === 'bing_ads').missing.includes('BING_ADS_ACCESS_TOKEN') === false
+  );
+  assert.ok(platforms.find((p) => p.id === 'bing_ads').missing.includes('BING_ADS_REFRESH_TOKEN'));
+  assert.ok(
+    platforms.find((p) => p.id === 'pinterest_ads').missing.includes('PINTEREST_ACCESS_TOKEN')
+  );
+  assert.equal(platforms.find((p) => p.id === 'google_ads').excludedFromGrowthStrategy, true);
   const configured = discoverPlatforms({
     GOOGLE_ADS_CLIENT_ID: 'x',
     GOOGLE_ADS_CLIENT_SECRET: 'x',

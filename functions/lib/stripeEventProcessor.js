@@ -120,6 +120,8 @@ function channelFromAttribution(a) {
   if (attr.gclid || /google|adwords/.test(src)) return 'google';
   if (/linkedin/.test(src)) return 'linkedin';
   if (/tiktok/.test(src)) return 'tiktok';
+  if (/bing|microsoft/.test(src)) return 'bing';
+  if (/pinterest/.test(src)) return 'pinterest';
   if (String(attr.utm_medium || '').toLowerCase() === 'paid') return 'paid_other';
   return src ? src.slice(0, 40) : 'direct';
 }

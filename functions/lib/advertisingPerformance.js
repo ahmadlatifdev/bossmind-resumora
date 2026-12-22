@@ -8,6 +8,11 @@
 
 const { CHANNELS, computeKillRules, round2, convertUsdToCad } = require('./adsGuardrail');
 
+// Growth platforms tracked alongside the legacy channels. Existing totals and
+// kill-rule behavior remain unchanged; these simply gain first-class metrics.
+const EXTRA_CHANNELS = Object.freeze(['bing', 'pinterest']);
+const PERFORMANCE_CHANNELS = Object.freeze([...CHANNELS, ...EXTRA_CHANNELS]);
+
 const CONFIRMED_PAYMENT_STATUSES = new Set([
   'paid',
   'no_payment_required',
@@ -95,7 +100,7 @@ function normalizePurchaseDocs(
 
 function normalizeSpendByPlatform(spendByPlatform = {}) {
   const out = {};
-  for (const channel of CHANNELS) {
+  for (const channel of PERFORMANCE_CHANNELS) {
     const raw = spendByPlatform[channel];
     const value =
       raw && typeof raw === 'object'
@@ -126,7 +131,7 @@ function computeAdvertisingPerformance({
   const toCad = (usd) => (fxOk ? convertUsdToCad(usd, rate) : null);
 
   const byPlatform = {};
-  for (const channel of CHANNELS) {
+  for (const channel of PERFORMANCE_CHANNELS) {
     const rows = accepted.filter((p) => p.channel === channel);
     const purchases = rows.length;
     const grossRevenueUsd = round2(rows.reduce((sum, p) => sum + p.grossUsd, 0));
