@@ -460,6 +460,55 @@ function buildMetaCampaignPlan(
     },
   }));
 
+  const assetKeys = ['verticalVideo', 'beforeAfterSquare', 'beforeAfterVertical'];
+  const assetCreativeVariants = [];
+  for (const ad of promoApplied.ads) {
+    for (const assetKey of assetKeys) {
+      const asset = ad.assets && ad.assets[assetKey];
+      if (!asset) continue;
+      const id = `${ad.id}-${assetKey}`;
+      assetCreativeVariants.push({
+        id,
+        language: ad.language,
+        assetKey,
+        asset,
+        format: asset.format,
+        concept: asset.concept,
+        status: 'PAUSED',
+        promotionActive: ad.promotionActive,
+        destination: ad.destination,
+        primaryText: ad.primaryText,
+        headline: ad.headline,
+        description: ad.description,
+        callToAction: ad.callToAction,
+        creativeSpec: {
+          name: `Resumora_${ad.language}_${assetKey}_${id}`,
+          object_story_spec: {
+            page_id: pageId || '<META_PAGE_ID>',
+            link_data: {
+              link: ad.destination,
+              message: ad.primaryText,
+              name: ad.headline,
+              description: ad.description,
+              call_to_action: { type: ad.callToAction },
+              asset_upload_required: asset.path,
+              asset_format: asset.format,
+            },
+          },
+        },
+      });
+    }
+  }
+  const adPayloads = assetCreativeVariants.map((variant) => ({
+    name: `Resumora_${variant.language}_${variant.assetKey}_${variant.id}`,
+    campaign_id: '<CAMPAIGN_ID>',
+    adset_id: '<AD_SET_ID>',
+    creative_id: '<CREATIVE_ID>',
+    status: 'PAUSED',
+    language: variant.language,
+    assetPath: variant.asset.path,
+  }));
+
   return {
     account: config.account,
     policy: {
@@ -489,6 +538,8 @@ function buildMetaCampaignPlan(
     campaignPayload,
     adsetPayload,
     creatives,
+    assetCreativeVariants,
+    adPayloads,
     apiReady: true,
     willPublish: false,
   };

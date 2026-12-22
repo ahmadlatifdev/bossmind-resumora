@@ -9,7 +9,12 @@ const { dateKeyInTimeZone, addDaysToDateKey, zonedMidnightMs } = require('./goog
 
 const DEFAULT_META_API_VERSION = 'v27.0';
 const REQUIRED_ENV = Object.freeze(['META_ADS_ACCESS_TOKEN', 'META_AD_ACCOUNT_ID']);
-const OPTIONAL_ENV = Object.freeze(['META_API_VERSION', 'META_PIXEL_ID']);
+const OPTIONAL_ENV = Object.freeze([
+  'META_API_VERSION',
+  'META_PIXEL_ID',
+  'META_APP_ID',
+  'META_APP_SECRET',
+]);
 
 function digitsOnly(value) {
   return String(value || '').replace(/\D/g, '');
@@ -38,6 +43,8 @@ function getMetaAdsConfig(env = process.env) {
     apiVersion,
     accessToken: raw.META_ADS_ACCESS_TOKEN,
     pixelId: digitsOnly(raw.META_PIXEL_ID),
+    appId: raw.META_APP_ID,
+    appSecret: raw.META_APP_SECRET,
   };
 }
 
@@ -414,6 +421,114 @@ async function readCampaignSpend(
   };
 }
 
+async function readTokenMetadata(config, { fetchImpl = fetch } = {}) {
+  if (!String((config && config.accessToken) || '').trim()) {
+    throw new Error('Meta Ads access token missing');
+  }
+  const appToken =
+    config.appId && config.appSecret ? `${config.appId}|${config.appSecret}` : config.accessToken;
+  const url = new URL(`${baseUrl(config)}/debug_token`);
+  url.searchParams.set('input_token', config.accessToken);
+  const res = await fetchImpl(url.toString(), {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${appToken}` },
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || json?.error) {
+    const msg = String(json?.error?.message || 'request failed')
+      .split(String(config.accessToken))
+      .join('***')
+      .split(String(config.appSecret || '__none__'))
+      .join('***')
+      .slice(0, 200);
+    throw new Error(`Meta Ads token debug failed: ${msg}`);
+  }
+  const d = json && json.data && typeof json.data === 'object' ? json.data : {};
+  return {
+    checked: true,
+    is_valid: d.is_valid === true,
+    app_id: d.app_id ? String(d.app_id) : null,
+    type: d.type || null,
+    application: d.application || null,
+    expires_at: Number.isFinite(Number(d.expires_at)) ? Number(d.expires_at) : null,
+    data_access_expires_at: Number.isFinite(Number(d.data_access_expires_at))
+      ? Number(d.data_access_expires_at)
+      : null,
+    scopes: Array.isArray(d.scopes) ? d.scopes.map(String) : [],
+    user_id: d.user_id ? String(d.user_id) : null,
+  };
+}
+
+function evaluateMetaTokenHealth(
+  tokenMetadata = null,
+  { nowMs = Date.now(), warnDays = 14, criticalDays = 3 } = {}
+) {
+  const meta = tokenMetadata && typeof tokenMetadata === 'object' ? tokenMetadata : null;
+  if (!meta || meta.checked !== true) {
+    return {
+      status: 'UNVERIFIED',
+      healthy: false,
+      valid: null,
+      daysRemaining: null,
+      expiresAt: null,
+      requiresRotation: true,
+      mustRotateBeforeActivation: true,
+      warnings: ['meta_token_metadata_unavailable'],
+    };
+  }
+  if (meta.is_valid !== true) {
+    return {
+      status: 'INVALID',
+      healthy: false,
+      valid: false,
+      daysRemaining: null,
+      expiresAt: null,
+      requiresRotation: true,
+      mustRotateBeforeActivation: true,
+      warnings: ['meta_token_invalid'],
+    };
+  }
+  const expiresAtMs = Number(meta.expires_at) > 0 ? Number(meta.expires_at) * 1000 : 0;
+  if (!expiresAtMs) {
+    return {
+      status: 'VALID',
+      healthy: true,
+      valid: true,
+      daysRemaining: null,
+      expiresAt: null,
+      nonExpiring: true,
+      requiresRotation: false,
+      mustRotateBeforeActivation: false,
+      warnings: ['meta_system_user_token_non_expiring'],
+    };
+  }
+  const daysRemaining = Math.floor((expiresAtMs - nowMs) / 86400000);
+  let status = 'VALID';
+  const warnings = [];
+  if (daysRemaining <= 0) {
+    status = 'EXPIRED';
+    warnings.push('meta_token_expired');
+  } else if (daysRemaining <= criticalDays) {
+    status = 'CRITICAL';
+    warnings.push('meta_token_expiring_critical');
+  } else if (daysRemaining <= warnDays) {
+    status = 'EXPIRING_SOON';
+    warnings.push('meta_token_expiring_soon');
+  }
+  const requiresRotation = status !== 'VALID';
+  return {
+    status,
+    healthy: status === 'VALID',
+    valid: true,
+    daysRemaining,
+    expiresAt: new Date(expiresAtMs).toISOString(),
+    nonExpiring: false,
+    requiresRotation,
+    mustRotateBeforeActivation: requiresRotation,
+    warnings,
+  };
+}
+
 async function mutateCampaignStatus(config, campaignId, status, { fetchImpl = fetch } = {}) {
   const normalized = String(status || '').toUpperCase();
   if (!['ACTIVE', 'PAUSED'].includes(normalized)) throw new Error('Invalid Meta campaign status');
@@ -452,6 +567,8 @@ module.exports = {
   createCampaign,
   readCampaignState,
   readCampaignSpend,
+  readTokenMetadata,
+  evaluateMetaTokenHealth,
   mutateCampaignStatus,
   mutateCampaignBudget,
   normalizeCampaignRow,

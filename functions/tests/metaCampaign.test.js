@@ -113,6 +113,25 @@ test('Meta offline plan remains PAUSED with shared campaign budget and Purchase 
   assert.equal(plan.creatives.length, 3);
   assert.ok(plan.creatives.every((c) => c.status === 'PAUSED'));
   assert.ok(plan.creatives.every((c) => c.callToAction === 'SHOP_NOW'));
+  assert.equal(plan.assetCreativeVariants.length, 9);
+  assert.equal(new Set(plan.assetCreativeVariants.map((v) => v.id)).size, 9);
+  assert.ok(plan.assetCreativeVariants.every((v) => v.status === 'PAUSED'));
+  assert.equal(plan.assetCreativeVariants.filter((v) => v.format === '9:16').length, 6);
+  assert.equal(plan.assetCreativeVariants.filter((v) => v.format === '1:1').length, 3);
+  assert.equal(plan.adPayloads.length, 9);
+  assert.ok(plan.adPayloads.every((a) => a.status === 'PAUSED'));
+
+  const lifetimePlan = buildMetaCampaignPlan(getDefaultMetaCampaignConfig(), {
+    promo: null,
+    nowMs: NOW,
+    lifetimeBudgetCad: 10,
+    endTime: new Date(NOW + 2 * 86400000).toISOString(),
+  });
+  assert.equal(lifetimePlan.campaignPayload.lifetime_budget, 1000);
+  assert.equal(lifetimePlan.campaignPayload.daily_budget, undefined);
+  assert.equal(lifetimePlan.adsetPayload.daily_budget, undefined);
+  assert.equal(lifetimePlan.adsetPayload.lifetime_budget, undefined);
+  assert.equal(lifetimePlan.campaignPayload.status, 'PAUSED');
 });
 
 test('repository Meta campaign config and all creative assets exist and validate', () => {

@@ -23,6 +23,7 @@ function evaluateMetaEligibility({
   conversionTracking = {},
   campaign = {},
   net20Funding = {},
+  tokenHealth = null,
   nowMs = Date.now(),
 } = {}) {
   const startup = startupFunding && typeof startupFunding === 'object' ? startupFunding : null;
@@ -42,6 +43,11 @@ function evaluateMetaEligibility({
   const checks = {
     googleAdsOAuthRequired: false,
     metaCredentialsConfigured: metaConfig && metaConfig.configured === true,
+    metaTokenHealthy: Boolean(
+      !(metaConfig && metaConfig.configured === true) ||
+      (tokenHealth && tokenHealth.status === 'VALID')
+    ),
+    metaTokenStatus: tokenHealth ? tokenHealth.status : 'UNVERIFIED',
     metaAccountVerified: Boolean(startup && startup.accountVerified === true),
     metaAccountCurrencyVerified: Boolean(
       metaAccount && ['CAD', 'USD'].includes(String(metaAccount.currency || '').toUpperCase())
@@ -97,6 +103,13 @@ function evaluateMetaEligibility({
   const blockers = [];
   if (!checks.metaCredentialsConfigured) blockers.push('meta_ads_credentials_missing');
   else {
+    if (!checks.metaTokenHealthy) {
+      blockers.push(
+        checks.metaTokenStatus === 'UNVERIFIED'
+          ? 'meta_token_health_unverified'
+          : `meta_token_${String(checks.metaTokenStatus).toLowerCase()}`
+      );
+    }
     if (!checks.metaAccountVerified) blockers.push('meta_account_unverified');
     if (!checks.metaAccountCurrencyVerified) blockers.push('meta_account_currency_unverified');
     if (!checks.metaMinimumDailyBudgetVerified)
@@ -164,6 +177,7 @@ function evaluateMetaEligibility({
     readyToActivate,
     checks,
     blockers: uniqueBlockers,
+    tokenHealth: tokenHealth || { status: 'UNVERIFIED' },
     proposed: {
       campaignName: campaign.name || 'Resumora_Launch_Meta_Conversions',
       objective: campaign.objective || 'OUTCOME_SALES',

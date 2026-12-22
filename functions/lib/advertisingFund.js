@@ -708,6 +708,9 @@ async function syncCentralAdvertisingFund({
       'META_ADS_ACCESS_TOKEN',
       'META_AD_ACCOUNT_ID',
       'META_PIXEL_ID',
+      'META_CAPI_TOKEN',
+      'META_APP_ID',
+      'META_APP_SECRET',
     ]);
     if (resolved && resolved.env) effectiveEnv = resolved.env;
     runtimeSecretsResolved = (resolved && resolved.resolved) || [];
@@ -737,6 +740,7 @@ async function syncCentralAdvertisingFund({
     previousMetaLiveSnap,
     startupSnap,
     metaControlSnap,
+    metaAccountingSnap,
   ] = await Promise.all([
     collection.doc('settings').get(),
     collection.where('date', '<=', asOf).orderBy('date', 'desc').limit(31).get(),
@@ -746,6 +750,7 @@ async function syncCentralAdvertisingFund({
     collection.doc('meta_ads_live_state').get(),
     collection.doc('meta_startup_funding').get(),
     collection.doc('meta_ads_control').get(),
+    collection.doc('meta_ads_accounting').get(),
   ]);
   const settings = settingsSnap.exists ? settingsSnap.data() || {} : {};
   const days = daysSnap.docs.map((d) => d.data());
@@ -754,11 +759,13 @@ async function syncCentralAdvertisingFund({
   const previousMetaLive = previousMetaLiveSnap.exists ? previousMetaLiveSnap.data() || null : null;
   const startupDoc = startupSnap.exists ? startupSnap.data() || {} : {};
   const metaControl = metaControlSnap.exists ? metaControlSnap.data() || {} : {};
+  const metaAccounting = metaAccountingSnap.exists ? metaAccountingSnap.data() || {} : {};
+  const explicitMetaAccountId = String(effectiveEnv.META_AD_ACCOUNT_ID || '').replace(/\D/g, '');
 
   const guard = budgetStatus(settings, days, asOf);
   const platforms = discoverPlatforms(effectiveEnv);
   const conversionVerified = conversionTrackingVerified(effectiveEnv, accounting);
-  const metaTracking = metaConversionTrackingStatus(effectiveEnv, accounting);
+  const metaTracking = metaConversionTrackingStatus(effectiveEnv, metaAccounting);
   const metaConversionVerified = metaTracking.verified;
   let metaDiscovery = null;
   if (
@@ -816,13 +823,42 @@ async function syncCentralAdvertisingFund({
   // Meta read-only account context (only when Meta Ads credentials exist).
   const metaConfig = metaClient.getMetaAdsConfig(effectiveEnv);
   let metaLiveInput = null;
-  let metaSubmission = null;
+  let metaSubmission = {
+    ok: false,
+    submitted: false,
+    activeAllowed: false,
+    requestedStatus: 'PAUSED',
+    blocked: 'meta_ads_credentials_missing',
+  };
   let metaAccountSnapshot = null;
   let metaFundingDetails = null;
   let metaMinimumBudgets = [];
+  let metaTokenMetadata = null;
+  let metaTokenHealth = metaAdsClient.evaluateMetaTokenHealth(null, { nowMs });
   if (metaConfig.configured) {
     try {
       metaAccountSnapshot = await metaClient.readAccountSnapshot(metaConfig);
+      if (
+        metaAccounting.taxesAndFeesVerified === true &&
+        (!metaAccounting.accountId ||
+          String(metaAccounting.accountId).replace(/\D/g, '') ===
+            String(metaAccountSnapshot.accountId || metaConfig.adAccountId))
+      ) {
+        metaAccountSnapshot = {
+          ...metaAccountSnapshot,
+          taxesAndFeesVerified: true,
+          taxesAndFeesCad: Math.max(0, Number(metaAccounting.taxesAndFeesCad) || 0),
+        };
+      }
+      if (typeof metaClient.readTokenMetadata === 'function') {
+        try {
+          metaTokenMetadata = await metaClient.readTokenMetadata(metaConfig);
+          metaTokenHealth = metaAdsClient.evaluateMetaTokenHealth(metaTokenMetadata, { nowMs });
+        } catch {
+          metaTokenMetadata = null;
+          metaTokenHealth = metaAdsClient.evaluateMetaTokenHealth(null, { nowMs });
+        }
+      }
       try {
         metaFundingDetails = await metaClient.readFundingDetails(metaConfig);
         if (metaFundingDetails && metaFundingDetails.accessible) {
@@ -860,12 +896,68 @@ async function syncCentralAdvertisingFund({
         spend: metaSpend,
         fundingDetails: metaFundingDetails,
       };
-      if (!metaLiveInput.campaignFound && typeof metaClient.createCampaign === 'function') {
+    } catch (err) {
+      metaLiveInput = { connected: false, error: safeError(err) };
+    }
+  }
+
+  const startupFunding = evaluateStartupFunding({
+    startup: startupDoc,
+    metaAccount: metaAccountSnapshot,
+    minimumBudgets: metaMinimumBudgets,
+    fxUsdCad,
+    nowMs,
+  });
+
+  const metaAccountVerifiedByOwner = Boolean(
+    metaConfig.configured &&
+    explicitMetaAccountId &&
+    metaControl.accountVerifiedByOwner === true &&
+    String(metaControl.verifiedAdAccountId || '').replace(/\D/g, '') === explicitMetaAccountId
+  );
+  const metaAccountReadyForPausedSubmission = Boolean(
+    metaConfig.configured &&
+    explicitMetaAccountId &&
+    explicitMetaAccountId ===
+      String((metaAccountSnapshot && metaAccountSnapshot.accountId) || '') &&
+    metaAccountVerifiedByOwner &&
+    metaLiveInput &&
+    metaLiveInput.connected &&
+    metaLiveInput.account &&
+    (metaLiveInput.account.accountStatus === 1 ||
+      String(metaLiveInput.account.accountStatus || '').toUpperCase() === 'ACTIVE') &&
+    ['CAD', 'USD'].includes(String(metaLiveInput.account.currency || '').toUpperCase()) &&
+    startupFunding.accountVerified === true &&
+    Number(startupFunding.minimumDailyBudgetCad) > 0 &&
+    startupFunding.taxesAndFeesVerified === true &&
+    startupFunding.taxesAndFeesWithinCap === true
+  );
+
+  if (metaConfig.configured && metaLiveInput && metaLiveInput.connected) {
+    if (metaLiveInput.campaignFound) {
+      const existingCampaign = metaLiveInput.campaign;
+      metaSubmission = {
+        ok: true,
+        submitted: true,
+        created: false,
+        duplicatePrevented: true,
+        activeAllowed: false,
+        requestedStatus: 'PAUSED',
+        campaignId: existingCampaign ? existingCampaign.id : null,
+        status: existingCampaign ? existingCampaign.status : null,
+        pausedVerified:
+          Boolean(existingCampaign) &&
+          String(existingCampaign.status || '').toUpperCase() === 'PAUSED',
+        campaign: existingCampaign || null,
+      };
+    } else {
+      if (metaAccountReadyForPausedSubmission && typeof metaClient.createCampaign === 'function') {
         try {
           metaSubmission = await submitPausedMetaCampaign({
             config: metaConfig,
             client: metaClient,
             allowCreate: true,
+            accountVerified: true,
           });
           if (metaSubmission && metaSubmission.submitted && metaSubmission.campaign) {
             metaLiveInput = {
@@ -880,22 +972,38 @@ async function syncCentralAdvertisingFund({
             ok: false,
             submitted: false,
             activeAllowed: false,
+            requestedStatus: 'PAUSED',
             error: safeError(err),
           };
         }
+      } else {
+        let blocked = 'meta_account_not_verified_for_submission';
+        if (!explicitMetaAccountId) blocked = 'meta_ad_account_id_not_explicit';
+        else if (!metaAccountVerifiedByOwner) blocked = 'meta_account_not_verified_by_owner';
+        else if (!startupFunding.accountVerified) blocked = 'meta_account_unverified';
+        else if (!startupFunding.taxesAndFeesVerified) blocked = 'meta_taxes_and_fees_unverified';
+        else if (!startupFunding.taxesAndFeesWithinCap) {
+          blocked = 'meta_lifetime_budget_not_verified_within_ca10';
+        }
+        metaSubmission = {
+          ok: false,
+          submitted: false,
+          activeAllowed: false,
+          requestedStatus: 'PAUSED',
+          blocked,
+        };
       }
-    } catch (err) {
-      metaLiveInput = { connected: false, error: safeError(err) };
     }
+  } else if (metaLiveInput && !metaLiveInput.connected && metaConfig.configured) {
+    metaSubmission = {
+      ok: false,
+      submitted: false,
+      activeAllowed: false,
+      requestedStatus: 'PAUSED',
+      blocked: 'meta_read_failed',
+      error: metaLiveInput.error || null,
+    };
   }
-
-  const startupFunding = evaluateStartupFunding({
-    startup: startupDoc,
-    metaAccount: metaAccountSnapshot,
-    minimumBudgets: metaMinimumBudgets,
-    fxUsdCad,
-    nowMs,
-  });
 
   const provisionalFund = computeCentralFund({
     guard,
@@ -1130,6 +1238,7 @@ async function syncCentralAdvertisingFund({
       geo: 'CA',
     },
     net20Funding: metaFunding,
+    tokenHealth: metaTokenHealth,
     nowMs,
   });
 
@@ -1360,6 +1469,9 @@ async function syncCentralAdvertisingFund({
       runtimeSecretsResolved,
       discovery: metaDiscovery,
       submission: metaSubmission,
+      tokenMetadata: metaTokenMetadata,
+      tokenHealth: metaTokenHealth,
+      accounting: metaAccounting,
     },
     metaCampaign: {
       campaignName: META_CAMPAIGN_NAME,

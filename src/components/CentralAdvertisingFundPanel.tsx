@@ -193,6 +193,14 @@ type CentralFundDoc = {
     connectionStatus?: string;
     runtimeSecretsResolved?: string[];
     discovery?: { selectedAccountId?: string; ambiguous?: boolean; error?: string } | null;
+    tokenHealth?: {
+      status?: string;
+      healthy?: boolean;
+      valid?: boolean | null;
+      daysRemaining?: number | null;
+      expiresAt?: string | null;
+      warnings?: string[];
+    } | null;
     submission?: {
       ok?: boolean;
       submitted?: boolean;
@@ -501,7 +509,14 @@ export default function CentralAdvertisingFundPanel({ password, ownerPassword = 
               : central.metaSync.submission.status || 'submitted'
             : central?.metaSync?.submission?.blocked ||
               central?.metaSync?.submission?.error ||
-              'not submitted'}
+              'not submitted'}{' '}
+          · Token health: {central?.metaSync?.tokenHealth?.status || 'UNVERIFIED'}
+          {central?.metaSync?.tokenHealth?.daysRemaining != null
+            ? ` (${central.metaSync.tokenHealth.daysRemaining} days remaining)`
+            : ''}
+          {central?.metaSync?.tokenHealth?.expiresAt
+            ? ` · Expires ${central.metaSync.tokenHealth.expiresAt}`
+            : ''}
         </p>
       </div>
 

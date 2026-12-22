@@ -35,6 +35,10 @@ returns `PAUSED`, `willPublish:false`). Readiness CLI:
 
 Implementation: `functions/lib/metaStartupFunding.js` + `functions/lib/advertisingFund.js`.
 
+## Meta system-user token blocker — root cause (official docs)
+
+Permissions showing **Ready for testing** are not App Review/live-approved; per official Meta docs (System Users overview, Install Apps and Generate Tokens, App Review, Access Levels), a system user needs the app to complete **App Review + Business Verification** for `ads_read`/`ads_management`, the app installed on the system user (`POST /{system-user-id}/applications` with `business_app`), and assigned ad account/Page tasks. Standard Access permissions can only be requested from app-role users, and a system user is not an app-role user. After approval, generate an expiring token with `POST /{system-user-id}/access_tokens` including `scope=ads_read,ads_management`, `appsecret_proof`, and `set_token_expires_in_60_days=true`. Routine sync is hardened and will not create even a PAUSED campaign against an unverified account; `verify_meta_account` / `verify_meta_tracking` owner actions record verified account/taxes/tracking, and credential expiration health is monitored in the dashboard.
+
 ## Proposed channel allocation (simulation only — NOT ACTIVATED)
 
 Proposed: **Google 40% / Facebook+Instagram 50% / LinkedIn 10% / TikTok 0%**.

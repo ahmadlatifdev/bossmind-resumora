@@ -19,6 +19,7 @@ async function submitPausedMetaCampaign({
   fetchImpl = fetch,
   allowCreate = false,
   dryRun = false,
+  accountVerified = false,
 } = {}) {
   const base = {
     campaignName: META_CAMPAIGN_NAME,
@@ -33,6 +34,7 @@ async function submitPausedMetaCampaign({
       blocked: 'meta_ads_credentials_missing',
     };
   }
+
   const validation = validateMetaCampaignConfig(getDefaultMetaCampaignConfig());
   if (!validation.ok) {
     return {
@@ -76,6 +78,15 @@ async function submitPausedMetaCampaign({
       created: false,
       wouldCreate: true,
       payload,
+    };
+  }
+  if (allowCreate === true && accountVerified !== true) {
+    return {
+      ...base,
+      ok: false,
+      submitted: false,
+      blocked: 'meta_account_not_verified_for_submission',
+      accountVerified: false,
     };
   }
   if (typeof client.createCampaign !== 'function') {

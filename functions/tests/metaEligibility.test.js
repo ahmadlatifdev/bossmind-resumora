@@ -66,6 +66,7 @@ function baseInput(overrides = {}) {
     conversionTracking: TRACKING,
     campaign: { prepared: true, name: 'Resumora_Launch_Meta_Conversions' },
     net20Funding: { fundingConfirmed: false, net20AllowanceAvailable: false, availableUsd: 0 },
+    tokenHealth: { status: 'VALID', healthy: true, valid: true, daysRemaining: 50 },
     nowMs: NOW,
     ...overrides,
   };
@@ -204,4 +205,12 @@ test('Meta stays paused without owner approval, platform safety release, payment
   );
   assert.equal(overCap.readyToActivate, false);
   assert.ok(overCap.blockers.includes('owner_approval_required_for_exact_expenditure'));
+
+  const expiringToken = evaluateMetaEligibility(
+    baseInput({
+      tokenHealth: { status: 'EXPIRING_SOON', healthy: false, valid: true, daysRemaining: 5 },
+    })
+  );
+  assert.equal(expiringToken.readyToActivate, false);
+  assert.ok(expiringToken.blockers.includes('meta_token_expiring_soon'));
 });

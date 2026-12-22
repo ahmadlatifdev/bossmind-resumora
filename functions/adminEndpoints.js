@@ -905,6 +905,117 @@ function registerAdminEndpoints(exportsObj) {
           exactExpenditureCad,
           nowMs,
         });
+      } else if (action === 'verify_meta_account') {
+        const nowMs = Date.now();
+        const accountId = String(body.accountId || '').replace(/\D/g, '');
+        const accountName = String(body.accountName || '')
+          .trim()
+          .slice(0, 160);
+        const currency = String(body.accountCurrency || body.currency || '').toUpperCase();
+        const minimumDailyBudgetCad = Number(body.minimumDailyBudgetCad);
+        const taxesAndFeesCad = Number(body.taxesAndFeesCad);
+        if (body.confirm !== true) {
+          res.status(400).json({ error: 'confirm:true is required to verify the Meta account' });
+          return;
+        }
+        if (!accountId) {
+          res.status(400).json({ error: 'accountId numeric Meta ad account ID required' });
+          return;
+        }
+        if (!['CAD', 'USD'].includes(currency)) {
+          res.status(400).json({ error: 'accountCurrency must be CAD or USD' });
+          return;
+        }
+        if (!Number.isFinite(minimumDailyBudgetCad) || minimumDailyBudgetCad <= 0) {
+          res.status(400).json({ error: 'minimumDailyBudgetCad must be > 0' });
+          return;
+        }
+        if (!Number.isFinite(taxesAndFeesCad) || taxesAndFeesCad < 0) {
+          res.status(400).json({ error: 'taxesAndFeesCad must be >= 0' });
+          return;
+        }
+        if (body.taxesAndFeesVerified !== true) {
+          res.status(400).json({ error: 'taxesAndFeesVerified:true required after verification' });
+          return;
+        }
+        await db
+          .collection('ads_guardrails')
+          .doc('meta_ads_control')
+          .set(
+            {
+              accountVerifiedByOwner: true,
+              verifiedAdAccountId: accountId,
+              verifiedAdAccountName: accountName,
+              verifiedAccountCurrency: currency,
+              verifiedMinimumDailyBudgetCad: minimumDailyBudgetCad,
+              accountVerifiedAt: new Date(nowMs).toISOString(),
+              updatedAtIso: new Date(nowMs).toISOString(),
+              updatedBy: 'owner',
+            },
+            { merge: true }
+          );
+        await db
+          .collection('ads_guardrails')
+          .doc('meta_ads_accounting')
+          .set(
+            {
+              accountId,
+              accountName,
+              accountCurrency: currency,
+              minimumDailyBudgetCad,
+              taxesAndFeesCad,
+              taxesAndFeesVerified: true,
+              verifiedAt: new Date(nowMs).toISOString(),
+              updatedAtIso: new Date(nowMs).toISOString(),
+              updatedBy: 'owner',
+            },
+            { merge: true }
+          );
+        result = {
+          accountVerifiedByOwner: true,
+          verifiedAdAccountId: accountId,
+          verifiedAdAccountName: accountName,
+          verifiedAccountCurrency: currency,
+          verifiedMinimumDailyBudgetCad: minimumDailyBudgetCad,
+          taxesAndFeesCad,
+          taxesAndFeesVerified: true,
+        };
+      } else if (action === 'verify_meta_tracking') {
+        const nowMs = Date.now();
+        if (body.confirm !== true) {
+          res.status(400).json({ error: 'confirm:true is required to verify Meta tracking' });
+          return;
+        }
+        if (
+          body.metaPixelConfigured !== true ||
+          body.purchaseTrackingVerified !== true ||
+          body.metaConversionTrackingVerified !== true
+        ) {
+          res.status(400).json({
+            error:
+              'metaPixelConfigured, purchaseTrackingVerified and metaConversionTrackingVerified must all be true after live verification',
+          });
+          return;
+        }
+        await db
+          .collection('ads_guardrails')
+          .doc('meta_ads_accounting')
+          .set(
+            {
+              metaPixelConfigured: true,
+              purchaseTrackingVerified: true,
+              metaConversionTrackingVerified: true,
+              trackingVerifiedAt: new Date(nowMs).toISOString(),
+              updatedAtIso: new Date(nowMs).toISOString(),
+              updatedBy: 'owner',
+            },
+            { merge: true }
+          );
+        result = {
+          metaPixelConfigured: true,
+          purchaseTrackingVerified: true,
+          metaConversionTrackingVerified: true,
+        };
       } else if (action === 'revoke_meta_launch_approval') {
         const nowMs = Date.now();
         await db

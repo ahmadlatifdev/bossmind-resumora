@@ -9,6 +9,8 @@ const {
   readMinimumBudgets,
   readCampaignState,
   readCampaignSpend,
+  readTokenMetadata,
+  evaluateMetaTokenHealth,
   mutateCampaignStatus,
   mutateCampaignBudget,
 } = require('../lib/metaAdsClient');
@@ -206,6 +208,61 @@ test('Meta mutations use PAUSED/ACTIVE status and minor-unit budgets', async () 
   assert.ok(posts[0].url.endsWith('/cmp_1'));
   assert.ok(String(posts[0].opts.body).includes('status=PAUSED'));
   assert.ok(String(posts[1].opts.body).includes('lifetime_budget=1000'));
+});
+
+test('token metadata and credential expiration monitoring detect valid, expiring, expired, invalid tokens', async () => {
+  const config = getMetaAdsConfig({ ...ENV, META_APP_ID: 'app-1', META_APP_SECRET: 'secret-1' });
+  const now = Date.parse('2026-12-22T15:00:00Z');
+  const expiresAt = Math.floor((now + 45 * 86400000) / 1000);
+  const fetchImpl = async (url, opts = {}) => {
+    assert.ok(String(url).includes('/debug_token'));
+    assert.equal(opts.headers.Authorization, 'Bearer app-1|secret-1');
+    return ok({
+      data: {
+        is_valid: true,
+        app_id: 'app-1',
+        type: 'SYSTEM_USER',
+        application: 'Resumora',
+        expires_at: expiresAt,
+        scopes: ['ads_read', 'ads_management'],
+      },
+    });
+  };
+  const metadata = await readTokenMetadata(config, { fetchImpl });
+  assert.equal(metadata.is_valid, true);
+  assert.equal(metadata.scopes.includes('ads_management'), true);
+  assert.equal(JSON.stringify(metadata).includes('meta-token-test-secret'), false);
+  assert.equal(evaluateMetaTokenHealth(metadata, { nowMs: now }).status, 'VALID');
+  assert.equal(
+    evaluateMetaTokenHealth(
+      { ...metadata, expires_at: Math.floor((now + 10 * 86400000) / 1000) },
+      { nowMs: now }
+    ).status,
+    'EXPIRING_SOON'
+  );
+  assert.equal(
+    evaluateMetaTokenHealth(
+      { ...metadata, expires_at: Math.floor((now + 2 * 86400000) / 1000) },
+      { nowMs: now }
+    ).status,
+    'CRITICAL'
+  );
+  assert.equal(
+    evaluateMetaTokenHealth(
+      { ...metadata, expires_at: Math.floor((now - 1000) / 1000) },
+      { nowMs: now }
+    ).status,
+    'EXPIRED'
+  );
+  assert.equal(
+    evaluateMetaTokenHealth({ ...metadata, is_valid: false }, { nowMs: now }).status,
+    'INVALID'
+  );
+  assert.equal(evaluateMetaTokenHealth(null, { nowMs: now }).status, 'UNVERIFIED');
+  assert.equal(
+    evaluateMetaTokenHealth({ ...metadata, expires_at: 0 }, { nowMs: now }).status,
+    'VALID'
+  );
 });
 
 test('Meta controller fail-closes to pause when spend is stale/missing; executes pause + readback', async () => {

@@ -80,10 +80,22 @@ test('paused submission dry-run never creates; allowCreate creates ONLY PAUSED a
       return { id: 'cmp_new' };
     },
   };
+  const unverified = await submitPausedMetaCampaign({
+    config: CONFIG,
+    client: createClient,
+    allowCreate: true,
+    accountVerified: false,
+  });
+  assert.equal(unverified.ok, false);
+  assert.equal(unverified.blocked, 'meta_account_not_verified_for_submission');
+  assert.equal(unverified.submitted, false);
+  assert.equal(createdPayloads.length, 0);
+
   const live = await submitPausedMetaCampaign({
     config: CONFIG,
     client: createClient,
     allowCreate: true,
+    accountVerified: true,
   });
   assert.equal(live.ok, true);
   assert.equal(live.created, true);
