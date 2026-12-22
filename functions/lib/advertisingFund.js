@@ -225,11 +225,30 @@ function computeCentralFund({
         googleLive && googleLive.finance && Number(googleLive.finance.promoCreditAvailableCad) > 0
       ),
     startupFundingProposedMaxCad: MAX_INITIAL_META_DEPOSIT_CAD,
+    startupFundingCampaignLimitCad: startupFunding
+      ? startupFunding.campaignLimitCad
+      : MAX_INITIAL_META_DEPOSIT_CAD,
+    startupFundingAccountDepositUsd: startupFunding ? startupFunding.accountDepositUsd : 0,
+    startupFundingAccountDepositCad: startupFunding ? startupFunding.accountDepositCad : null,
+    startupFundingDepositStatus: startupFunding ? startupFunding.depositStatus : 'UNFUNDED',
+    startupFundingDepositConfirmed: Boolean(
+      startupFunding && startupFunding.depositConfirmed === true
+    ),
+    startupFundingGstHstCad: startupFunding ? startupFunding.gstHstCad : null,
+    startupFundingExcessUnallocatedUsd: startupFunding
+      ? startupFunding.excessDepositUnallocatedUsd
+      : null,
+    startupFundingExcessUnallocatedCad: startupFunding
+      ? startupFunding.excessDepositUnallocatedCad
+      : null,
+    startupFundingExcessNotAuthorizedForSpend: true,
     startupFundingAvailableCad:
       startupFunding && startupFunding.active === true
         ? Number(startupFunding.availableCad) || 0
         : 0,
     startupFundingIsBusinessRevenue: false,
+    ownerDepositCountedInNet20: false,
+    additionalPersonalFundingAllowed: false,
     personalFundingIsBusinessRevenue: false,
     safetyHoldActive: holdActive,
     safetyHold: holdActive

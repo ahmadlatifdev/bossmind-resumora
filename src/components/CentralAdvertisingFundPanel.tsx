@@ -115,6 +115,21 @@ type StartupFunding = {
   accountCurrency?: string | null;
   accountVerified?: boolean;
   accountVerificationReason?: string;
+  campaignLimitCad?: number;
+  campaignLimitPendingOwnerApproval?: boolean;
+  accountDepositUsd?: number;
+  accountDepositCad?: number | null;
+  accountDepositCurrency?: string;
+  depositStatus?: string;
+  depositConfirmed?: boolean;
+  depositDate?: string | null;
+  gstHstCad?: number | null;
+  excessDepositUnallocatedUsd?: number | null;
+  excessDepositUnallocatedCad?: number | null;
+  excessDepositNotAuthorizedForSpend?: boolean;
+  ownerDepositIsBusinessRevenue?: boolean;
+  ownerDepositCountedInNet20?: boolean;
+  additionalPersonalFundingAllowed?: boolean;
   taxesAndFeesVerified?: boolean;
   taxesAndFeesCad?: number | null;
   totalCashRequiredCad?: number | null;
@@ -166,6 +181,17 @@ type CentralFundDoc = {
     globalEmergencyStop?: boolean;
     startupFundingAvailableCad?: number;
     startupFundingIsBusinessRevenue?: boolean;
+    startupFundingCampaignLimitCad?: number;
+    startupFundingAccountDepositUsd?: number;
+    startupFundingAccountDepositCad?: number | null;
+    startupFundingDepositStatus?: string;
+    startupFundingDepositConfirmed?: boolean;
+    startupFundingGstHstCad?: number | null;
+    startupFundingExcessUnallocatedUsd?: number | null;
+    startupFundingExcessUnallocatedCad?: number | null;
+    startupFundingExcessNotAuthorizedForSpend?: boolean;
+    ownerDepositCountedInNet20?: boolean;
+    additionalPersonalFundingAllowed?: boolean;
   };
   safetyHold?: {
     active?: boolean;
@@ -409,8 +435,32 @@ export default function CentralAdvertisingFundPanel({ password, ownerPassword = 
       <div style={{ marginTop: 14 }}>
         <h3>Meta (Facebook + Instagram) startup funding</h3>
         <p className="admin-master__lead">
-          Status: {startup?.status || 'AWAITING_OWNER_APPROVAL'} · Proposed max one-time deposit{' '}
-          {cadText(startup?.proposedMaxDepositCad ?? 10)} · Authorized{' '}
+          Status: {startup?.status || 'AWAITING_OWNER_APPROVAL'} · Account deposit{' '}
+          {usdText(startup?.accountDepositUsd ?? fund.startupFundingAccountDepositUsd)}{' '}
+          {startup?.accountDepositCad != null || fund.startupFundingAccountDepositCad != null
+            ? `/ ${cadText(startup?.accountDepositCad ?? fund.startupFundingAccountDepositCad)}`
+            : ''}{' '}
+          · Deposit status{' '}
+          {startup?.depositStatus || fund.startupFundingDepositStatus || 'UNFUNDED'} · Deposit date{' '}
+          {startup?.depositDate || '—'} · GST/HST{' '}
+          {cadText(startup?.gstHstCad ?? fund.startupFundingGstHstCad)} · Campaign limit{' '}
+          {cadText(startup?.campaignLimitCad ?? fund.startupFundingCampaignLimitCad ?? 10)} (pending
+          owner approval) · Excess deposit not authorized for spend{' '}
+          <MoneyPair
+            usd={startup?.excessDepositUnallocatedUsd ?? fund.startupFundingExcessUnallocatedUsd}
+            cad={startup?.excessDepositUnallocatedCad ?? fund.startupFundingExcessUnallocatedCad}
+          />{' '}
+          · Owner deposit counted in net20:{' '}
+          {startup?.ownerDepositCountedInNet20 || fund.ownerDepositCountedInNet20
+            ? 'yes (blocked)'
+            : 'no'}{' '}
+          · Additional personal funding allowed:{' '}
+          {startup?.additionalPersonalFundingAllowed || fund.additionalPersonalFundingAllowed
+            ? 'yes (blocked)'
+            : 'no'}
+        </p>
+        <p className="admin-master__lead">
+          Proposed max one-time deposit {cadText(startup?.proposedMaxDepositCad ?? 10)} · Authorized{' '}
           {cadText(startup?.authorizedDepositCad ?? 0)} · Available{' '}
           {cadText(startup?.availableCad ?? 0)} · Fixed lifetime limit{' '}
           {cadText(startup?.fixedLifetimeSpendLimitCad)} · Taxes/fees:{' '}

@@ -80,7 +80,12 @@ function evaluateMetaEligibility({
       startup &&
       startup.autoRenew === false &&
       startup.autoRecharge === false &&
-      startup.personalFundingIsBusinessRevenue === false
+      startup.personalFundingIsBusinessRevenue === false &&
+      startup.ownerDepositIsBusinessRevenue !== true &&
+      startup.additionalPersonalFundingAllowed !== true
+    ),
+    ownerDepositConfirmedPendingExpenditureApproval: Boolean(
+      startup && startup.depositConfirmed === true && startup.ownerApproved !== true
     ),
     paymentVerified: Boolean(startup && startup.paymentVerified === true),
     startupFundingActive: Boolean(startup && startup.active === true),

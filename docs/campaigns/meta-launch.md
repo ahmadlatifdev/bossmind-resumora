@@ -25,7 +25,8 @@ returns `PAUSED`, `willPublish:false`). Readiness CLI:
 
 ## Minimum startup funding (proposed, not approved/paid)
 
-- Proposed maximum one-time deposit: **CA$10 combined** (`MAX_INITIAL_META_DEPOSIT_CAD=10`).
+- Proposed maximum one-time initial campaign limit: **CA$10 combined** (`MAX_INITIAL_META_DEPOSIT_CAD=10`).
+- Owner-confirmed Resumora Ads deposit **US$40.00** (GST/HST **CA$0.00**, 2026-12-22, **FUNDED**) is reconciled as a separate non-revenue account balance; the **CA$10 initial campaign limit** remains pending explicit owner expenditure approval, and the excess deposit is **not authorized for spend**; no auto-renew/recharge or additional personal funding is allowed.
 - Exact currency, taxes, account minimum budget, prepay minimum and promotional credits must be read from the authorized Meta Ad Account (`min_daily_budget`, `minimum_budgets` edge, `funding_source_details`) before any payment.
 - Smallest enforceable test is derived from the account minimum daily budget, capped at CA$10, with a fixed lifetime spending limit and fixed end date.
 - `autoRenew:false`, `autoRecharge:false`, one-time only; no additional personal funding without new explicit owner approval; personal startup payments are **never business revenue** and never counted in the 20% central fund.

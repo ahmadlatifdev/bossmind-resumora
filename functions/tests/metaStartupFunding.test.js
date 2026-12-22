@@ -235,6 +235,70 @@ test('minimum affordable lifetime budget includes verified taxes and fees within
   assert.equal(exceeding.taxesAndFeesWithinCap, false);
 });
 
+test('confirmed US$40 deposit is reconciled as non-revenue funding with CA$10 campaign limit pending approval', () => {
+  const pending = evaluateStartupFunding({
+    startup: {
+      depositStatus: 'FUNDED',
+      depositConfirmed: true,
+      accountDepositUsd: 40,
+      accountDepositCurrency: 'USD',
+      depositDate: '2026-12-22',
+      gstHstCad: 0,
+      taxesAndFeesCad: 0,
+      taxesAndFeesVerified: true,
+      campaignLimitCad: 10,
+      maxInitialDepositCad: 10,
+      autoRenew: false,
+      autoRecharge: false,
+    },
+    metaAccount: CAD_ACCOUNT,
+    fxUsdCad: 1.4,
+    nowMs: NOW,
+  });
+  assert.equal(pending.paymentVerified, true);
+  assert.equal(pending.depositConfirmed, true);
+  assert.equal(pending.depositStatus, 'FUNDED');
+  assert.equal(pending.accountDepositUsd, 40);
+  assert.equal(pending.accountDepositCad, 56);
+  assert.equal(pending.campaignLimitCad, 10);
+  assert.equal(pending.status, 'AWAITING_OWNER_APPROVAL');
+  assert.equal(pending.active, false);
+  assert.equal(pending.availableCad, 0);
+  assert.equal(pending.authorizedDepositCad, 0);
+  assert.equal(pending.gstHstCad, 0);
+  assert.equal(pending.excessDepositNotAuthorizedForSpend, true);
+  assert.equal(pending.excessDepositUnallocatedUsd, 32.86);
+  assert.equal(pending.ownerDepositIsBusinessRevenue, false);
+  assert.equal(pending.ownerDepositCountedInNet20, false);
+  assert.equal(pending.additionalPersonalFundingAllowed, false);
+  assert.ok(pending.reasons.includes('owner_expenditure_approval_required'));
+
+  const approved = evaluateStartupFunding({
+    startup: {
+      depositStatus: 'FUNDED',
+      accountDepositUsd: 40,
+      taxesAndFeesCad: 0,
+      taxesAndFeesVerified: true,
+      campaignLimitCad: 10,
+      approvedByOwner: true,
+      authorizedAmountCad: 10,
+      approvedAt: new Date(NOW).toISOString(),
+      autoRenew: false,
+      autoRecharge: false,
+    },
+    metaAccount: CAD_ACCOUNT,
+    fxUsdCad: 1.4,
+    nowMs: NOW,
+  });
+  assert.equal(approved.status, 'ACTIVE_APPROVED');
+  assert.equal(approved.active, true);
+  assert.equal(approved.authorizedDepositCad, 10);
+  assert.equal(approved.availableCad, 10);
+  assert.equal(approved.fixedLifetimeSpendLimitCad, 10);
+  assert.equal(approved.excessDepositUnallocatedUsd, 32.86);
+  assert.equal(approved.additionalPersonalFundingAllowed, false);
+});
+
 test('unverified taxes and fees block activation until verified', () => {
   const unknownTax = evaluateStartupFunding({
     startup: {

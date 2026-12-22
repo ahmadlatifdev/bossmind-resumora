@@ -28,10 +28,34 @@ function normalizeStartupDoc(doc = {}) {
   const maxInitialDepositCad = Number.isFinite(maxRaw)
     ? Math.max(0, Math.min(MAX_INITIAL_META_DEPOSIT_CAD, round2(maxRaw)))
     : MAX_INITIAL_META_DEPOSIT_CAD;
+  const campaignLimitRaw = Number(doc.campaignLimitCad ?? maxInitialDepositCad);
+  const campaignLimitCad = Number.isFinite(campaignLimitRaw)
+    ? Math.max(0, Math.min(MAX_INITIAL_META_DEPOSIT_CAD, round2(campaignLimitRaw)))
+    : MAX_INITIAL_META_DEPOSIT_CAD;
+  const depositStatusRaw = String(doc.depositStatus || doc.fundingStatus || '').toUpperCase();
+  const depositConfirmed =
+    doc.depositConfirmed === true ||
+    doc.fundingConfirmed === true ||
+    depositStatusRaw === 'FUNDED' ||
+    doc.paymentVerified === true ||
+    doc.fundingVerified === true;
+  const depositUsdRaw = Number(
+    doc.accountDepositUsd ?? doc.depositAmountUsd ?? doc.fundingDepositUsd ?? 0
+  );
+  const accountDepositUsd = Number.isFinite(depositUsdRaw) ? Math.max(0, round2(depositUsdRaw)) : 0;
   return {
     maxInitialDepositCad,
+    campaignLimitCad,
+    accountDepositUsd,
+    accountDepositCurrency: String(
+      doc.accountDepositCurrency || doc.depositCurrency || 'USD'
+    ).toUpperCase(),
+    depositStatus: depositConfirmed ? 'FUNDED' : depositStatusRaw || 'UNFUNDED',
+    depositConfirmed,
+    depositDate: doc.depositDate || doc.fundingDate || null,
+    gstHstCad: Math.max(0, Number(doc.gstHstCad ?? doc.taxesAndFeesCad ?? 0) || 0),
     approvedByOwner: doc.approvedByOwner === true || doc.ownerApproved === true,
-    paymentVerified: doc.paymentVerified === true || doc.fundingVerified === true,
+    paymentVerified: depositConfirmed,
     authorizedAmountCad: Math.max(0, Number(doc.authorizedAmountCad ?? doc.initialDepositCad) || 0),
     spentCad: Math.max(0, Number(doc.spentCad) || 0),
     outstandingLiabilitiesCad: Math.max(0, Number(doc.outstandingLiabilitiesCad) || 0),
@@ -207,20 +231,48 @@ function evaluateStartupFunding({
 
   const ownerApproved = doc.approvedByOwner === true;
   const paymentVerified = doc.paymentVerified === true;
+  const rateUsdCad = Number(fxUsdCad);
+  const fxOk = Number.isFinite(rateUsdCad) && rateUsdCad > 0;
+  const accountDepositCad = fxOk ? convertUsdToCad(doc.accountDepositUsd, rateUsdCad) : null;
+  const campaignLimitUsd = fxOk ? round2(doc.campaignLimitCad / rateUsdCad) : null;
+  const excessDepositUnallocatedUsd =
+    doc.accountDepositUsd > 0 && campaignLimitUsd !== null
+      ? round2(Math.max(0, doc.accountDepositUsd - campaignLimitUsd))
+      : null;
+  const excessDepositUnallocatedCad =
+    accountDepositCad !== null
+      ? round2(Math.max(0, accountDepositCad - doc.campaignLimitCad))
+      : null;
   let authorizedAmountCad = 0;
   if (ownerApproved && paymentVerified) {
-    authorizedAmountCad = round2(Math.min(doc.authorizedAmountCad, doc.maxInitialDepositCad));
+    authorizedAmountCad = round2(Math.min(doc.authorizedAmountCad, doc.campaignLimitCad));
   } else if (ownerApproved && !paymentVerified) {
     reasons.push('payment_not_verified_no_personal_payment');
   } else {
-    reasons.push('owner_approval_required_before_personal_payment');
+    reasons.push(
+      doc.depositConfirmed
+        ? 'owner_expenditure_approval_required'
+        : 'owner_approval_required_before_personal_payment'
+    );
+  }
+  if (doc.depositConfirmed && !ownerApproved) {
+    reasons.push('owner_expenditure_approval_required');
   }
   if (ownerApproved && paymentVerified && authorizedAmountCad <= 0) {
     reasons.push('authorized_startup_amount_missing');
   }
+  if (doc.depositConfirmed && doc.accountDepositUsd > 0 && accountDepositCad !== null) {
+    const availableDepositForCampaignCad = Math.min(accountDepositCad, doc.campaignLimitCad);
+    if (availableDepositForCampaignCad + 0.009 < doc.campaignLimitCad) {
+      reasons.push('confirmed_deposit_below_authorized_campaign_limit');
+    }
+  }
+  if (doc.accountDepositUsd > 0 && !fxOk) {
+    reasons.push('usd_cad_rate_unavailable_for_deposit_reconciliation');
+  }
 
   const planningBudgetCad =
-    ownerApproved && paymentVerified ? authorizedAmountCad : doc.maxInitialDepositCad;
+    ownerApproved && paymentVerified ? authorizedAmountCad : doc.campaignLimitCad;
   const taxesAndFeesCad = account.taxesAndFeesVerified ? account.taxesAndFeesCad : 0;
   const planningMediaBudgetCad = Math.max(
     0,
@@ -262,9 +314,9 @@ function evaluateStartupFunding({
 
   if (
     fixedLifetimeSpendLimitCad !== null &&
-    fixedLifetimeSpendLimitCad > doc.maxInitialDepositCad + 0.009
+    fixedLifetimeSpendLimitCad > doc.campaignLimitCad + 0.009
   ) {
-    fixedLifetimeSpendLimitCad = doc.maxInitialDepositCad;
+    fixedLifetimeSpendLimitCad = doc.campaignLimitCad;
     minimumViableCampaignCad = round2(
       fixedLifetimeSpendLimitCad + (account.taxesAndFeesVerified ? taxesAndFeesCad : 0)
     );
@@ -276,7 +328,7 @@ function evaluateStartupFunding({
   const taxesAndFeesWithinCap = Boolean(
     account.taxesAndFeesVerified &&
     totalCashRequiredCad !== null &&
-    totalCashRequiredCad <= doc.maxInitialDepositCad + 0.009
+    totalCashRequiredCad <= doc.campaignLimitCad + 0.009
   );
 
   const effectiveEndDate = doc.endDate || proposedEndDate;
@@ -342,6 +394,21 @@ function evaluateStartupFunding({
     ownerApproved,
     paymentVerified,
     proposedMaxDepositCad: doc.maxInitialDepositCad,
+    campaignLimitCad: doc.campaignLimitCad,
+    campaignLimitPendingOwnerApproval: !ownerApproved,
+    accountDepositUsd: doc.accountDepositUsd,
+    accountDepositCad,
+    accountDepositCurrency: doc.accountDepositCurrency,
+    depositStatus: doc.depositStatus,
+    depositConfirmed: doc.depositConfirmed,
+    depositDate: doc.depositDate,
+    gstHstCad: doc.gstHstCad,
+    excessDepositUnallocatedUsd,
+    excessDepositUnallocatedCad,
+    excessDepositNotAuthorizedForSpend: true,
+    ownerDepositIsBusinessRevenue: false,
+    ownerDepositCountedInNet20: false,
+    additionalPersonalFundingAllowed: false,
     authorizedDepositCad: authorizedAmountCad,
     spentCad,
     outstandingLiabilitiesCad: liabilitiesCad,
@@ -360,7 +427,7 @@ function evaluateStartupFunding({
     taxesAndFeesCad: account.taxesAndFeesVerified ? taxesAndFeesCad : null,
     taxesAndFeesVerified: account.taxesAndFeesVerified,
     totalCashRequiredCad,
-    cashDepositCapCad: doc.maxInitialDepositCad,
+    cashDepositCapCad: doc.campaignLimitCad,
     taxesAndFeesWithinCap,
     minimumDailyBudgetCad: minDaily,
     minimumDailyBudgetOriginal: account.minDailyBudgetOriginal,
