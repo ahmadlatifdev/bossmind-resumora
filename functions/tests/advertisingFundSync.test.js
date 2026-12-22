@@ -145,7 +145,17 @@ test('central sync reports startup funding, proposed allocation simulation, PFC 
     },
   });
 
-  const result = await syncCentralAdvertisingFund({ db, env: {}, nowMs: now, trigger: 'test' });
+  const result = await syncCentralAdvertisingFund({
+    db,
+    env: {},
+    nowMs: now,
+    trigger: 'test',
+    resolveRuntimeSecrets: async (env, names) => ({
+      env,
+      resolved: [],
+      missing: names,
+    }),
+  });
   assert.equal(result.ok, true);
   assert.equal(result.fund.confirmedEligibleRevenueUsd, 100);
   assert.equal(result.fund.startupFundingIsBusinessRevenue, false);
@@ -177,6 +187,14 @@ test('central sync reports startup funding, proposed allocation simulation, PFC 
   assert.equal(centralDoc.metaCampaign.campaignName, 'Resumora_Launch_Meta_Conversions');
   assert.equal(centralDoc.metaCampaign.status, 'PAUSED_PREPARED');
   assert.equal(centralDoc.metaCampaign.livePublish, false);
+  assert.equal(centralDoc.metaEligibility.independentOfGoogleAdsOAuth, true);
+  assert.equal(centralDoc.metaEligibility.googleAdsOAuthRequired, false);
+  assert.ok(centralDoc.metaEligibility.blockers.includes('meta_ads_credentials_missing'));
+  assert.equal(
+    centralDoc.metaEligibility.blockers.some((b) => /google/i.test(b)),
+    false
+  );
+  assert.equal(meta.conversionVerified, false);
   assert.ok(db.store.has('ads_guardrails/meta_ads_live_state'));
 
   if (originalCache) require.cache[googleControllerPath] = originalCache;

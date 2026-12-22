@@ -40,6 +40,8 @@ const { computeAdvertisingPerformance } = require('./advertisingPerformance');
 const { evaluateCampaignOperatingRule } = require('./advertisingOperations');
 const { evaluateMetaEligibility } = require('./metaEligibility');
 const { assessGoogleDisplayPfcEligibility } = require('./googleDisplayPfc');
+const { resolveSecretsIntoEnv } = require('./runtimeSecrets');
+const { submitPausedMetaCampaign } = require('./metaAdsSubmission');
 
 const CENTRAL_DOC = 'central_ad_fund';
 const COLLECTION = 'ads_guardrails';
@@ -696,8 +698,22 @@ async function syncCentralAdvertisingFund({
   notify,
   metaClient = metaAdsClient,
   metaController = metaAdsController,
+  resolveRuntimeSecrets = resolveSecretsIntoEnv,
 } = {}) {
   if (!db) throw new Error('Firestore db required');
+  let effectiveEnv = env;
+  let runtimeSecretsResolved = [];
+  try {
+    const resolved = await resolveRuntimeSecrets(env, [
+      'META_ADS_ACCESS_TOKEN',
+      'META_AD_ACCOUNT_ID',
+      'META_PIXEL_ID',
+    ]);
+    if (resolved && resolved.env) effectiveEnv = resolved.env;
+    runtimeSecretsResolved = (resolved && resolved.resolved) || [];
+  } catch {
+    effectiveEnv = env;
+  }
   const { FieldValue } = require('firebase-admin/firestore');
   const { logAudit } = require('./auditLog');
   const asOf = new Date(nowMs).toISOString().slice(0, 10);
@@ -740,10 +756,32 @@ async function syncCentralAdvertisingFund({
   const metaControl = metaControlSnap.exists ? metaControlSnap.data() || {} : {};
 
   const guard = budgetStatus(settings, days, asOf);
-  const platforms = discoverPlatforms(env);
-  const conversionVerified = conversionTrackingVerified(env, accounting);
-  const metaTracking = metaConversionTrackingStatus(env, accounting);
+  const platforms = discoverPlatforms(effectiveEnv);
+  const conversionVerified = conversionTrackingVerified(effectiveEnv, accounting);
+  const metaTracking = metaConversionTrackingStatus(effectiveEnv, accounting);
   const metaConversionVerified = metaTracking.verified;
+  let metaDiscovery = null;
+  if (
+    String(effectiveEnv.META_ADS_ACCESS_TOKEN || '').trim() &&
+    !String(effectiveEnv.META_AD_ACCOUNT_ID || '').trim() &&
+    typeof metaClient.discoverAdAccount === 'function'
+  ) {
+    try {
+      const discovered = await metaClient.discoverAdAccount({
+        accessToken: effectiveEnv.META_ADS_ACCESS_TOKEN,
+        apiVersion: effectiveEnv.META_API_VERSION || metaClient.DEFAULT_META_API_VERSION,
+      });
+      metaDiscovery = discovered;
+      if (discovered && discovered.selectedAccountId) {
+        effectiveEnv = {
+          ...effectiveEnv,
+          META_AD_ACCOUNT_ID: discovered.selectedAccountId,
+        };
+      }
+    } catch (err) {
+      metaDiscovery = { error: safeError(err) };
+    }
+  }
 
   let fxUsdCad = resolveFxRate({ googleLive, fxUsdCad: 0 });
   if (!(fxUsdCad > 0)) {
@@ -776,8 +814,9 @@ async function syncCentralAdvertisingFund({
   });
 
   // Meta read-only account context (only when Meta Ads credentials exist).
-  const metaConfig = metaClient.getMetaAdsConfig(env);
+  const metaConfig = metaClient.getMetaAdsConfig(effectiveEnv);
   let metaLiveInput = null;
+  let metaSubmission = null;
   let metaAccountSnapshot = null;
   let metaFundingDetails = null;
   let metaMinimumBudgets = [];
@@ -821,6 +860,30 @@ async function syncCentralAdvertisingFund({
         spend: metaSpend,
         fundingDetails: metaFundingDetails,
       };
+      if (!metaLiveInput.campaignFound && typeof metaClient.createCampaign === 'function') {
+        try {
+          metaSubmission = await submitPausedMetaCampaign({
+            config: metaConfig,
+            client: metaClient,
+            allowCreate: true,
+          });
+          if (metaSubmission && metaSubmission.submitted && metaSubmission.campaign) {
+            metaLiveInput = {
+              ...metaLiveInput,
+              campaignFound: true,
+              campaign: metaSubmission.campaign,
+              matches: 1,
+            };
+          }
+        } catch (err) {
+          metaSubmission = {
+            ok: false,
+            submitted: false,
+            activeAllowed: false,
+            error: safeError(err),
+          };
+        }
+      }
     } catch (err) {
       metaLiveInput = { connected: false, error: safeError(err) };
     }
@@ -950,7 +1013,7 @@ async function syncCentralAdvertisingFund({
     db,
     live: metaLiveInput,
     operationDecision: metaOperation,
-    env,
+    env: effectiveEnv,
     config: metaConfig,
     safetyControl,
     previousState: previousMetaLive,
@@ -1294,6 +1357,9 @@ async function syncCentralAdvertisingFund({
       account: metaAccountSnapshot,
       fundingDetails: metaFundingDetails,
       minimumBudgets: metaMinimumBudgets,
+      runtimeSecretsResolved,
+      discovery: metaDiscovery,
+      submission: metaSubmission,
     },
     metaCampaign: {
       campaignName: META_CAMPAIGN_NAME,

@@ -217,6 +217,74 @@ async function readMinimumBudgets(config, fetchImpl = fetch) {
   }));
 }
 
+async function discoverAdAccount({
+  accessToken,
+  apiVersion = DEFAULT_META_API_VERSION,
+  fetchImpl = fetch,
+} = {}) {
+  if (!String(accessToken || '').trim()) throw new Error('Meta Ads access token missing');
+  const version = /^v\d+\.\d+$/.test(String(apiVersion || ''))
+    ? apiVersion
+    : DEFAULT_META_API_VERSION;
+  const url = new URL(`https://graph.facebook.com/${version}/me/adaccounts`);
+  url.searchParams.set(
+    'fields',
+    'id,account_id,name,account_status,currency,timezone_name,min_daily_budget'
+  );
+  url.searchParams.set('limit', '100');
+  url.searchParams.set('access_token', accessToken);
+  const res = await fetchImpl(url.toString(), { method: 'GET' });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data?.error) {
+    const msg = String(data?.error?.message || 'request failed')
+      .split(String(accessToken))
+      .join('***')
+      .slice(0, 220);
+    throw new Error(`Meta Ads API HTTP ${res.status || 400}: ${msg}`);
+  }
+  const rows = Array.isArray(data.data) ? data.data : [];
+  const accounts = rows.map((row) => ({
+    id: String(row.id || ''),
+    accountId: String(row.account_id || digitsOnly(row.id)),
+    name: String(row.name || ''),
+    accountStatus: row.account_status ?? null,
+    currency: String(row.currency || '').toUpperCase(),
+    timeZone: row.timezone_name || null,
+    minDailyBudget: minorToAmount(row.min_daily_budget),
+  }));
+  const active = accounts.filter(
+    (a) => a.accountStatus === 1 || String(a.accountStatus || '').toUpperCase() === 'ACTIVE'
+  );
+  return {
+    accounts,
+    selectedAccountId: active.length === 1 ? active[0].accountId : '',
+    ambiguous: active.length > 1,
+  };
+}
+
+async function createCampaign(config, payload = {}, { fetchImpl = fetch } = {}) {
+  if (!config.configured) throw new Error('Meta Ads API credentials not configured');
+  const status = String(payload.status || '').toUpperCase();
+  if (status !== 'PAUSED')
+    throw new Error('Meta campaign submission is restricted to PAUSED status');
+  const body = {
+    name: String(payload.name || ''),
+    objective: String(payload.objective || 'OUTCOME_SALES'),
+    buying_type: String(payload.buying_type || 'AUCTION'),
+    special_ad_categories: Array.isArray(payload.special_ad_categories)
+      ? payload.special_ad_categories
+      : [],
+    status: 'PAUSED',
+  };
+  if (!body.name) throw new Error('Meta campaign name required');
+  if (payload.lifetimeBudget !== undefined && Number(payload.lifetimeBudget) > 0) {
+    body.lifetime_budget = Math.round(Number(payload.lifetimeBudget) * 100);
+  }
+  if (payload.startTime) body.start_time = payload.startTime;
+  if (payload.stopTime) body.stop_time = payload.stopTime;
+  return graphPost(config, `${config.adAccountPath}/campaigns`, body, fetchImpl);
+}
+
 async function listAdAccounts(config, fetchImpl = fetch) {
   const data = await graphGet(
     config,
@@ -379,7 +447,9 @@ module.exports = {
   readAccountSnapshot,
   readFundingDetails,
   readMinimumBudgets,
+  discoverAdAccount,
   listAdAccounts,
+  createCampaign,
   readCampaignState,
   readCampaignSpend,
   mutateCampaignStatus,

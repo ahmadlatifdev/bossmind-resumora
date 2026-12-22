@@ -188,7 +188,23 @@ type CentralFundDoc = {
     livePublish?: boolean;
     ownerApproved?: boolean;
   };
-  metaSync?: { configured?: boolean; connectionStatus?: string };
+  metaSync?: {
+    configured?: boolean;
+    connectionStatus?: string;
+    runtimeSecretsResolved?: string[];
+    discovery?: { selectedAccountId?: string; ambiguous?: boolean; error?: string } | null;
+    submission?: {
+      ok?: boolean;
+      submitted?: boolean;
+      created?: boolean;
+      duplicatePrevented?: boolean;
+      campaignId?: string | null;
+      status?: string;
+      pausedVerified?: boolean;
+      blocked?: string;
+      error?: string;
+    } | null;
+  };
   proposedAllocationSimulation?: {
     enabled?: boolean;
     approved?: boolean;
@@ -477,7 +493,15 @@ export default function CentralAdvertisingFundPanel({ password, ownerPassword = 
           {central?.metaCampaign?.sharedBudget ? 'yes' : 'no'} · Placements Facebook+Instagram
           Feed/Stories/Reels · Status {central?.metaCampaign?.status || 'PAUSED_PREPARED'} ·
           Published: {central?.metaCampaign?.livePublish ? 'yes' : 'no'} · Live connection:{' '}
-          {central?.metaSync?.connectionStatus || 'NOT_CONFIGURED'}.
+          {central?.metaSync?.connectionStatus || 'NOT_CONFIGURED'} · Submitted campaign ID:{' '}
+          {central?.metaSync?.submission?.campaignId || 'none'} · Paused submission:{' '}
+          {central?.metaSync?.submission?.submitted
+            ? central.metaSync.submission.pausedVerified
+              ? 'PAUSED verified'
+              : central.metaSync.submission.status || 'submitted'
+            : central?.metaSync?.submission?.blocked ||
+              central?.metaSync?.submission?.error ||
+              'not submitted'}
         </p>
       </div>
 
