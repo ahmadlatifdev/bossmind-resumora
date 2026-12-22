@@ -1,0 +1,193 @@
+{
+  "version": 1,
+  "platform": "pinterest_ads",
+  "account": {
+    "businessName": "Resumora",
+    "website": "https://resumora.net",
+    "currency": "CAD",
+    "geo": "CA",
+    "campaignName": "Resumora_Launch_Pinterest_Conversions",
+    "objectiveType": "WEB_CONVERSIONS",
+    "status": "PAUSED",
+    "billing": "CONVERSION_OPTIMIZED_BIDDING_NOT_PAY_PER_CONVERSION",
+    "bidStrategy": "AUTOMATED_CONVERSION_BIDDING",
+    "budgetMode": "CENTRAL_SEQUENTIAL_ALLOCATOR",
+    "mobileFirst": true,
+    "duplicatePreventionKey": "Resumora_Launch_Pinterest_Conversions"
+  },
+  "policy": {
+    "fundingMode": "net20",
+    "revenueAllocationPct": 20,
+    "combinedDailyTargetCad": 2,
+    "combinedMonthlyCeilingCad": 61,
+    "ownerApprovalRequired": true,
+    "autoRenew": false,
+    "autoRecharge": false,
+    "additionalPersonalFundingAllowed": false,
+    "personalFundingIsBusinessRevenue": false,
+    "promotionCode": "LAUNCH20",
+    "promotionPolicy": "active_only_while_valid"
+  },
+  "tracking": {
+    "tagIdEnv": "PINTEREST_TAG_ID",
+    "capiTokenEnv": "PINTEREST_CAPI_TOKEN",
+    "conversionEvent": "checkout",
+    "purchaseEventName": "checkout",
+    "verifiedPurchaseEvent": "PURCHASE",
+    "stripeAuthoritativeSource": "checkout-success + verified Stripe webhook",
+    "destination": "https://resumora.net/pricing?utm_source=pinterest&utm_medium=paid&utm_campaign=launch_first20&utm_content=pinterest_en",
+    "utm": {
+      "utm_source": "pinterest",
+      "utm_medium": "paid",
+      "utm_campaign": "launch_first20"
+    },
+    "clickIdParam": "epik",
+    "purchaseDeduplicationKey": "stripe_session_id",
+    "consentAware": true,
+    "serverSideCapi": true
+  },
+  "targeting": {
+    "countries": ["CA"],
+    "languages": ["EN", "FR", "ES"],
+    "placements": ["Pinterest"],
+    "devices": ["MOBILE", "TABLET", "DESKTOP"],
+    "mobileFirst": true
+  },
+  "adGroups": [
+    {
+      "id": "pin-en",
+      "name": "Resumora_Pinterest_EN",
+      "language": "EN",
+      "status": "PAUSED",
+      "destination": "https://resumora.net/pricing?utm_source=pinterest&utm_medium=paid&utm_campaign=launch_first20&utm_content=pinterest_en",
+      "audienceThemes": [
+        "professional_resume_designs",
+        "ats_compatible_resumes",
+        "career_development",
+        "job_application_preparation"
+      ],
+      "pins": [
+        {
+          "id": "pin-en-before-after",
+          "status": "PAUSED",
+          "format": "STANDARD_IMAGE",
+          "aspectRatio": "1:1",
+          "title": "Resume before & after",
+          "description": "Professional, ATS-compatible resume tailored to the job. 20% off first 20 with LAUNCH20.",
+          "asset": {
+            "path": "public/meta-ads/before-after-en.png",
+            "publicUrl": "https://resumora.net/meta-ads/before-after-en.png",
+            "width": 1080,
+            "height": 1080
+          },
+          "destination": "https://resumora.net/pricing?utm_source=pinterest&utm_medium=paid&utm_campaign=launch_first20&utm_content=pinterest_pin_en_image"
+        },
+        {
+          "id": "pin-en-video",
+          "status": "PAUSED",
+          "format": "VIDEO",
+          "aspectRatio": "9:16",
+          "title": "Tailor your resume in 3 steps",
+          "description": "ATS-safe resume tailoring in EN/FR/ES. One-time pricing, secure Stripe checkout.",
+          "asset": {
+            "path": "public/reels/tailor-en.mp4",
+            "publicUrl": "https://resumora.net/reels/tailor-en.mp4",
+            "width": 1080,
+            "height": 1920
+          },
+          "destination": "https://resumora.net/pricing?utm_source=pinterest&utm_medium=paid&utm_campaign=launch_first20&utm_content=pinterest_pin_en_video"
+        }
+      ]
+    },
+    {
+      "id": "pin-fr",
+      "name": "Resumora_Pinterest_FR",
+      "language": "FR",
+      "status": "PAUSED",
+      "destination": "https://resumora.net/pricing?utm_source=pinterest&utm_medium=paid&utm_campaign=launch_first20&utm_content=pinterest_fr",
+      "audienceThemes": [
+        "cv_professionnel",
+        "cv_compatible_ats",
+        "developpement_carriere",
+        "preparation_candidature"
+      ],
+      "pins": [
+        {
+          "id": "pin-fr-before-after",
+          "status": "PAUSED",
+          "format": "STANDARD_IMAGE",
+          "aspectRatio": "1:1",
+          "title": "CV avant & après",
+          "description": "CV professionnel compatible ATS, adapté à l'offre. -20 % pour les 20 premiers avec LAUNCH20.",
+          "asset": {
+            "path": "public/meta-ads/before-after-fr.png",
+            "publicUrl": "https://resumora.net/meta-ads/before-after-fr.png",
+            "width": 1080,
+            "height": 1080
+          },
+          "destination": "https://resumora.net/pricing?utm_source=pinterest&utm_medium=paid&utm_campaign=launch_first20&utm_content=pinterest_pin_fr_image"
+        },
+        {
+          "id": "pin-fr-video",
+          "status": "PAUSED",
+          "format": "VIDEO",
+          "aspectRatio": "9:16",
+          "title": "Adaptez votre CV en 3 étapes",
+          "description": "CV compatible ATS en FR/EN/ES. Paiement unique, paiement sécurisé Stripe.",
+          "asset": {
+            "path": "public/reels/tailor-fr.mp4",
+            "publicUrl": "https://resumora.net/reels/tailor-fr.mp4",
+            "width": 1080,
+            "height": 1920
+          },
+          "destination": "https://resumora.net/pricing?utm_source=pinterest&utm_medium=paid&utm_campaign=launch_first20&utm_content=pinterest_pin_fr_video"
+        }
+      ]
+    },
+    {
+      "id": "pin-es",
+      "name": "Resumora_Pinterest_ES",
+      "language": "ES",
+      "status": "PAUSED",
+      "destination": "https://resumora.net/pricing?utm_source=pinterest&utm_medium=paid&utm_campaign=launch_first20&utm_content=pinterest_es",
+      "audienceThemes": [
+        "curriculum_profesional",
+        "curriculum_compatible_ats",
+        "desarrollo_profesional",
+        "preparacion_postulacion"
+      ],
+      "pins": [
+        {
+          "id": "pin-es-before-after",
+          "status": "PAUSED",
+          "format": "STANDARD_IMAGE",
+          "aspectRatio": "1:1",
+          "title": "CV antes y después",
+          "description": "CV profesional compatible con ATS, adaptado a la oferta. -20 % para los primeros 20 con LAUNCH20.",
+          "asset": {
+            "path": "public/meta-ads/before-after-es.png",
+            "publicUrl": "https://resumora.net/meta-ads/before-after-es.png",
+            "width": 1080,
+            "height": 1080
+          },
+          "destination": "https://resumora.net/pricing?utm_source=pinterest&utm_medium=paid&utm_campaign=launch_first20&utm_content=pinterest_pin_es_image"
+        },
+        {
+          "id": "pin-es-video",
+          "status": "PAUSED",
+          "format": "VIDEO",
+          "aspectRatio": "9:16",
+          "title": "Adapta tu CV en 3 pasos",
+          "description": "CV compatible con ATS en ES/EN/FR. Pago único, pago seguro con Stripe.",
+          "asset": {
+            "path": "public/reels/tailor-es.mp4",
+            "publicUrl": "https://resumora.net/reels/tailor-es.mp4",
+            "width": 1080,
+            "height": 1920
+          },
+          "destination": "https://resumora.net/pricing?utm_source=pinterest&utm_medium=paid&utm_campaign=launch_first20&utm_content=pinterest_pin_es_video"
+        }
+      ]
+    }
+  ]
+}

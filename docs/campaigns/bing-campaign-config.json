@@ -1,0 +1,226 @@
+{
+  "version": 1,
+  "platform": "microsoft_bing_ads",
+  "account": {
+    "businessName": "Resumora",
+    "website": "https://resumora.net",
+    "currency": "CAD",
+    "geo": "CA",
+    "campaignName": "Resumora_Launch_Bing_Search",
+    "campaignType": "Search",
+    "status": "PAUSED",
+    "objective": "PURCHASE_CONVERSIONS",
+    "billing": "CONVERSION_OPTIMIZED_BIDDING_NOT_PAY_PER_CONVERSION",
+    "bidStrategy": "TARGET_CPA",
+    "dailyBudgetMode": "CENTRAL_SEQUENTIAL_ALLOCATOR",
+    "sharedBudget": true,
+    "mobileFirst": true,
+    "duplicatePreventionKey": "Resumora_Launch_Bing_Search"
+  },
+  "policy": {
+    "fundingMode": "net20",
+    "revenueAllocationPct": 20,
+    "combinedDailyTargetCad": 2,
+    "combinedMonthlyCeilingCad": 61,
+    "ownerApprovalRequired": true,
+    "autoRenew": false,
+    "autoRecharge": false,
+    "additionalPersonalFundingAllowed": false,
+    "personalFundingIsBusinessRevenue": false,
+    "promotionCode": "LAUNCH20",
+    "promotionPolicy": "active_only_while_valid"
+  },
+  "tracking": {
+    "uetTagEnv": "BING_UET_TAG_ID",
+    "conversionGoalName": "Resumora Purchase",
+    "conversionGoalType": "EVENT",
+    "conversionEvent": "purchase",
+    "stripeAuthoritativeSource": "checkout-success + verified Stripe webhook",
+    "destination": "https://resumora.net/pricing?utm_source=bing&utm_medium=cpc&utm_campaign=launch_first20&utm_content=bing_en",
+    "utm": {
+      "utm_source": "bing",
+      "utm_medium": "cpc",
+      "utm_campaign": "launch_first20"
+    },
+    "autoTagging": "msclkid",
+    "purchaseDeduplicationKey": "stripe_session_id",
+    "consentAware": true
+  },
+  "targeting": {
+    "countries": ["CA"],
+    "languages": ["EN", "FR", "ES"],
+    "languageCodes": ["English", "French", "Spanish"],
+    "network": "Search",
+    "devices": ["Mobile", "Desktop", "Tablet"],
+    "mobileBidAdjustmentPct": 15
+  },
+  "sharedNegativeKeywords": [
+    "free",
+    "gratuit",
+    "gratuite",
+    "gratis",
+    "template",
+    "templates",
+    "modele",
+    "modèle",
+    "plantilla",
+    "modelo",
+    "examples",
+    "example",
+    "exemple",
+    "ejemplo",
+    "jobs",
+    "salary",
+    "salaire",
+    "sueldo",
+    "download",
+    "telecharger",
+    "télécharger",
+    "descargar",
+    "crack",
+    "internship",
+    "government",
+    "reddit",
+    "pdf",
+    "indeed",
+    "glassdoor",
+    "course",
+    "cours",
+    "curso"
+  ],
+  "adGroups": [
+    {
+      "id": "bing-en",
+      "name": "Resumora_Bing_EN",
+      "language": "EN",
+      "status": "PAUSED",
+      "destination": "https://resumora.net/pricing?utm_source=bing&utm_medium=cpc&utm_campaign=launch_first20&utm_content=bing_en",
+      "keywords": [
+        { "text": "resumora", "matchType": "EXACT" },
+        { "text": "resumora.net", "matchType": "EXACT" },
+        { "text": "ai resume tailor", "matchType": "PHRASE" },
+        { "text": "tailor resume to job description", "matchType": "PHRASE" },
+        { "text": "ats resume checker", "matchType": "PHRASE" },
+        { "text": "resume tailoring tool", "matchType": "PHRASE" },
+        { "text": "resume optimization service", "matchType": "PHRASE" },
+        { "text": "ats friendly resume builder", "matchType": "PHRASE" },
+        { "text": "job application resume tool", "matchType": "PHRASE" }
+      ],
+      "negativeKeywords": [
+        "free",
+        "template",
+        "jobs",
+        "salary",
+        "download",
+        "course",
+        "indeed",
+        "glassdoor"
+      ],
+      "headlines": [
+        "Tailor Your Resume to Any Job",
+        "ATS-Safe Resume Tailoring",
+        "Fix Copy-Paste Resumes",
+        "Resume Tailoring Tool",
+        "Match the Job Description",
+        "EN · FR · ES Resumes",
+        "20% Off First 20 — LAUNCH20",
+        "Try Resumora Today",
+        "One-Time Pricing",
+        "Secure Stripe Checkout"
+      ],
+      "descriptions": [
+        "Tailor your resume to the job in 3 steps. ATS-safe. 20% off first 20 — LAUNCH20.",
+        "Stop copy-pasting the job posting. Resumora aligns your resume honestly.",
+        "One-time pricing, no subscription. Secure checkout via Stripe.",
+        "EN/FR/ES tailored resumes for job seekers in Canada."
+      ],
+      "finalUrl": "https://resumora.net/pricing?utm_source=bing&utm_medium=cpc&utm_campaign=launch_first20&utm_content=bing_en"
+    },
+    {
+      "id": "bing-fr",
+      "name": "Resumora_Bing_FR",
+      "language": "FR",
+      "status": "PAUSED",
+      "destination": "https://resumora.net/pricing?utm_source=bing&utm_medium=cpc&utm_campaign=launch_first20&utm_content=bing_fr",
+      "keywords": [
+        { "text": "resumora", "matchType": "EXACT" },
+        { "text": "adapter cv offre emploi", "matchType": "PHRASE" },
+        { "text": "cv ats ia", "matchType": "PHRASE" },
+        { "text": "optimiser cv offre emploi", "matchType": "PHRASE" },
+        { "text": "logiciel cv ats", "matchType": "PHRASE" },
+        { "text": "outil cv ats", "matchType": "PHRASE" },
+        { "text": "cv compatible ats", "matchType": "PHRASE" }
+      ],
+      "negativeKeywords": [
+        "gratuit",
+        "gratuite",
+        "modèle",
+        "modele",
+        "emploi",
+        "salaire",
+        "télécharger",
+        "cours"
+      ],
+      "headlines": [
+        "Adaptez votre CV à l'offre",
+        "CV compatible ATS",
+        "Ne copiez plus l'offre",
+        "Outil d'adaptation CV",
+        "-20 % pour les 20 premiers",
+        "CV en FR · EN · ES",
+        "Adaptez, ne copiez pas",
+        "Paiement unique",
+        "Paiement sécurisé Stripe"
+      ],
+      "descriptions": [
+        "Adaptez votre CV à l'offre en 3 étapes. Compatible ATS. -20 % avec LAUNCH20.",
+        "Ne copiez plus l'offre d'emploi. Resumora aligne vos points honnêtement.",
+        "Plan Pro : Basic + PDF premium. Paiement unique, sans abonnement.",
+        "Paiement sécurisé Stripe. -20 % pour les 20 premiers."
+      ],
+      "finalUrl": "https://resumora.net/pricing?utm_source=bing&utm_medium=cpc&utm_campaign=launch_first20&utm_content=bing_fr"
+    },
+    {
+      "id": "bing-es",
+      "name": "Resumora_Bing_ES",
+      "language": "ES",
+      "status": "PAUSED",
+      "destination": "https://resumora.net/pricing?utm_source=bing&utm_medium=cpc&utm_campaign=launch_first20&utm_content=bing_es",
+      "keywords": [
+        { "text": "resumora", "matchType": "EXACT" },
+        { "text": "adaptar curriculum oferta empleo", "matchType": "PHRASE" },
+        { "text": "cv ats ia", "matchType": "PHRASE" },
+        { "text": "optimizar curriculum oferta empleo", "matchType": "PHRASE" },
+        { "text": "herramienta cv ats", "matchType": "PHRASE" },
+        { "text": "curriculum compatible ats", "matchType": "PHRASE" }
+      ],
+      "negativeKeywords": [
+        "gratis",
+        "plantilla",
+        "modelo",
+        "empleo",
+        "sueldo",
+        "descargar",
+        "curso"
+      ],
+      "headlines": [
+        "Adapta tu CV a cada oferta",
+        "CV apto para ATS",
+        "Deja de copiar la oferta",
+        "Herramienta de CV ATS",
+        "-20 % para los primeros 20",
+        "CV en ES · EN · FR",
+        "Adapta, no copies",
+        "Pago único",
+        "Pago seguro con Stripe"
+      ],
+      "descriptions": [
+        "Adapta tu CV a la oferta en 3 pasos. Apto para ATS. -20 % con LAUNCH20.",
+        "Deja de copiar la oferta de empleo. Resumora alinea tus logros.",
+        "Plan Pro: Basic + PDF premium. Pago único, sin suscripción.",
+        "Pago seguro con Stripe. -20 % para los primeros 20."
+      ],
+      "finalUrl": "https://resumora.net/pricing?utm_source=bing&utm_medium=cpc&utm_campaign=launch_first20&utm_content=bing_es"
+    }
+  ]
+}
