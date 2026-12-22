@@ -130,6 +130,8 @@ type StartupFunding = {
   ownerDepositIsBusinessRevenue?: boolean;
   ownerDepositCountedInNet20?: boolean;
   additionalPersonalFundingAllowed?: boolean;
+  combinedDailyBudgetTargetCad?: number;
+  combinedMonthlyCeilingCad?: number;
   taxesAndFeesVerified?: boolean;
   taxesAndFeesCad?: number | null;
   totalCashRequiredCad?: number | null;
@@ -457,7 +459,9 @@ export default function CentralAdvertisingFundPanel({ password, ownerPassword = 
           · Additional personal funding allowed:{' '}
           {startup?.additionalPersonalFundingAllowed || fund.additionalPersonalFundingAllowed
             ? 'yes (blocked)'
-            : 'no'}
+            : 'no'}{' '}
+          · Combined daily budget target {cadText(startup?.combinedDailyBudgetTargetCad ?? 2)} ·
+          Monthly ceiling {cadText(startup?.combinedMonthlyCeilingCad ?? 61)}
         </p>
         <p className="admin-master__lead">
           Proposed max one-time deposit {cadText(startup?.proposedMaxDepositCad ?? 10)} · Authorized{' '}

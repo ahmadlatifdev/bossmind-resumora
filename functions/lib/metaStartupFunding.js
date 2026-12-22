@@ -20,6 +20,8 @@ const DEFAULT_META_STARTUP_POLICY = Object.freeze({
   autoRenew: false,
   autoRecharge: false,
   personalFundingIsBusinessRevenue: false,
+  combinedDailyBudgetTargetCad: 2,
+  combinedMonthlyCeilingCad: 61,
   minDailyBudgetCadFallback: 5,
 });
 
@@ -453,6 +455,8 @@ function evaluateStartupFunding({
     endDateRequired: true,
     personalFundingIsBusinessRevenue: false,
     countsAsBusinessRevenue: false,
+    combinedDailyBudgetTargetCad: policy.combinedDailyBudgetTargetCad,
+    combinedMonthlyCeilingCad: policy.combinedMonthlyCeilingCad,
     transitionToNet20,
     fundingSource: active ? 'STARTUP' : transitionToNet20 ? 'NET20' : 'NONE',
     nextPersonalPaymentAllowed: false,
