@@ -2,7 +2,7 @@
 $ErrorActionPreference = "Stop"
 $ProjectId = "key-journal-378204"
 $Bucket = "bossmind-storage-10gb"
-$Owner = "privategate777@gmail.com"
+$Owner = $env:RESUMORA_OWNER_EMAIL
 $Repo = "C:\Users\user\bossmind-resumora"
 
 $gcloud = "$env:LOCALAPPDATA\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd"

@@ -1,5 +1,5 @@
 # Deploy bossmind-resumora to Firebase Hosting + create GCS bucket
-# Run as privategate777@gmail.com after: gcloud auth login && firebase login --no-localhost
+# Run as the authorized owner Google account after: gcloud auth login && firebase login --no-localhost
 
 $ErrorActionPreference = "Stop"
 $ProjectId = "key-journal-378204"

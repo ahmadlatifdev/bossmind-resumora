@@ -23,7 +23,7 @@ permanently and EN/FR/ES reels publish without recurring token failures.
 Generate + store secrets and write the local `.env`:
 
 ```powershell
-gcloud config set account ahmadlatifzz20@gmail.com
+gcloud config set account <OWNER_EMAIL>
 node scheduler/postiz/setup-secrets.mjs
 ```
 

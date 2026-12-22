@@ -1,5 +1,5 @@
 # Deploy bossmind-resumora to Firebase Hosting + create GCS bucket
-# Run in PowerShell as privategate777@gmail.com (gcloud auth login first)
+# Run in PowerShell as the authorized owner Google account (gcloud auth login first)
 
 $ErrorActionPreference = "Stop"
 $ProjectId = "key-journal-378204"
