@@ -358,12 +358,87 @@ type CentralFundDoc = {
       created?: boolean;
       duplicatePrevented?: boolean;
       campaignId?: string | null;
+      adSetId?: string | null;
+      adSetStatus?: string | null;
+      adSetReadbackVerified?: boolean;
+      plannedAdCount?: number;
+      existingAdCount?: number;
+      assetUploads?: number;
+      allExpectedAdsPresent?: boolean;
+      allPaused?: boolean;
+      adIds?: Array<string | null>;
       status?: string;
       pausedVerified?: boolean;
       blocked?: string;
       error?: string;
     } | null;
+    pageId?: string | null;
+    pixelId?: string | null;
   };
+  metaIntegrations?: {
+    status?: string;
+    configured?: boolean;
+    blockers?: string[];
+    missingSecrets?: string[];
+    tokenPermissions?: {
+      valid?: boolean | null;
+      type?: string | null;
+      scopes?: string[];
+      adsPermissionsGranted?: boolean;
+      sufficientForOwnAccount?: boolean;
+      messagingScopes?: string[];
+      error?: string | null;
+    };
+    adAccount?: {
+      id?: string;
+      accountId?: string;
+      name?: string;
+      currency?: string;
+      accountStatus?: number | string | null;
+      minDailyBudget?: number | null;
+    } | null;
+    websiteDataset?: {
+      id?: string | null;
+      name?: string;
+      action?: string;
+      configured?: boolean;
+      recoveredExisting?: boolean;
+      duplicatePrevented?: boolean;
+    };
+    capi?: { configured?: boolean; datasetId?: string | null; tokenConfigured?: boolean };
+    pages?: Array<{
+      id?: string;
+      name?: string;
+      instagramBusinessAccount?: { id?: string; username?: string | null } | null;
+      connectedWhatsAppBusinessAccount?: { id?: string; name?: string | null } | null;
+    }>;
+    whatsapp?: {
+      configured?: boolean;
+      connected?: boolean;
+      verified?: boolean;
+      blocked?: string | null;
+      businessAccount?: {
+        id?: string;
+        name?: string;
+        accountReviewStatus?: string | null;
+      } | null;
+      phoneNumbers?: Array<{
+        id?: string;
+        verifiedName?: string | null;
+        codeVerificationStatus?: string | null;
+        displayPhoneNumber?: string | null;
+      }>;
+      error?: string | null;
+    };
+    threads?: {
+      configured?: boolean;
+      connected?: boolean;
+      verified?: boolean;
+      blocked?: string | null;
+      profile?: { id?: string; username?: string | null } | null;
+      error?: string | null;
+    };
+  } | null;
   proposedAllocationSimulation?: {
     enabled?: boolean;
     approved?: boolean;
@@ -468,6 +543,7 @@ export default function CentralAdvertisingFundPanel({ password, ownerPassword = 
   const pinterestEligibility = central?.pinterestEligibility || null;
   const bingSync = central?.bingSync || null;
   const pinterestSync = central?.pinterestSync || null;
+  const metaIntegrations = central?.metaIntegrations || null;
   const platforms = central?.platforms || [];
   const startup = central?.startupFunding || null;
   const metaEligibility = central?.metaEligibility || null;
@@ -802,13 +878,19 @@ export default function CentralAdvertisingFundPanel({ password, ownerPassword = 
           {central?.metaCampaign?.conversionEvent || 'PURCHASE'} · Geo{' '}
           {central?.metaCampaign?.geo || 'CA'} · Languages{' '}
           {(central?.metaCampaign?.languages || ['EN', 'FR', 'ES']).join('/')} · Shared budget{' '}
-          {central?.metaCampaign?.sharedBudget ? 'yes' : 'no'} · Placements Facebook+Instagram
-          Feed/Stories/Reels · Status {central?.metaCampaign?.status || 'PAUSED_PREPARED'} ·
+          {central?.metaCampaign?.sharedBudget ? 'yes' : 'no'} · Placements Facebook+Instagram+
+          Threads Feed/Stories/Reels · Status {central?.metaCampaign?.status || 'PAUSED_PREPARED'} ·
           Published: {central?.metaCampaign?.livePublish ? 'yes' : 'no'} · Live connection:{' '}
           {central?.metaSync?.connectionStatus || 'NOT_CONFIGURED'} · Submitted campaign ID:{' '}
-          {central?.metaSync?.submission?.campaignId || 'none'} · Paused submission:{' '}
+          {central?.metaSync?.submission?.campaignId || 'none'} · Ad set ID:{' '}
+          {central?.metaSync?.submission?.adSetId || 'none'} · Paused ads:{' '}
+          {central?.metaSync?.submission?.allPaused
+            ? `${central.metaSync.submission.adIds?.length || 0} verified PAUSED`
+            : `${central?.metaSync?.submission?.existingAdCount ?? 0} existing`}{' '}
+          · Paused submission:{' '}
           {central?.metaSync?.submission?.submitted
-            ? central.metaSync.submission.pausedVerified
+            ? central.metaSync.submission.pausedVerified ||
+              central.metaSync.submission.adSetReadbackVerified
               ? 'PAUSED verified'
               : central.metaSync.submission.status || 'submitted'
             : central?.metaSync?.submission?.blocked ||
@@ -822,6 +904,50 @@ export default function CentralAdvertisingFundPanel({ password, ownerPassword = 
             ? ` · Expires ${central.metaSync.tokenHealth.expiresAt}`
             : ''}
         </p>
+      </div>
+
+      <div style={{ marginTop: 14 }}>
+        <h3>Meta integration readiness — Pages, dataset/Pixel, CAPI, WhatsApp, Threads</h3>
+        <p className="admin-master__lead">
+          Integration status: {metaIntegrations?.status || 'BLOCKED'} · Token valid:{' '}
+          {metaIntegrations?.tokenPermissions?.valid ? 'yes' : 'no'} · ads_management/ads_read:{' '}
+          {metaIntegrations?.tokenPermissions?.adsPermissionsGranted ? 'granted' : 'missing'} ·
+          Sufficient for own ad account:{' '}
+          {metaIntegrations?.tokenPermissions?.sufficientForOwnAccount ? 'yes' : 'no'} · Token
+          scopes: {(metaIntegrations?.tokenPermissions?.scopes || []).join(', ') || 'none'} · Ad
+          account: {metaIntegrations?.adAccount?.accountId || 'unverified'}
+          {metaIntegrations?.adAccount?.currency
+            ? ` (${metaIntegrations.adAccount.currency})`
+            : ''}{' '}
+          · Website dataset: {metaIntegrations?.websiteDataset?.id || 'missing'} (
+          {metaIntegrations?.websiteDataset?.action || 'blocked'}
+          {metaIntegrations?.websiteDataset?.duplicatePrevented ? ', duplicate-safe' : ''}) · CAPI:{' '}
+          {metaIntegrations?.capi?.configured ? 'configured' : 'not configured'} · Pages:{' '}
+          {(metaIntegrations?.pages || []).map((p) => p.name || p.id).join(', ') || 'none'} ·
+          Instagram linked:{' '}
+          {(metaIntegrations?.pages || []).some((p) => p.instagramBusinessAccount) ? 'yes' : 'no'} ·
+          WhatsApp:{' '}
+          {metaIntegrations?.whatsapp?.verified
+            ? `verified (${metaIntegrations.whatsapp.phoneNumbers?.length || 0} phone)`
+            : metaIntegrations?.whatsapp?.blocked || 'not verified'}{' '}
+          {metaIntegrations?.whatsapp?.businessAccount?.accountReviewStatus
+            ? `· WABA review ${metaIntegrations.whatsapp.businessAccount.accountReviewStatus}`
+            : ''}{' '}
+          · Threads:{' '}
+          {metaIntegrations?.threads?.connected
+            ? `connected @${metaIntegrations.threads.profile?.username || metaIntegrations.threads.profile?.id}`
+            : metaIntegrations?.threads?.blocked || 'not connected'}
+        </p>
+        {metaIntegrations?.missingSecrets?.length ? (
+          <p className="admin-master__lead">
+            Missing secrets: {metaIntegrations.missingSecrets.join(', ')}
+          </p>
+        ) : null}
+        {metaIntegrations?.blockers?.length ? (
+          <p className="admin-master__lead">
+            Meta integration blockers: {metaIntegrations.blockers.join('; ')}
+          </p>
+        ) : null}
       </div>
 
       <div style={{ marginTop: 14 }}>

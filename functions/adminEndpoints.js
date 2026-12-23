@@ -69,6 +69,14 @@ const {
   CENTRAL_DOC,
 } = require('./lib/advertisingFund');
 const { forwardVerifiedPurchaseToMetaCapi } = require('./lib/metaCapi');
+const {
+  ensureWebsiteDataset,
+  getMetaIntegrationConfig,
+  verifyWhatsAppMessaging,
+  verifyThreadsAccount,
+  discoverMetaIntegrations,
+} = require('./lib/metaIntegrations');
+const { resolveSecretsIntoEnv } = require('./lib/runtimeSecrets');
 
 const geminiApiKey = defineSecret('GEMINI_API_KEY');
 const adminRefundPassword = defineSecret('ADMIN_REFUND_PASSWORD');
@@ -998,12 +1006,13 @@ function registerAdminEndpoints(exportsObj) {
         }
         if (
           body.metaPixelConfigured !== true ||
+          body.metaCapiConfigured !== true ||
           body.purchaseTrackingVerified !== true ||
           body.metaConversionTrackingVerified !== true
         ) {
           res.status(400).json({
             error:
-              'metaPixelConfigured, purchaseTrackingVerified and metaConversionTrackingVerified must all be true after live verification',
+              'metaPixelConfigured, metaCapiConfigured, purchaseTrackingVerified and metaConversionTrackingVerified must all be true after live verification',
           });
           return;
         }
@@ -1013,8 +1022,11 @@ function registerAdminEndpoints(exportsObj) {
           .set(
             {
               metaPixelConfigured: true,
+              metaCapiConfigured: true,
               purchaseTrackingVerified: true,
               metaConversionTrackingVerified: true,
+              ...(body.pixelId ? { pixelId: String(body.pixelId).replace(/\D/g, '') } : {}),
+              ...(body.datasetId ? { datasetId: String(body.datasetId).replace(/\D/g, '') } : {}),
               trackingVerifiedAt: new Date(nowMs).toISOString(),
               updatedAtIso: new Date(nowMs).toISOString(),
               updatedBy: 'owner',
@@ -1023,9 +1035,124 @@ function registerAdminEndpoints(exportsObj) {
           );
         result = {
           metaPixelConfigured: true,
+          metaCapiConfigured: true,
           purchaseTrackingVerified: true,
           metaConversionTrackingVerified: true,
         };
+      } else if (action === 'ensure_meta_dataset') {
+        const nowMs = Date.now();
+        if (body.confirm !== true) {
+          res.status(400).json({ error: 'confirm:true is required to ensure the website dataset' });
+          return;
+        }
+        const resolved = await resolveSecretsIntoEnv(process.env, [
+          'META_ADS_ACCESS_TOKEN',
+          'META_AD_ACCOUNT_ID',
+          'META_PIXEL_ID',
+          'META_DATASET_ID',
+          'META_APP_ID',
+          'META_APP_SECRET',
+        ]);
+        const cfg = getMetaIntegrationConfig(resolved.env);
+        const dataset = await ensureWebsiteDataset({ config: cfg, allowCreate: true });
+        if (dataset.ok && dataset.datasetId) {
+          await db
+            .collection('ads_guardrails')
+            .doc('meta_ads_accounting')
+            .set(
+              {
+                pixelId: String(dataset.datasetId),
+                datasetId: String(dataset.datasetId),
+                websiteDatasetName: dataset.datasetName || 'Resumora Website',
+                metaPixelConfigured: true,
+                datasetReconciledAt: new Date(nowMs).toISOString(),
+                updatedAtIso: new Date(nowMs).toISOString(),
+                updatedBy: 'owner',
+              },
+              { merge: true }
+            );
+        }
+        result = {
+          ...dataset,
+          secretsResolved: resolved.resolved,
+        };
+      } else if (action === 'verify_whatsapp_messaging') {
+        const nowMs = Date.now();
+        const resolved = await resolveSecretsIntoEnv(process.env, [
+          'WHATSAPP_BUSINESS_ACCOUNT_ID',
+          'WHATSAPP_ACCESS_TOKEN',
+          'META_APP_ID',
+          'META_APP_SECRET',
+        ]);
+        const cfg = getMetaIntegrationConfig(resolved.env);
+        const whatsapp = await verifyWhatsAppMessaging(cfg);
+        await db
+          .collection('ads_guardrails')
+          .doc('meta_integration_state')
+          .set(
+            {
+              whatsapp,
+              whatsappCheckedAt: new Date(nowMs).toISOString(),
+              updatedAtIso: new Date(nowMs).toISOString(),
+              updatedBy: 'owner',
+            },
+            { merge: true }
+          );
+        result = { ...whatsapp, secretsResolved: resolved.resolved };
+      } else if (action === 'verify_threads_account') {
+        const nowMs = Date.now();
+        const resolved = await resolveSecretsIntoEnv(process.env, [
+          'THREADS_ACCESS_TOKEN',
+          'THREADS_USER_ID',
+        ]);
+        const cfg = getMetaIntegrationConfig(resolved.env);
+        const threads = await verifyThreadsAccount(cfg);
+        await db
+          .collection('ads_guardrails')
+          .doc('meta_integration_state')
+          .set(
+            {
+              threads,
+              threadsCheckedAt: new Date(nowMs).toISOString(),
+              updatedAtIso: new Date(nowMs).toISOString(),
+              updatedBy: 'owner',
+            },
+            { merge: true }
+          );
+        result = { ...threads, secretsResolved: resolved.resolved };
+      } else if (action === 'refresh_meta_integrations') {
+        const nowMs = Date.now();
+        const resolved = await resolveSecretsIntoEnv(process.env, [
+          'META_ADS_ACCESS_TOKEN',
+          'META_AD_ACCOUNT_ID',
+          'META_PIXEL_ID',
+          'META_DATASET_ID',
+          'META_CAPI_TOKEN',
+          'META_APP_ID',
+          'META_APP_SECRET',
+          'META_PAGE_ID',
+          'FACEBOOK_PAGE_ID',
+          'META_BUSINESS_ID',
+          'META_GRAPH_API_VERSION',
+          'WHATSAPP_BUSINESS_ACCOUNT_ID',
+          'WHATSAPP_ACCESS_TOKEN',
+          'WHATSAPP_VERIFY_TOKEN',
+          'THREADS_ACCESS_TOKEN',
+          'THREADS_USER_ID',
+        ]);
+        const integrations = await discoverMetaIntegrations({ env: resolved.env, nowMs });
+        await db
+          .collection('ads_guardrails')
+          .doc('meta_integration_state')
+          .set(
+            {
+              ...integrations,
+              updatedAtIso: new Date(nowMs).toISOString(),
+              updatedBy: 'owner',
+            },
+            { merge: true }
+          );
+        result = { ...integrations, secretsResolved: resolved.resolved };
       } else if (action === 'revoke_meta_launch_approval') {
         const nowMs = Date.now();
         await db
@@ -2715,7 +2842,18 @@ function registerAdminEndpoints(exportsObj) {
         await verifyAndRecordGooglePause({ db });
         if (sessionId) {
           try {
-            await forwardVerifiedPurchaseToMetaCapi({ db, sessionId });
+            const resolvedCapi = await resolveSecretsIntoEnv(process.env, [
+              'META_CAPI_TOKEN',
+              'META_PIXEL_ID',
+              'META_DATASET_ID',
+              'META_GRAPH_API_VERSION',
+              'META_CAPI_TEST_EVENT_CODE',
+            ]);
+            await forwardVerifiedPurchaseToMetaCapi({
+              db,
+              sessionId,
+              env: resolvedCapi.env,
+            });
           } catch {
             /* best effort; consent + configuration required inside helper */
           }

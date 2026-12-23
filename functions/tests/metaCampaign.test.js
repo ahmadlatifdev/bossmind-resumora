@@ -107,7 +107,13 @@ test('Meta offline plan remains PAUSED with shared campaign budget and Purchase 
   assert.equal(plan.adsetPayload.optimization_goal, 'OFFSITE_CONVERSIONS');
   assert.equal(plan.adsetPayload.billing_event, 'IMPRESSIONS');
   assert.equal(plan.adsetPayload.targeting.geo_locations.countries[0], 'CA');
-  assert.deepEqual(plan.adsetPayload.targeting.publisher_platforms, ['facebook', 'instagram']);
+  assert.deepEqual(plan.adsetPayload.targeting.publisher_platforms, [
+    'facebook',
+    'instagram',
+    'threads',
+  ]);
+  assert.deepEqual(plan.adsetPayload.targeting.threads_positions, ['feed']);
+  assert.equal(plan.adsetPayload.targeting.targeting_automation.advantage_audience, 1);
   assert.equal(plan.adsetPayload.daily_budget, undefined);
   assert.equal(plan.adsetPayload.lifetime_budget, undefined);
   assert.equal(plan.creatives.length, 3);

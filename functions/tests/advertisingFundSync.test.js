@@ -190,10 +190,16 @@ test('central sync reports startup funding, proposed allocation simulation, PFC 
   assert.equal(centralDoc.metaEligibility.independentOfGoogleAdsOAuth, true);
   assert.equal(centralDoc.metaEligibility.googleAdsOAuthRequired, false);
   assert.ok(centralDoc.metaEligibility.blockers.includes('meta_ads_credentials_missing'));
+  assert.ok(centralDoc.metaEligibility.blockers.includes('meta_capi_not_configured'));
   assert.equal(
     centralDoc.metaEligibility.blockers.some((b) => /google/i.test(b)),
     false
   );
+  assert.ok(centralDoc.metaCampaign.platforms.includes('threads'));
+  assert.ok(centralDoc.metaIntegrations);
+  assert.equal(centralDoc.metaIntegrations.status, 'BLOCKED');
+  assert.ok(centralDoc.metaIntegrations.blockers.includes('meta_ads_credentials_missing'));
+  assert.ok(centralDoc.metaIntegrations.missingSecrets.includes('META_ADS_ACCESS_TOKEN'));
   assert.equal(meta.conversionVerified, false);
   assert.ok(db.store.has('ads_guardrails/meta_ads_live_state'));
 

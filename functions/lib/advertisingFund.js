@@ -41,7 +41,8 @@ const { evaluateCampaignOperatingRule } = require('./advertisingOperations');
 const { evaluateMetaEligibility } = require('./metaEligibility');
 const { assessGoogleDisplayPfcEligibility } = require('./googleDisplayPfc');
 const { resolveSecretsIntoEnv } = require('./runtimeSecrets');
-const { submitPausedMetaCampaign } = require('./metaAdsSubmission');
+const { submitPausedMetaCampaign, submitPausedMetaHierarchy } = require('./metaAdsSubmission');
+const { discoverMetaIntegrations } = require('./metaIntegrations');
 const {
   getDefaultBingCampaignConfig,
   buildBingCampaignPlan,
@@ -162,22 +163,29 @@ function conversionTrackingVerified(env = process.env, accounting = {}) {
  * Requires a configured Meta Pixel and verified Stripe purchase tracking.
  */
 function metaConversionTrackingStatus(env = process.env, accounting = {}) {
-  const pixelId = String(env.VITE_META_PIXEL_ID || env.META_PIXEL_ID || '').trim();
+  const pixelId = String(
+    env.VITE_META_PIXEL_ID || env.META_PIXEL_ID || env.META_DATASET_ID || ''
+  ).trim();
   const pixelConfigured = /^\d{10,20}$/.test(pixelId) || accounting.metaPixelConfigured === true;
+  const capiConfigured =
+    Boolean(String(env.META_CAPI_TOKEN || '').trim()) || accounting.metaCapiConfigured === true;
   const stripePurchaseTrackingVerified =
     accounting.purchaseTrackingVerified === true ||
     accounting.metaPurchaseTrackingVerified === true ||
     accounting.metaStripePurchaseTrackingVerified === true;
   const verified =
     accounting.metaConversionTrackingVerified === true ||
-    (pixelConfigured && stripePurchaseTrackingVerified);
+    (pixelConfigured && capiConfigured && stripePurchaseTrackingVerified);
   return {
     pixelConfigured,
+    pixelId: /^\d{10,20}$/.test(pixelId) ? pixelId : accounting.pixelId || null,
+    capiConfigured,
+    datasetId: /^\d{10,20}$/.test(pixelId) ? pixelId : accounting.datasetId || null,
     stripePurchaseTrackingVerified,
     verified,
     googleAdsOAuthRequired: false,
     source: pixelId
-      ? 'env_pixel_id'
+      ? 'env_pixel_or_dataset_id'
       : accounting.metaPixelConfigured
         ? 'accounting_pixel_flag'
         : 'missing',
@@ -991,9 +999,19 @@ async function syncCentralAdvertisingFund({
       'META_ADS_ACCESS_TOKEN',
       'META_AD_ACCOUNT_ID',
       'META_PIXEL_ID',
+      'META_DATASET_ID',
       'META_CAPI_TOKEN',
       'META_APP_ID',
       'META_APP_SECRET',
+      'META_PAGE_ID',
+      'FACEBOOK_PAGE_ID',
+      'META_BUSINESS_ID',
+      'META_GRAPH_API_VERSION',
+      'WHATSAPP_BUSINESS_ACCOUNT_ID',
+      'WHATSAPP_ACCESS_TOKEN',
+      'WHATSAPP_VERIFY_TOKEN',
+      'THREADS_ACCESS_TOKEN',
+      'THREADS_USER_ID',
       'BING_ADS_CLIENT_ID',
       'BING_ADS_CLIENT_SECRET',
       'BING_ADS_REFRESH_TOKEN',
@@ -1074,7 +1092,7 @@ async function syncCentralAdvertisingFund({
   const platforms = discoverPlatforms(effectiveEnv);
   const conversionVerified = conversionTrackingVerified(effectiveEnv, accounting);
   const metaTracking = metaConversionTrackingStatus(effectiveEnv, metaAccounting);
-  const metaConversionVerified = metaTracking.verified;
+  let metaConversionVerified = metaTracking.verified;
   const bingTracking = bingConversionTrackingStatus(effectiveEnv, bingAccounting);
   const pinterestTracking = pinterestConversionTrackingStatus(effectiveEnv, pinterestAccounting);
   let metaDiscovery = null;
@@ -1098,6 +1116,38 @@ async function syncCentralAdvertisingFund({
     } catch (err) {
       metaDiscovery = { error: safeError(err) };
     }
+  }
+
+  // Read-only Meta integration discovery (token permissions, Pages/IG,
+  // dedicated website dataset/Pixel, CAPI config, WhatsApp, Threads).
+  let metaIntegrations = null;
+  try {
+    metaIntegrations = await discoverMetaIntegrations({ env: effectiveEnv, nowMs });
+  } catch (err) {
+    metaIntegrations = {
+      checkedAt: new Date(nowMs).toISOString(),
+      configured: false,
+      status: 'BLOCKED',
+      blockers: ['meta_integration_discovery_failed'],
+      missingSecrets: [],
+      error: safeError(err),
+    };
+  }
+  if (metaIntegrations && metaIntegrations.websiteDataset && metaIntegrations.websiteDataset.id) {
+    metaTracking.pixelConfigured = true;
+    metaTracking.pixelId = metaIntegrations.websiteDataset.id;
+    metaTracking.datasetId = metaIntegrations.websiteDataset.id;
+    metaTracking.capiConfigured = Boolean(
+      metaIntegrations.capi && metaIntegrations.capi.configured
+    );
+    metaTracking.stripePurchaseTrackingVerified =
+      metaTracking.stripePurchaseTrackingVerified === true;
+    metaTracking.verified =
+      metaAccounting.metaConversionTrackingVerified === true ||
+      (metaTracking.pixelConfigured &&
+        metaTracking.capiConfigured &&
+        metaTracking.stripePurchaseTrackingVerified);
+    metaConversionVerified = metaTracking.verified;
   }
 
   let fxUsdCad = resolveFxRate({ googleLive, fxUsdCad: 0 });
@@ -1397,6 +1447,64 @@ async function syncCentralAdvertisingFund({
       blocked: 'meta_read_failed',
       error: metaLiveInput.error || null,
     };
+  }
+
+  const metaPageId = String(
+    effectiveEnv.META_PAGE_ID || effectiveEnv.FACEBOOK_PAGE_ID || ''
+  ).trim();
+  const metaPixelId = String(
+    effectiveEnv.META_DATASET_ID ||
+      effectiveEnv.META_PIXEL_ID ||
+      (metaIntegrations && metaIntegrations.websiteDataset && metaIntegrations.websiteDataset.id) ||
+      ''
+  ).trim();
+  if (
+    metaConfig.configured &&
+    metaLiveInput &&
+    metaLiveInput.connected &&
+    metaAccountReadyForPausedSubmission &&
+    metaConversionVerified &&
+    /^\d{10,20}$/.test(metaPixelId) &&
+    /^\d{5,20}$/.test(metaPageId) &&
+    metaSubmission &&
+    metaSubmission.campaignId &&
+    typeof submitPausedMetaHierarchy === 'function'
+  ) {
+    try {
+      const hierarchyResult = await submitPausedMetaHierarchy({
+        config: metaConfig,
+        client: metaClient,
+        allowCreate: true,
+        accountVerified: true,
+        trackingVerified: true,
+        pageId: metaPageId,
+        pixelId: metaPixelId,
+        promo: promoStatusSnapshot,
+        nowMs,
+      });
+      metaSubmission = {
+        ...metaSubmission,
+        ...hierarchyResult,
+        campaign: metaSubmission.campaign || metaLiveInput.campaign || null,
+      };
+      if (hierarchyResult.campaignId && (!metaLiveInput.campaign || !metaLiveInput.campaignFound)) {
+        metaLiveInput = {
+          ...metaLiveInput,
+          campaignFound: true,
+          campaign: metaSubmission.campaign || {
+            id: hierarchyResult.campaignId,
+            name: META_CAMPAIGN_NAME,
+            status: 'PAUSED',
+          },
+          matches: 1,
+        };
+      }
+    } catch (err) {
+      metaSubmission = {
+        ...metaSubmission,
+        hierarchyError: safeError(err),
+      };
+    }
   }
 
   const provisionalFund = computeCentralFund({
@@ -2038,6 +2146,9 @@ async function syncCentralAdvertisingFund({
       tokenMetadata: metaTokenMetadata,
       tokenHealth: metaTokenHealth,
       accounting: metaAccounting,
+      integrations: metaIntegrations,
+      pageId: metaPageId || null,
+      pixelId: metaPixelId || null,
     },
     metaCampaign: {
       campaignName: META_CAMPAIGN_NAME,
@@ -2046,7 +2157,7 @@ async function syncCentralAdvertisingFund({
       optimizationGoal: META_OPTIMIZATION_GOAL,
       geo: 'CA',
       languages: ['EN', 'FR', 'ES'],
-      platforms: ['facebook', 'instagram'],
+      platforms: ['facebook', 'instagram', 'threads'],
       placements: META_PLACEMENTS,
       sharedBudget: true,
       status: 'PAUSED_PREPARED',
@@ -2056,6 +2167,7 @@ async function syncCentralAdvertisingFund({
     },
     startupFunding,
     metaEligibility,
+    metaIntegrations,
     growthStrategy: {
       strategy: 'sequential_single_platform',
       platformPriority: ['bing_ads', 'meta_ads', 'pinterest_ads'],
@@ -2175,6 +2287,7 @@ async function syncCentralAdvertisingFund({
     holdReleaseEvaluation: releaseEval,
     startupFunding,
     metaEligibility,
+    metaIntegrations,
     bingEligibility,
     pinterestEligibility,
     sequentialAllocation,

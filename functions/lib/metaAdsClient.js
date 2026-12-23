@@ -553,6 +553,188 @@ async function mutateCampaignBudget(
   return graphPost(config, campaignId, body, fetchImpl);
 }
 
+function normalizeAdSetRow(row) {
+  const r = row && typeof row === 'object' ? row : {};
+  return {
+    id: String(r.id || ''),
+    name: String(r.name || ''),
+    campaignId: r.campaign_id ? String(r.campaign_id) : '',
+    status: String(r.status || 'UNKNOWN').toUpperCase(),
+    effectiveStatus: String(r.effective_status || 'UNKNOWN').toUpperCase(),
+    optimizationGoal: r.optimization_goal || null,
+    billingEvent: r.billing_event || null,
+    destinationType: r.destination_type || null,
+    promotedObject: r.promoted_object || null,
+    targeting: r.targeting || null,
+    dailyBudget: minorToAmount(r.daily_budget),
+    lifetimeBudget: minorToAmount(r.lifetime_budget),
+    startTime: r.start_time || null,
+    endTime: r.end_time || null,
+  };
+}
+
+function normalizeAdRow(row) {
+  const r = row && typeof row === 'object' ? row : {};
+  const creative = r.creative && typeof r.creative === 'object' ? r.creative : null;
+  return {
+    id: String(r.id || ''),
+    name: String(r.name || ''),
+    adSetId: r.adset_id ? String(r.adset_id) : '',
+    campaignId: r.campaign_id ? String(r.campaign_id) : '',
+    status: String(r.status || 'UNKNOWN').toUpperCase(),
+    effectiveStatus: String(r.effective_status || 'UNKNOWN').toUpperCase(),
+    creativeId: creative && creative.id ? String(creative.id) : null,
+  };
+}
+
+async function readAdSets(config, campaignId, fetchImpl = fetch) {
+  if (!campaignId) throw new Error('Meta campaignId required');
+  const data = await graphGet(
+    config,
+    `${campaignId}/adsets`,
+    {
+      fields:
+        'id,name,campaign_id,status,effective_status,optimization_goal,billing_event,destination_type,promoted_object,targeting,daily_budget,lifetime_budget,start_time,end_time',
+      limit: 200,
+    },
+    fetchImpl
+  );
+  const rows = Array.isArray(data.data) ? data.data : [];
+  return rows.map(normalizeAdSetRow).filter((a) => a.id);
+}
+
+async function readAds(config, adSetId, fetchImpl = fetch) {
+  if (!adSetId) throw new Error('Meta adSetId required');
+  const data = await graphGet(
+    config,
+    `${adSetId}/ads`,
+    {
+      fields: 'id,name,adset_id,campaign_id,status,effective_status,creative{id,name}',
+      limit: 200,
+    },
+    fetchImpl
+  );
+  const rows = Array.isArray(data.data) ? data.data : [];
+  return rows.map(normalizeAdRow).filter((a) => a.id);
+}
+
+async function uploadAdImage(config, { url, name = 'resumora-creative' } = {}, fetchImpl = fetch) {
+  if (!config || !config.configured) throw new Error('Meta Ads API credentials not configured');
+  if (!String(url || '').startsWith('https://')) throw new Error('Meta ad image URL required');
+  const res = await fetchImpl(url, { method: 'GET' });
+  if (!res || !res.ok)
+    throw new Error(`Meta ad image download failed HTTP ${res ? res.status : 0}`);
+  const buffer = Buffer.from(await res.arrayBuffer());
+  if (!buffer.length) throw new Error('Meta ad image download empty');
+  const base64 = buffer.toString('base64');
+  const data = await graphPost(
+    config,
+    `${config.adAccountPath}/adimages`,
+    { bytes: base64, name },
+    fetchImpl
+  );
+  const images = data.images || (data.data && data.data.images) || {};
+  const first = Object.values(images)[0] || {};
+  const hash = String(first.hash || first.image_hash || data.hash || data.id || '');
+  if (!hash) throw new Error('Meta ad image upload returned no hash');
+  return { hash, url: first.url || null, name };
+}
+
+async function uploadAdVideo(config, { url, name = 'resumora-video' } = {}, fetchImpl = fetch) {
+  if (!config || !config.configured) throw new Error('Meta Ads API credentials not configured');
+  if (!String(url || '').startsWith('https://')) throw new Error('Meta ad video URL required');
+  const data = await graphPost(
+    config,
+    `${config.adAccountPath}/advideos`,
+    { file_url: url, name },
+    fetchImpl
+  );
+  const id = String(data.id || (data.data && data.data.id) || '');
+  if (!id) throw new Error('Meta ad video upload returned no id');
+  return { id, name };
+}
+
+async function createAdSet(config, payload = {}, { fetchImpl = fetch } = {}) {
+  if (!config || !config.configured) throw new Error('Meta Ads API credentials not configured');
+  const status = String(payload.status || '').toUpperCase();
+  if (status !== 'PAUSED') throw new Error('Meta ad set submission is restricted to PAUSED status');
+  if (!payload.campaign_id) throw new Error('Meta campaign_id required for ad set');
+  if (String(payload.optimization_goal || '') !== 'OFFSITE_CONVERSIONS') {
+    throw new Error('Meta ad set must optimize for OFFSITE_CONVERSIONS');
+  }
+  if (String(payload.destination_type || '') !== 'WEBSITE') {
+    throw new Error('Meta ad set destination_type must be WEBSITE');
+  }
+  const promoted = payload.promoted_object || {};
+  if (String(promoted.custom_event_type || '').toUpperCase() !== 'PURCHASE') {
+    throw new Error('Meta ad set custom_event_type must be PURCHASE');
+  }
+  if (!/^\d{10,20}$/.test(String(promoted.pixel_id || ''))) {
+    throw new Error('Meta ad set requires verified website dataset/pixel_id');
+  }
+  const body = {
+    name: String(payload.name || ''),
+    campaign_id: String(payload.campaign_id),
+    status: 'PAUSED',
+    optimization_goal: 'OFFSITE_CONVERSIONS',
+    billing_event: String(payload.billing_event || 'IMPRESSIONS'),
+    destination_type: 'WEBSITE',
+    promoted_object: {
+      pixel_id: String(promoted.pixel_id),
+      custom_event_type: 'PURCHASE',
+    },
+    targeting: payload.targeting || {},
+  };
+  if (!body.name) throw new Error('Meta ad set name required');
+  if (!body.targeting || !body.targeting.geo_locations) {
+    throw new Error('Meta ad set targeting required');
+  }
+  if (payload.start_time) body.start_time = payload.start_time;
+  if (payload.end_time) body.end_time = payload.end_time;
+  // Never send independent ad-set budgets; lifetime/daily caps stay at the
+  // shared campaign level so the CA$10 enforcement is centralized.
+  return graphPost(config, `${config.adAccountPath}/adsets`, body, fetchImpl);
+}
+
+async function createAdCreative(config, payload = {}, { fetchImpl = fetch } = {}) {
+  if (!config || !config.configured) throw new Error('Meta Ads API credentials not configured');
+  const name = String(payload.name || '').trim();
+  const spec = payload.object_story_spec || payload.objectStorySpec || null;
+  if (!name) throw new Error('Meta ad creative name required');
+  if (!spec || !spec.page_id || String(spec.page_id).includes('<')) {
+    throw new Error('Meta ad creative requires a real page_id');
+  }
+  return graphPost(
+    config,
+    `${config.adAccountPath}/adcreatives`,
+    { name, object_story_spec: spec },
+    fetchImpl
+  );
+}
+
+async function createAd(config, payload = {}, { fetchImpl = fetch } = {}) {
+  if (!config || !config.configured) throw new Error('Meta Ads API credentials not configured');
+  const status = String(payload.status || '').toUpperCase();
+  if (status !== 'PAUSED') throw new Error('Meta ad submission is restricted to PAUSED status');
+  const name = String(payload.name || '').trim();
+  const adSetId = String(payload.adset_id || payload.adSetId || '').trim();
+  const creativeId = String(payload.creative_id || payload.creativeId || '').trim();
+  if (!name) throw new Error('Meta ad name required');
+  if (!adSetId) throw new Error('Meta adset_id required');
+  if (!creativeId) throw new Error('Meta creative_id required');
+  return graphPost(
+    config,
+    `${config.adAccountPath}/ads`,
+    {
+      name,
+      adset_id: adSetId,
+      creative: { creative_id: creativeId },
+      status: 'PAUSED',
+    },
+    fetchImpl
+  );
+}
+
 module.exports = {
   DEFAULT_META_API_VERSION,
   REQUIRED_ENV,
@@ -572,4 +754,13 @@ module.exports = {
   mutateCampaignStatus,
   mutateCampaignBudget,
   normalizeCampaignRow,
+  normalizeAdSetRow,
+  normalizeAdRow,
+  readAdSets,
+  readAds,
+  uploadAdImage,
+  uploadAdVideo,
+  createAdSet,
+  createAdCreative,
+  createAd,
 };

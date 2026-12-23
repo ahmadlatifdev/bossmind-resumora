@@ -2,8 +2,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { submitPausedMetaCampaign } = require('../lib/metaAdsSubmission');
-const { getMetaAdsConfig, discoverAdAccount, createCampaign } = require('../lib/metaAdsClient');
+const { submitPausedMetaCampaign, submitPausedMetaHierarchy } = require('../lib/metaAdsSubmission');
+const metaAdsClient = require('../lib/metaAdsClient');
+const { getMetaAdsConfig, discoverAdAccount, createCampaign } = metaAdsClient;
 
 const CONFIG = {
   configured: true,
@@ -106,6 +107,160 @@ test('paused submission dry-run never creates; allowCreate creates ONLY PAUSED a
   assert.equal(createdPayloads[0].status, 'PAUSED');
   assert.equal(createdPayloads[0].name, 'Resumora_Launch_Meta_Conversions');
   assert.equal(createdPayloads[0].objective, 'OUTCOME_SALES');
+});
+
+test('full Meta hierarchy is blocked until account/tracking/page/pixel verification exists', async () => {
+  const missingTracking = await submitPausedMetaHierarchy({
+    config: CONFIG,
+    allowCreate: true,
+    accountVerified: true,
+    trackingVerified: false,
+    pageId: '111222333',
+    pixelId: '123456789012345',
+  });
+  assert.equal(missingTracking.ok, false);
+  assert.equal(missingTracking.blocked, 'meta_tracking_not_verified_for_submission');
+  const missingPage = await submitPausedMetaHierarchy({
+    config: CONFIG,
+    allowCreate: true,
+    accountVerified: true,
+    trackingVerified: true,
+    pageId: '',
+    pixelId: '123456789012345',
+  });
+  assert.equal(missingPage.blocked, 'meta_page_id_missing');
+  const missingPixel = await submitPausedMetaHierarchy({
+    config: CONFIG,
+    allowCreate: true,
+    accountVerified: true,
+    trackingVerified: true,
+    pageId: '111222333',
+    pixelId: '',
+  });
+  assert.equal(missingPixel.blocked, 'meta_pixel_id_missing');
+});
+
+test('full Meta hierarchy creates and reads back PAUSED ad set plus 9 ads; rerun prevents duplicates', async () => {
+  let campaign = null;
+  let adSet = null;
+  const ads = [];
+  let campaignsCreated = 0;
+  let adSetsCreated = 0;
+  let creativesCreated = 0;
+  let adsCreated = 0;
+  let images = 0;
+  let videos = 0;
+  const client = {
+    safeMessage: metaAdsClient.safeMessage,
+    async readCampaignState() {
+      return { found: Boolean(campaign), campaign };
+    },
+    async createCampaign(_config, payload) {
+      campaignsCreated += 1;
+      assert.equal(payload.status, 'PAUSED');
+      campaign = {
+        id: 'cmp_1',
+        name: payload.name,
+        status: 'PAUSED',
+        objective: payload.objective,
+      };
+      return { id: 'cmp_1' };
+    },
+    async readAdSets() {
+      return adSet ? [adSet] : [];
+    },
+    async createAdSet(_config, payload) {
+      adSetsCreated += 1;
+      assert.equal(payload.status, 'PAUSED');
+      adSet = {
+        id: 'adset_1',
+        name: payload.name,
+        status: 'PAUSED',
+        campaignId: payload.campaign_id,
+      };
+      return { id: 'adset_1' };
+    },
+    async readAds() {
+      return ads;
+    },
+    async uploadAdImage(_config, payload) {
+      images += 1;
+      assert.ok(String(payload.url).startsWith('https://resumora.net/'));
+      return { hash: `hash_${images}`, name: payload.name };
+    },
+    async uploadAdVideo(_config, payload) {
+      videos += 1;
+      assert.ok(String(payload.url).startsWith('https://resumora.net/'));
+      return { id: `vid_${videos}`, name: payload.name };
+    },
+    async createAdCreative(_config, payload) {
+      creativesCreated += 1;
+      assert.ok(payload.object_story_spec.page_id === '111222333');
+      assert.ok(payload.object_story_spec.link_data || payload.object_story_spec.video_data);
+      return { id: `cr_${creativesCreated}` };
+    },
+    async createAd(_config, payload) {
+      adsCreated += 1;
+      assert.equal(payload.status, 'PAUSED');
+      assert.equal(payload.adset_id, 'adset_1');
+      const row = {
+        id: `ad_${adsCreated}`,
+        name: payload.name,
+        status: 'PAUSED',
+        creativeId: payload.creative_id,
+      };
+      ads.push(row);
+      return { id: row.id };
+    },
+  };
+  const args = {
+    config: CONFIG,
+    client,
+    allowCreate: true,
+    accountVerified: true,
+    trackingVerified: true,
+    pageId: '111222333',
+    pixelId: '123456789012345',
+    promo: { active: true, times_redeemed: 0, max_redemptions: 20, coupon_valid: true },
+    nowMs: Date.parse('2026-12-22T15:00:00Z'),
+  };
+  const result = await submitPausedMetaHierarchy(args);
+  assert.equal(result.ok, true);
+  assert.equal(result.campaignId, 'cmp_1');
+  assert.equal(result.adSetId, 'adset_1');
+  assert.equal(result.adSetStatus, 'PAUSED');
+  assert.equal(result.adSetReadbackVerified, true);
+  assert.equal(result.createdAdSet, true);
+  assert.equal(result.plannedAdCount, 9);
+  assert.equal(result.adIds.length, 9);
+  assert.equal(result.ads.length, 9);
+  assert.equal(result.allExpectedAdsPresent, true);
+  assert.equal(result.allPaused, true);
+  assert.equal(result.activeAllowed, false);
+  assert.equal(campaignsCreated, 1);
+  assert.equal(adSetsCreated, 1);
+  assert.equal(creativesCreated, 9);
+  assert.equal(adsCreated, 9);
+  assert.equal(images, 6);
+  assert.equal(videos, 3);
+  assert.equal(images + videos, 9);
+  assert.equal(result.assetUploads, 9);
+  assert.ok(ads.every((a) => a.status === 'PAUSED'));
+
+  const rerun = await submitPausedMetaHierarchy(args);
+  assert.equal(rerun.ok, true);
+  assert.equal(rerun.duplicatePrevented, true);
+  assert.equal(rerun.allPaused, true);
+  assert.equal(rerun.adIds.length, 9);
+  assert.equal(campaignsCreated, 1);
+  assert.equal(adSetsCreated, 1);
+  assert.equal(creativesCreated, 9);
+  assert.equal(adsCreated, 9);
+
+  const dry = await submitPausedMetaHierarchy({ ...args, dryRun: true });
+  assert.equal(dry.ok, true);
+  assert.equal(dry.dryRun, true);
+  assert.equal(dry.wouldCreateAds.length, 0);
 });
 
 test('Meta client discovery selects only a single active ad account; createCampaign rejects ACTIVE', async () => {

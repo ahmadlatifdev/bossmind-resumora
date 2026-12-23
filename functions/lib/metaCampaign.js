@@ -23,11 +23,12 @@ const META_PROMO_LINE_RE =
 const META_PLACEMENTS = Object.freeze({
   facebook: Object.freeze(['feed', 'story', 'reels']),
   instagram: Object.freeze(['feed', 'story', 'reels']),
+  threads: Object.freeze(['feed']),
 });
 
 const META_AD_ACCOUNTS = Object.freeze({
   platform: 'meta',
-  sharedAllocationGroup: 'facebook+instagram',
+  sharedAllocationGroup: 'facebook+instagram+threads',
   facebook: Object.freeze({
     label: 'Facebook',
     placements: ['feed', 'story', 'reels'],
@@ -37,6 +38,11 @@ const META_AD_ACCOUNTS = Object.freeze({
     label: 'Instagram',
     placements: ['feed', 'story', 'reels'],
     apiPlacements: ['stream', 'story', 'reels'],
+  }),
+  threads: Object.freeze({
+    label: 'Threads',
+    placements: ['feed'],
+    apiPlacements: ['feed'],
   }),
 });
 
@@ -78,6 +84,7 @@ const DEFAULT_META_CAMPAIGN_CONFIG = Object.freeze({
       'instagram_feed',
       'instagram_story',
       'instagram_reels',
+      'threads_feed',
     ],
   },
   audience: {
@@ -99,6 +106,7 @@ const DEFAULT_META_CAMPAIGN_CONFIG = Object.freeze({
     placements: {
       facebook: ['feed', 'story', 'reels'],
       instagram: ['feed', 'story', 'reels'],
+      threads: ['feed'],
     },
     languages: ['EN', 'FR', 'ES'],
   },
@@ -263,6 +271,7 @@ function validateMetaCampaignConfig(config = DEFAULT_META_CAMPAIGN_CONFIG) {
     'instagram_feed',
     'instagram_story',
     'instagram_reels',
+    'threads_feed',
   ]) {
     if (!placements.has(required)) errors.push(`missing_placement_${required}`);
   }
@@ -273,6 +282,8 @@ function validateMetaCampaignConfig(config = DEFAULT_META_CAMPAIGN_CONFIG) {
       if (!arr.includes(pos)) errors.push(`missing_adset_${platform}_${pos}`);
     }
   }
+  const threadsArr = Array.isArray(adsetPlacements.threads) ? adsetPlacements.threads : [];
+  if (!threadsArr.includes('feed')) errors.push('missing_adset_threads_feed');
   if (config.adset?.status && String(config.adset.status).toUpperCase() !== 'PAUSED') {
     errors.push('adset_must_be_paused_offline');
   }
@@ -424,9 +435,13 @@ function buildMetaCampaignPlan(
       geo_locations: { countries: ['CA'] },
       age_min: Number(config.audience.ageMin) || 22,
       age_max: Number(config.audience.ageMax) || 54,
-      publisher_platforms: ['facebook', 'instagram'],
+      // Threads included where supported; WhatsApp remains a messaging
+      // integration and is not forced as a website-Purchase placement.
+      publisher_platforms: ['facebook', 'instagram', 'threads'],
       facebook_positions: ['feed', 'story', 'reels'],
       instagram_positions: ['stream', 'story', 'reels'],
+      threads_positions: ['feed'],
+      targeting_automation: { advantage_audience: 1 },
       locale_language_ids_note: 'EN/FR/ES creative variants with Canadian targeting',
     },
     start_time: startsAt,
@@ -526,8 +541,10 @@ function buildMetaCampaignPlan(
       conversionEvent: META_CONVERSION_EVENT,
       optimizationGoal: META_OPTIMIZATION_GOAL,
       geo: 'CA',
-      platforms: ['facebook', 'instagram'],
+      platforms: ['facebook', 'instagram', 'threads'],
       placements: META_PLACEMENTS,
+      messagingIntegrationNote:
+        'WhatsApp Business messaging remains integrated separately; website Sales/Purchase optimization stays on Facebook, Instagram and Threads eligible placements.',
       sharedBudget: true,
       status,
       livePublish: false,

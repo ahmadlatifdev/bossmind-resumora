@@ -35,7 +35,8 @@
       "facebook_reels",
       "instagram_feed",
       "instagram_story",
-      "instagram_reels"
+      "instagram_reels",
+      "threads_feed"
     ]
   },
   "audience": {
@@ -56,7 +57,8 @@
     },
     "placements": {
       "facebook": ["feed", "story", "reels"],
-      "instagram": ["feed", "story", "reels"]
+      "instagram": ["feed", "story", "reels"],
+      "threads": ["feed"]
     },
     "languages": ["EN", "FR", "ES"]
   },
