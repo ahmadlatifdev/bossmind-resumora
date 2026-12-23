@@ -18,6 +18,7 @@ const ACCOUNT = {
 };
 const TRACKING = {
   pixelConfigured: true,
+  capiConfigured: true,
   stripePurchaseTrackingVerified: true,
   verified: true,
   googleAdsOAuthRequired: false,
@@ -104,6 +105,7 @@ test('Meta blocked without Meta credentials/account/taxes/budget/pixel independe
       startupFunding: evaluateStartupFunding({ startup: {}, metaAccount: null, nowMs: NOW }),
       conversionTracking: {
         pixelConfigured: false,
+        capiConfigured: false,
         stripePurchaseTrackingVerified: false,
         verified: false,
         googleAdsOAuthRequired: false,

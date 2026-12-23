@@ -62,6 +62,7 @@ function evaluateMetaEligibility({
       startup.taxesAndFeesWithinCap === true
     ),
     metaPixelConfigured: conversionTracking.pixelConfigured === true,
+    metaCapiConfigured: conversionTracking.capiConfigured === true,
     metaVerifiedStripePurchaseTracking: conversionTracking.stripePurchaseTrackingVerified === true,
     metaConversionTrackingVerified: conversionTracking.verified === true,
     campaignPrepared: campaign.prepared === true,
@@ -125,6 +126,7 @@ function evaluateMetaEligibility({
     }
   }
   if (!checks.metaPixelConfigured) blockers.push('meta_pixel_not_configured');
+  if (!checks.metaCapiConfigured) blockers.push('meta_capi_not_configured');
   if (!checks.metaVerifiedStripePurchaseTracking) {
     blockers.push('meta_verified_stripe_purchase_tracking_unverified');
   }

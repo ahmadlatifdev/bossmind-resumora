@@ -72,6 +72,7 @@ const ATTRIBUTION_KEYS = Object.freeze([
   'gclid',
   'fbclid',
   'msclkid',
+  'marketing_consent',
 ]);
 
 /**
@@ -144,6 +145,15 @@ async function writeRevenueLedger({ eventId, eventType, session, planId, payment
   if (!session || !session.id) return;
   try {
     const attribution = resolveAttribution(session);
+    const meta = session.metadata && typeof session.metadata === 'object' ? session.metadata : {};
+    const marketingConsent =
+      meta.marketingConsent === true ||
+      String(meta.marketingConsent || '').toLowerCase() === 'true' ||
+      String(attribution.marketing_consent || '').toLowerCase() === '1' ||
+      String(attribution.marketing_consent || '').toLowerCase() === 'true';
+    const sourceUrl = String(meta.sourceUrl || '').startsWith('https://resumora.net/')
+      ? String(meta.sourceUrl).slice(0, 300)
+      : '';
     const grossCents = Math.max(0, Math.round(Number(session.amount_total) || 0));
     await db()
       .collection('revenue_ledger')
@@ -160,6 +170,8 @@ async function writeRevenueLedger({ eventId, eventType, session, planId, payment
           channel: channelFromAttribution(attribution),
           campaign: attribution.utm_campaign || '',
           attribution,
+          marketingConsent,
+          ...(sourceUrl ? { sourceUrl } : {}),
           paymentStatus: paymentStatus || null,
           livemode: Boolean(session.livemode),
           source: 'stripe_webhook',

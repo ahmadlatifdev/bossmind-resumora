@@ -373,6 +373,7 @@ exports.createCheckoutSession = onRequest(
           advisory_only_ui: 'true',
           ...(firebaseUid ? { firebaseUid } : {}),
           ...(attribution ? { attribution } : {}),
+          marketingConsent: body.marketingConsent === true ? 'true' : 'false',
         },
       };
       // Stripe rejects a null/empty client_reference_id — only attach when present.

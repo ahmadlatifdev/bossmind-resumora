@@ -85,6 +85,55 @@ test('Meta CAPI payload uses Stripe session ID as event_id and contains no PII',
   );
 });
 
+test('Meta CAPI supports dataset ID and checkout marketing consent from attribution', async () => {
+  const env = { META_CAPI_TOKEN: 'capi-secret', META_DATASET_ID: '123456789012345' };
+  const config = getMetaCapiConfig(env);
+  assert.equal(config.configured, true);
+  assert.equal(config.datasetId, '123456789012345');
+  const db = mockDb({
+    'revenue_ledger/cs_attr_consent': {
+      sessionId: 'cs_attr_consent',
+      grossUsd: 39.2,
+      currency: 'usd',
+      paymentStatus: 'paid',
+      attribution: { utm_source: 'meta', marketing_consent: '1' },
+    },
+    'revenue_ledger/cs_attr_denied': {
+      sessionId: 'cs_attr_denied',
+      grossUsd: 39.2,
+      currency: 'usd',
+      paymentStatus: 'paid',
+      attribution: { utm_source: 'meta', marketing_consent: '0' },
+    },
+  });
+  const calls = [];
+  const fetchImpl = async (url, opts) => {
+    calls.push({ url: String(url), body: String(opts.body) });
+    return { ok: true, status: 200, json: async () => ({ events_received: 1 }) };
+  };
+  const denied = await forwardVerifiedPurchaseToMetaCapi({
+    db,
+    sessionId: 'cs_attr_denied',
+    env,
+    fetchImpl,
+  });
+  assert.equal(denied.skipped, 'marketing_consent_missing');
+  assert.equal(calls.length, 0);
+
+  const sent = await forwardVerifiedPurchaseToMetaCapi({
+    db,
+    sessionId: 'cs_attr_consent',
+    env,
+    fetchImpl,
+  });
+  assert.equal(sent.sent, true);
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].url.includes('/v27.0/123456789012345/events'));
+  assert.ok(calls[0].body.includes('event_id'));
+  assert.equal(calls[0].body.includes('capi-secret'), true); // token only in form body, never logged
+  assert.equal(JSON.stringify(sent).includes('capi-secret'), false);
+});
+
 test('Meta CAPI sends once idempotently and never leaks token on errors', async () => {
   const env = { META_CAPI_TOKEN: 'capi-secret-token', META_PIXEL_ID: '123456789012345' };
   const db = mockDb({

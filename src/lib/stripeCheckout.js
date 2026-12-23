@@ -8,7 +8,14 @@ import {
   getExpectedCentsForPlan,
 } from './plans.js';
 import { attributionQuery } from './attribution.js';
+import { hasCookieConsent } from './consent.js';
 import { trackBeginCheckout } from './analytics.js';
+
+function checkoutAttributionQuery() {
+  const params = new URLSearchParams(attributionQuery());
+  if (hasCookieConsent()) params.set('marketing_consent', '1');
+  return params.toString();
+}
 
 let stripePromise = null;
 
@@ -96,7 +103,7 @@ export async function startStripeCheckoutForPlan(planId) {
   if (paymentLink) {
     // Keep identity separate from attribution: `client_reference_id` becomes
     // "uid|utm_source=...&fbclid=..." (webhook splits on first `|`).
-    const attribution = attributionQuery();
+    const attribution = checkoutAttributionQuery();
     const url = buildPaymentLinkUrl(paymentLink, {
       ...getCurrentUserIdentity(),
       attribution,
@@ -110,7 +117,7 @@ export async function startStripeCheckoutForPlan(planId) {
   const expectedCents = getExpectedCentsForPlan(planId);
   const origin = window.location.origin;
   const firebaseUid = auth.currentUser?.uid || null;
-  const attribution = attributionQuery();
+  const attribution = checkoutAttributionQuery();
 
   if (!priceId) {
     throw new Error(
@@ -137,6 +144,7 @@ export async function startStripeCheckoutForPlan(planId) {
           expectedCents,
           firebaseUid,
           ...(attribution ? { attribution } : {}),
+          marketingConsent: hasCookieConsent(),
           successUrl: `${origin}/checkout-success?session_id={CHECKOUT_SESSION_ID}`,
           cancelUrl: `${origin}/pricing?checkout=canceled&plan=${encodeURIComponent(planId)}`,
         }),

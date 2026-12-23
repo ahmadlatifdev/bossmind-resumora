@@ -11,14 +11,19 @@ const DEFAULT_CAPI_VERSION = 'v27.0';
 
 function getMetaCapiConfig(env = process.env) {
   const token = String(env.META_CAPI_TOKEN || '').trim();
-  const pixelId = String(env.META_PIXEL_ID || env.VITE_META_PIXEL_ID || '').trim();
+  // Meta Events Manager "Dataset" is the same destination ID historically
+  // called Pixel ID. Support either env name without duplicating datasets.
+  const datasetId = String(
+    env.META_DATASET_ID || env.META_PIXEL_ID || env.VITE_META_PIXEL_ID || ''
+  ).trim();
   const version = /^v\d+\.\d+$/.test(String(env.META_GRAPH_API_VERSION || '').trim())
     ? String(env.META_GRAPH_API_VERSION).trim()
     : DEFAULT_CAPI_VERSION;
   return {
-    configured: Boolean(token && /^\d{10,20}$/.test(pixelId)),
+    configured: Boolean(token && /^\d{10,20}$/.test(datasetId)),
     token,
-    pixelId,
+    pixelId: datasetId,
+    datasetId,
     version,
     testEventCode: String(env.META_CAPI_TEST_EVENT_CODE || '').trim(),
   };
@@ -32,8 +37,19 @@ function sanitizeError(err) {
 
 function hasMarketingConsent(doc) {
   if (!doc || typeof doc !== 'object') return false;
-  if (doc.marketingConsent === true) return true;
+  if (
+    doc.marketingConsent === true ||
+    doc.marketingConsent === 'true' ||
+    doc.marketingConsent === '1'
+  ) {
+    return true;
+  }
+  if (doc.consentMarketing === true) return true;
   if (doc.adConsent === true) return true;
+  if (doc.attribution && typeof doc.attribution === 'object') {
+    const v = String(doc.attribution.marketing_consent || '').toLowerCase();
+    if (v === '1' || v === 'true') return true;
+  }
   if (doc.consent && typeof doc.consent === 'object') {
     return doc.consent.marketing === true || doc.consent.ads === true;
   }
@@ -123,7 +139,8 @@ async function forwardVerifiedPurchaseToMetaCapi({
     });
     if (!payload) return { ...base, ok: false, skipped: 'invalid_payload' };
     if (config.testEventCode) payload.test_event_code = config.testEventCode;
-    const url = new URL(`https://graph.facebook.com/${config.version}/${config.pixelId}/events`);
+    const destinationId = config.datasetId || config.pixelId;
+    const url = new URL(`https://graph.facebook.com/${config.version}/${destinationId}/events`);
     const body = new URLSearchParams({
       data: JSON.stringify(payload.data),
       access_token: config.token,
