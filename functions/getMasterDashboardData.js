@@ -3,6 +3,7 @@
  */
 const { listMasterProjects } = require('./lib/projectRegistry');
 const { buildMasterDashboard } = require('./lib/masterDashboard');
+const { getUmbrellaStatus } = require('./lib/bossmindUmbrella');
 
 /**
  * @param {FirebaseFirestore.Firestore} db
@@ -20,6 +21,7 @@ async function getMasterDashboardData(db, snapshot) {
       projects: registry.projects,
       generatedAt: registry.generatedAt,
     },
+    umbrella: getUmbrellaStatus(),
   };
 }
 

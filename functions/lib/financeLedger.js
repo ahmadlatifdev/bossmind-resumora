@@ -8,19 +8,39 @@ const COLLECTION = 'financials';
 const SETTINGS_DOC = ['admin_settings', 'finance'];
 const PROJECT_IDS = Object.freeze([
   'resumora',
+  'koki-dodi',
   'elegancyart',
   'ai-video',
   'tiktok-ai',
+  'bossmind-capital',
   'global-stock',
 ]);
 
+// Investment-division ledgers are strictly isolated from operating funds and
+// are never eligible for advertising spend or automatic operating->investment
+// transfers while isolation is enabled (default).
+const INVESTMENT_PROJECT_IDS = Object.freeze(['bossmind-capital', 'global-stock']);
+const OPERATING_PROJECT_IDS = Object.freeze(
+  PROJECT_IDS.filter((id) => !INVESTMENT_PROJECT_IDS.includes(id))
+);
+
 const PROJECT_NAMES = Object.freeze({
   resumora: 'Resumora',
+  'koki-dodi': 'Koki & Dodi',
   elegancyart: 'ElegancyArt',
   'ai-video': 'AI Video Generator',
   'tiktok-ai': 'TikTok AI',
+  'bossmind-capital': 'BossMind Capital',
   'global-stock': 'Global Stock Trade',
 });
+
+function isInvestmentProject(projectId) {
+  return INVESTMENT_PROJECT_IDS.includes(
+    String(projectId || '')
+      .toLowerCase()
+      .trim()
+  );
+}
 
 const DEFAULT_COST_CATEGORIES = Object.freeze([
   'subscriptions',
@@ -81,6 +101,7 @@ async function readFinanceSettings(db) {
       ? Number(data.stockAllocationPct)
       : allocationPct(),
     allocationEnabled: data.allocationEnabled !== false,
+    investmentIsolationEnabled: data.investmentIsolationEnabled !== false,
     avgUnitRevenueCents: Number.isFinite(Number(data.avgUnitRevenueCents))
       ? Math.max(100, Math.round(Number(data.avgUnitRevenueCents)))
       : 4900,
@@ -110,6 +131,10 @@ async function writeFinanceSettings(db, patch) {
       patch.allocationEnabled != null
         ? Boolean(patch.allocationEnabled)
         : current.allocationEnabled,
+    investmentIsolationEnabled:
+      patch.investmentIsolationEnabled != null
+        ? Boolean(patch.investmentIsolationEnabled)
+        : current.investmentIsolationEnabled,
     avgUnitRevenueCents:
       patch.avgUnitRevenueCents != null
         ? Math.max(100, Math.round(Number(patch.avgUnitRevenueCents)))
@@ -329,6 +354,8 @@ function summarizeProject(projectId, rows, settings) {
   return {
     projectId,
     name,
+    fundType: isInvestmentProject(projectId) ? 'investment_isolated' : 'operating',
+    investmentFundsIsolated: isInvestmentProject(projectId),
     revenueCents,
     costCents,
     taxCents: taxEstimatedCents,
@@ -466,6 +493,15 @@ async function buildFinancialDashboard(db, { revenueCents30d } = {}) {
       taxRatePct: settings.taxRatePct,
       stockAllocationPct: settings.stockAllocationPct,
       allocationEnabled: settings.allocationEnabled,
+      investmentIsolationEnabled: settings.investmentIsolationEnabled,
+    },
+    isolation: {
+      investmentProjectIds: INVESTMENT_PROJECT_IDS,
+      operatingProjectIds: OPERATING_PROJECT_IDS,
+      investmentIsolationEnabled: settings.investmentIsolationEnabled,
+      investmentFundsCommingled: false,
+      policy:
+        'BossMind Capital / Global Stock investment ledgers are isolated from operating funds.',
     },
     projects,
     totals,
@@ -560,6 +596,14 @@ async function buildFinanceOverview(
     currency: 'USD',
     filters: { projectId: projectId || 'all', fromMonth: fromMk, toMonth: toMk },
     settings,
+    isolation: {
+      investmentProjectIds: INVESTMENT_PROJECT_IDS,
+      operatingProjectIds: OPERATING_PROJECT_IDS,
+      investmentIsolationEnabled: settings.investmentIsolationEnabled,
+      investmentFundsCommingled: false,
+      policy:
+        'BossMind Capital / Global Stock investment ledgers are isolated from operating funds.',
+    },
     summary: {
       month: monthTotals,
       cumulative,
@@ -645,7 +689,10 @@ async function getFxRates() {
 module.exports = {
   COLLECTION,
   PROJECT_IDS,
+  INVESTMENT_PROJECT_IDS,
+  OPERATING_PROJECT_IDS,
   PROJECT_NAMES,
+  isInvestmentProject,
   DEFAULT_COST_CATEGORIES,
   taxRatePct,
   allocationPct,

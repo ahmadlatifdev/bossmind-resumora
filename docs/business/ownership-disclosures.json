@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "business": "BOSSMIND",
+  "registrationStatus": "NOT_REGISTERED_PENDING_OWNER_ACTION",
+  "notice": "Draft ownership disclosures. Do not publish any claim that BOSSMIND is registered until Ontario registration is completed and officially confirmed. Preserve existing project names, logos, domains and customer-facing functionality.",
+  "prohibitedUntilRegistered": [
+    "BossMind Inc.",
+    "BossMind Ltd.",
+    "BossMind LLC",
+    "BossMind Corporation",
+    "registered BossMind",
+    "BossMind is a registered business"
+  ],
+  "identities": [
+    {
+      "divisionId": "resumora",
+      "identity": "Resumora — A product by BOSSMIND",
+      "footer": "Resumora — A product by BOSSMIND",
+      "legalPolicy": "Resumora is a product operated under the BOSSMIND business umbrella. BOSSMIND business-name registration status: pending confirmation.",
+      "invoice": "Product: Resumora | Operated by BOSSMIND (business-name registration pending confirmation)",
+      "receipt": "Resumora — A product by BOSSMIND",
+      "paymentPage": "Resumora — A product by BOSSMIND. Payments processed by Stripe.",
+      "socialBio": "Resumora — A product by BOSSMIND",
+      "status": "DRAFT_PENDING_REGISTRATION_CONFIRMATION"
+    },
+    {
+      "divisionId": "koki-dodi",
+      "identity": "Koki & Dodi — A production by BOSSMIND",
+      "footer": "Koki & Dodi — A production by BOSSMIND",
+      "legalPolicy": "Koki & Dodi is a production division under the BOSSMIND business umbrella. BOSSMIND business-name registration status: pending confirmation.",
+      "invoice": "Production: Koki & Dodi | Operated by BOSSMIND (business-name registration pending confirmation)",
+      "receipt": "Koki & Dodi — A production by BOSSMIND",
+      "paymentPage": "Koki & Dodi — A production by BOSSMIND",
+      "socialBio": "Koki & Dodi — A production by BOSSMIND",
+      "status": "DRAFT_PENDING_REGISTRATION_CONFIRMATION"
+    },
+    {
+      "divisionId": "elegancyart",
+      "identity": "ElegancyArt — A brand by BOSSMIND",
+      "footer": "ElegancyArt — A brand by BOSSMIND",
+      "legalPolicy": "ElegancyArt is a brand division under the BOSSMIND business umbrella. BOSSMIND business-name registration status: pending confirmation.",
+      "invoice": "Brand: ElegancyArt | Operated by BOSSMIND (business-name registration pending confirmation)",
+      "receipt": "ElegancyArt — A brand by BOSSMIND",
+      "paymentPage": "ElegancyArt — A brand by BOSSMIND",
+      "socialBio": "ElegancyArt — A brand by BOSSMIND",
+      "status": "DRAFT_PENDING_REGISTRATION_CONFIRMATION"
+    },
+    {
+      "divisionId": "bossmind-capital",
+      "identity": "BossMind Capital — An investment division of BOSSMIND",
+      "footer": "BossMind Capital — An investment division of BOSSMIND",
+      "legalPolicy": "BossMind Capital is an internal investment division of BOSSMIND; investment funds are isolated from operating funds. Securities-registration/exemption review pending professional advice.",
+      "invoice": "Not for third-party investment solicitation until securities compliance review is complete.",
+      "receipt": "BossMind Capital — An investment division of BOSSMIND",
+      "paymentPage": "BossMind Capital — An investment division of BOSSMIND",
+      "socialBio": "BossMind Capital — An investment division of BOSSMIND",
+      "status": "DRAFT_PENDING_LEGAL_REGISTRATION_CONFIRMATION"
+    },
+    {
+      "divisionId": "tiktok",
+      "identity": "TikTok operations — Managed by BOSSMIND",
+      "footer": "TikTok operations — Managed by BOSSMIND",
+      "legalPolicy": "TikTok content and monetization operations are managed by BOSSMIND. BOSSMIND business-name registration status: pending confirmation.",
+      "invoice": "TikTok operations | Managed by BOSSMIND (business-name registration pending confirmation)",
+      "receipt": "TikTok operations — Managed by BOSSMIND",
+      "paymentPage": "TikTok operations — Managed by BOSSMIND",
+      "socialBio": "TikTok operations — Managed by BOSSMIND",
+      "status": "DRAFT_PENDING_REGISTRATION_CONFIRMATION"
+    }
+  ]
+}

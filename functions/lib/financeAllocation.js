@@ -5,7 +5,8 @@
 const { FieldValue } = require('firebase-admin/firestore');
 const {
   COLLECTION,
-  PROJECT_IDS,
+  INVESTMENT_PROJECT_IDS,
+  OPERATING_PROJECT_IDS,
   monthKey,
   dayKey,
   readFinanceSettings,
@@ -13,7 +14,7 @@ const {
   summarizeProject,
 } = require('./financeLedger');
 
-const SOURCE_PROJECTS = PROJECT_IDS.filter((id) => id !== 'global-stock');
+const SOURCE_PROJECTS = OPERATING_PROJECT_IDS.filter((id) => !INVESTMENT_PROJECT_IDS.includes(id));
 
 /**
  * @returns {Promise<{ day: string, transfers: object[], skipped: boolean, reason?: string }>}
@@ -50,6 +51,32 @@ async function runDailyStockAllocation(db) {
       throw err;
     }
     return { day, transfers: [], skipped: true, reason: 'disabled' };
+  }
+
+  // Strict isolation: operating funds never automatically move into the
+  // investment division (BossMind Capital / Global Stock) under default policy.
+  if (settings.investmentIsolationEnabled !== false) {
+    try {
+      await lockRef.create({
+        type: 'allocation_lock',
+        dayKey: day,
+        skipped: true,
+        reason: 'investment_funds_isolated_no_transfer',
+        transfers: [],
+        createdAt: FieldValue.serverTimestamp(),
+      });
+    } catch (err) {
+      if (err && err.code === 6) {
+        return { day, transfers: [], skipped: true, reason: 'already_ran_today' };
+      }
+      throw err;
+    }
+    return {
+      day,
+      transfers: [],
+      skipped: true,
+      reason: 'investment_funds_isolated_no_transfer',
+    };
   }
 
   const rows = await listLedger(db, { sinceDays: 40 });

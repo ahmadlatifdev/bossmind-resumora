@@ -3,6 +3,7 @@
  * Admin SDK only — never expose secrets in envRegistry.
  */
 const { FieldValue } = require('firebase-admin/firestore');
+const { getProjectRegistryMetadata } = require('./bossmindUmbrella');
 
 const COLLECTION = 'projects';
 
@@ -59,6 +60,26 @@ const CANONICAL_PROJECTS = Object.freeze([
     },
     tools: { hermes: false, gemini: true, veo: false },
   },
+  {
+    projectId: 'koki-dodi',
+    name: 'Koki & Dodi',
+    status: 'building',
+    envRegistry: {
+      PUBLIC_URL: '',
+      API_URL: '',
+    },
+    tools: { hermes: false, gemini: true, veo: false },
+  },
+  {
+    projectId: 'bossmind-capital',
+    name: 'BossMind Capital',
+    status: 'paused',
+    envRegistry: {
+      PUBLIC_URL: '',
+      API_URL: '',
+    },
+    tools: { hermes: false, gemini: false, veo: false },
+  },
 ]);
 
 function sanitizeEnvRegistry(raw) {
@@ -99,6 +120,7 @@ async function ensureProjectRegistry(db) {
       envRegistry: sanitizeEnvRegistry(p.envRegistry),
       healthScore: p.projectId === 'resumora' ? null : 0,
       tools: p.tools || {},
+      ...getProjectRegistryMetadata(p.projectId),
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     });
@@ -205,6 +227,7 @@ async function listMasterProjects(db, snapshot) {
       row.lastDeployTime && row.lastDeployTime.toDate
         ? row.lastDeployTime.toDate().toISOString()
         : row.lastDeployTime || null;
+    const umbrella = getProjectRegistryMetadata(canon.projectId);
     return {
       projectId: canon.projectId,
       name: row.name || canon.name,
@@ -216,6 +239,13 @@ async function listMasterProjects(db, snapshot) {
       live: status === 'active',
       quarantine: row.quarantine === true,
       readOnly: row.readOnly === true,
+      umbrellaDivisionId: umbrella.divisionId,
+      umbrellaDivisionName: umbrella.divisionName,
+      ownershipLabel: umbrella.ownershipLabel,
+      commercial: umbrella.commercial,
+      advertisingEligible: umbrella.advertisingEligible,
+      advertisingConfigured: umbrella.advertisingConfigured,
+      investmentFundsIsolated: umbrella.investmentFundsIsolated,
     };
   });
 
@@ -242,6 +272,7 @@ function getProjectContext(projectId) {
     name: canon.name,
     tools: canon.tools,
     envRegistry: sanitizeEnvRegistry(canon.envRegistry),
+    ...getProjectRegistryMetadata(canon.projectId),
   };
 }
 

@@ -211,10 +211,12 @@ export default function FinancialPage() {
     () => [
       { id: 'all', name: 'All projects' },
       { id: 'resumora', name: 'Resumora' },
+      { id: 'koki-dodi', name: 'Koki & Dodi' },
       { id: 'elegancyart', name: 'ElegancyArt' },
       { id: 'ai-video', name: 'AI Video Generator' },
       { id: 'tiktok-ai', name: 'TikTok AI' },
-      { id: 'global-stock', name: 'Global Stock Trade' },
+      { id: 'bossmind-capital', name: 'BossMind Capital (investment — isolated)' },
+      { id: 'global-stock', name: 'Global Stock Trade (investment — isolated)' },
     ],
     []
   );

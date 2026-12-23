@@ -18,7 +18,8 @@ Collection: `financials`
 
 Typical fields:
 
-- `projectId` — `resumora` \| `elegancyart` \| `ai-video` \| `tiktok-ai` \| `global-stock`
+- `projectId` - `resumora` \| `koki-dodi` \| `elegancyart` \| `ai-video` \| `tiktok-ai` \| `bossmind-capital` \| `global-stock`
+- Investment isolation: `bossmind-capital` and `global-stock` are classified as `investment_isolated`; `investmentIsolationEnabled` defaults to `true` so no automatic operating-to-investment transfers occur unless explicitly changed by the owner. Operating and investment ledgers must not be commingled.
 - `type` — `revenue` \| `cost` \| `tax`
 - `category` — e.g. `subscriptions`, `hosting`, `stripe_fees`, `stock_allocation_out`, `stock_allocation_in`
 - `amountCents` — integer USD cents
@@ -31,7 +32,8 @@ Settings doc: `admin_settings/finance`
 
 - `taxRatePct` (default from env `FINANCE_TAX_RATE_PCT`, else 20)
 - `stockAllocationPct` (default from env `FINANCE_STOCK_ALLOCATION_PCT`, else 10)
-- `allocationEnabled` — set `false` to disable auto-allocation (rollback)
+- `allocationEnabled` - set `false` to disable auto-allocation (rollback)
+- `investmentIsolationEnabled` - defaults to `true`; prevents automatic operating-fund transfers into the isolated BossMind Capital / Global Stock investment ledger
 
 Idempotency lock: `financials/allocation-lock-YYYY-MM-DD`
 
