@@ -134,6 +134,38 @@ test('Meta CAPI supports dataset ID and checkout marketing consent from attribut
   assert.equal(JSON.stringify(sent).includes('capi-secret'), false);
 });
 
+test('Meta CAPI can use the Firestore-reconciled website dataset ID with only CAPI token in env', async () => {
+  const db = mockDb({
+    'ads_guardrails/meta_ads_accounting': {
+      datasetId: '123456789012345',
+      metaPixelConfigured: true,
+    },
+    'revenue_ledger/cs_fallback': {
+      sessionId: 'cs_fallback',
+      grossUsd: 39.2,
+      currency: 'usd',
+      paymentStatus: 'paid',
+      marketingConsent: true,
+    },
+  });
+  const calls = [];
+  const fetchImpl = async (url, opts) => {
+    calls.push({ url: String(url), body: String(opts.body) });
+    return { ok: true, status: 200, json: async () => ({ events_received: 1 }) };
+  };
+  const sent = await forwardVerifiedPurchaseToMetaCapi({
+    db,
+    sessionId: 'cs_fallback',
+    env: { META_CAPI_TOKEN: 'capi-token-only' },
+    fetchImpl,
+  });
+  assert.equal(sent.ok, true);
+  assert.equal(sent.sent, true);
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].url.includes('/v27.0/123456789012345/events'));
+  assert.equal(JSON.stringify(sent).includes('capi-token-only'), false);
+});
+
 test('Meta CAPI sends once idempotently and never leaks token on errors', async () => {
   const env = { META_CAPI_TOKEN: 'capi-secret-token', META_PIXEL_ID: '123456789012345' };
   const db = mockDb({

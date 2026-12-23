@@ -102,7 +102,27 @@ async function forwardVerifiedPurchaseToMetaCapi({
   nowMs = Date.now(),
   fetchImpl = fetch,
 } = {}) {
-  const config = getMetaCapiConfig(env);
+  let config = getMetaCapiConfig(env);
+  // Fallback to the Firestore-reconciled website dataset ID when only the
+  // CAPI token is present in Secret Manager. Never uses a browser Pixel ID
+  // from an unrelated account.
+  if (db && config.token && !config.configured) {
+    try {
+      const accSnap = await db.collection('ads_guardrails').doc('meta_ads_accounting').get();
+      const acc = accSnap && accSnap.exists ? accSnap.data() || {} : {};
+      const fallbackId = String(acc.datasetId || acc.pixelId || '').trim();
+      if (/^\d{10,20}$/.test(fallbackId)) {
+        config = {
+          ...config,
+          pixelId: fallbackId,
+          datasetId: fallbackId,
+          configured: true,
+        };
+      }
+    } catch {
+      /* fallback optional */
+    }
+  }
   const base = {
     platform: 'meta_capi',
     eventName: 'Purchase',

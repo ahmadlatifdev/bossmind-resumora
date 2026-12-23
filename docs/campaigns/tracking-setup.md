@@ -4,12 +4,11 @@ All tracking loads **only after cookie consent** (`src/components/CookieConsent.
 `src/lib/consent.js` `hasCookieConsent()`), never blocks auth/Stripe, and never sends PII.
 No-ops safely while IDs/tokens are empty (current state).
 
-## Current state (2026-12-20)
+## Current state (2026-12-23)
 
-- **No real tracking IDs/tokens exist** — `VITE_META_PIXEL_ID`, `VITE_GA_MEASUREMENT_ID`,
-  `VITE_GOOGLE_ADS_ID`, `VITE_GOOGLE_ADS_CONVERSION_LABEL`, `VITE_LINKEDIN_PARTNER_ID`,
-  `VITE_LINKEDIN_CONVERSION_ID`, `META_CAPI_TOKEN`, `META_ADS_ACCESS_TOKEN`,
-  `META_AD_ACCOUNT_ID`, `GOOGLE_ADS_*` are unset/empty.
+- **Live Meta tracking IDs/tokens are still missing in Secret Manager** — `META_PIXEL_ID`/`META_DATASET_ID`, `META_CAPI_TOKEN`, `META_ADS_ACCESS_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `THREADS_ACCESS_TOKEN` are unset/empty; `META_AD_ACCOUNT_ID=1362945322265533` is recorded (owner-reported USD account pending live API verification). Google Ads/LinkedIn/GA IDs remain unset and Google Ads stays paused/untouched.
+- **Server-side Meta CAPI forwarder is wired and consent-gated** — `functions/lib/metaCapi.js` sends confirmed Stripe purchases only when marketing consent was captured at checkout (Payment Link `client_reference_id` `marketing_consent=1` or Checkout Session metadata written into `revenue_ledger.marketingConsent`), uses Stripe Checkout Session ID as `event_id` for browser/CAPI dedupe, is idempotent via `meta_capi_events/{sessionId}`, and supports `META_DATASET_ID`/`META_PIXEL_ID` plus Firestore accounting dataset fallback. The `advertisingFundTrigger` resolves `META_CAPI_TOKEN` from Secret Manager at runtime before forwarding.
+- **Meta integration discovery exists** — `functions/lib/metaIntegrations.js` + admin actions `ensure_meta_dataset`, `verify_whatsapp_messaging`, `verify_threads_account`, `refresh_meta_integrations`; dataset recovery prevents duplicates; token permissions/WhatsApp/Threads are reported read-only until credentials are added.
 - **Consent-gated loaders now exist in code** (`src/lib/analytics.js`):
   - `ensureMetaPixelLoaded()` — injects `fbevents.js`, `fbq('init', VITE_META_PIXEL_ID)` +
     `PageView` only after consent + valid numeric Pixel ID.
