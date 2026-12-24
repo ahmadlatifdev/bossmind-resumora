@@ -1259,11 +1259,11 @@
     "redeploy instagramOauthCallback for config consistency"
   ],
   "reconciliation": {
-    "lastRun": "2026-12-24T10:22:17-05:00",
+    "lastRun": "2026-12-24T17:40:24-05:00",
     "state": "drift",
     "unmatchedDeployments": [
-      "instagramOauthLogin@instagramoauthlogin-00075-huv",
-      "instagramOauthCallback@instagramoauthcallback-00073-sad"
+      "instagramOauthLogin@instagramoauthlogin-00077-yop",
+      "instagramOauthCallback@instagramoauthcallback-00075-xut"
     ],
     "blockedDeployments": [],
     "unresolvedErrors": [
