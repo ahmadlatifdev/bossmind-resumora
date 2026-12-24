@@ -105,6 +105,7 @@ Console: https://console.cloud.google.com/firestore/databases?project=resumora-l
 - Every push to `main` that changes deployable files runs **"Deploy to Production"**.
 - It runs a **post-deploy health check** on https://resumora.net/. If it returns a non-2xx/3xx after 5 attempts, it **auto-rolls back hosting** to the `live-backup` channel.
 - The deploy is **targeted** (never deletes drift functions like `bossmindMemoryWorker`).
+- **Functions deploy is batched and quota-aware (2026-12-24):** hosting deploys separately, then `scripts/deploy-functions-batched.mjs` deploys functions in batches of 2 with a 20s gap, retries GCP HTTP 429/mutation-quota errors with exponential backoff (30s base, max 5 retries), writes a per-commit checkpoint, and skips functions whose live `updateTime` is at/after HEAD commit (`--skip-live-since-commit`). CI restores/saves `.deploy-checkpoint.json` via Actions cache. Manual dry-run: `node scripts/deploy-functions-batched.mjs --dry-run --skip-live-since-commit`.
 
 View runs: `gh run list --workflow="Deploy to Production"`
 
@@ -307,3 +308,11 @@ Footer links to all four are wired in `src/components/SiteFooter.tsx` with i18n 
 - **Paid Google Ads:** paused/excluded/untouched; AdSense remains financially separate.
 - **Meta / CI state (unchanged):** Meta campaign remains `PAUSED_PREPARED`, actual spend $0, `SETUP_SAFETY_HOLD` active; US$40 deposit ≈CA$57.42 FUNDED, protected excess ≈CA$47.42; CA$10 lifetime limit pending exact-expenditure owner approval/safety release; `META_ADS_ACCESS_TOKEN`, `META_PIXEL_ID`/`META_DATASET_ID`, `META_CAPI_TOKEN`, WhatsApp/Threads secrets absent. Functions deploy retry still needed; latest known CI failure was GCP 429 quota during Functions deploy (hosting separate).
 - **One exact owner action now:** restore public HTTPS serving for `https://elegancyart.com` (apex DNS + Railway custom domain/valid TLS, fixing the 404 fallback) and serve `/ads.txt`; then sign in to AdSense to verify approval/review/delivery and provide verified revenue export/API access. Details in `docs/adsense/elegancyart-readiness.md`.
+
+## 14. Final publication/activation reconciliation (2026-12-24)
+
+- Full status/evidence report: `docs/final-publication-status-2026-12-24.md`.
+- **Functions deploy quota fix:** `scripts/deploy-functions-batched.mjs` + `.github/workflows/deploy-prod.yml` batched/backoff/checkpoint deploy. Live check: 94 functions total, 87/87 source functions ACTIVE with `updateTime` ≥ HEAD `6d4020d` commit time (`2026-12-24T18:22:09Z`), including `refreshVideos`, `processClientRefund`, `stripeWebhook`, `runFinanceAllocation`, `harness`, `refreshVideosHttp`, `getAdsenseStatus`, `importAdsenseRevenue`.
+- **Tests/build:** functions suite **235 pass, 0 fail**; `npm run build` pass.
+- **Live verification:** `resumora.net` 200; `client-resumora-live.web.app` 200; `/admin/financials` 200; admin `/api/admin/adsense-status`, `/api/admin/master-dashboard`, `/api/admin/financials/overview`, `/api/admin/ads-guardrail-status` 200. Guardrail live: `fundingMode=net20`, `netUsd=0`, caps/spend $0, `hardCeilingUsd=10`, `paused=true`, `SETUP_SAFETY_HOLD` active, `globalEmergencyStop=false`, Google Ads `NOT_CONFIGURED`/owner paused, every platform `eligible=false`/`HOLD_PAUSED`.
+- **Still blocked (no claims):** ElegancyArt site/DNS/TLS/Railway 404 + `ads.txt`; AdSense Google sign-in/approval/review/delivery/revenue; Meta missing/invalid credentials (stored Page token invalid code 190/subcode 460, local Instagram token invalid code 190/subcode 467), campaign `PAUSED_PREPARED` with no IDs and $0 spend, deposit US$40 ≈ CA$57.42 FUNDED, CA$10 limit pending approval, protected excess ≈ CA$47.42; BOSSMIND registration still draft-only (not paid/submitted/registered). No new hosting/domains/subscriptions purchased; no project/repo/database/service/historical financial record deleted.

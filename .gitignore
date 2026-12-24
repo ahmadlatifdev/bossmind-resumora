@@ -1,3 +1,6 @@
+# Functions deploy checkpoint (CI cache / resumable script)
+.deploy-checkpoint.json
+
 # Logs
 logs
 *.log

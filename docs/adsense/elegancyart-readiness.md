@@ -125,3 +125,12 @@ Enforced by `functions/lib/adsenseMonetization.js`:
 - `POST /api/admin/adsense-revenue` (owner, audited) — verified revenue import into `financials` for `elegancyart` only (`adsense-<project>-<YYYY-MM-DD>-<ccy>` deterministic doc IDs).
 - `GET /api/admin/master-dashboard` now includes `dashboard.adsense` status.
 - `GET /api/admin/financials/overview` and `/api/admin/financials` now include `adsense` dashboard data; `/admin/financials` shows the AdSense readiness panel.
+
+## 9. Restoration access re-verification (2026-12-24)
+
+- `elegancyart.com` apex: STILL SOA only (no A/AAAA); `www.elegancyart.com` CNAME `ysqmljqm.up.railway.app` still returns Railway `x-railway-fallback: true` HTTP 404 and HTTPS certificate principal mismatch (`SEC_E_WRONG_PRINCIPAL`).
+- Railway CLI access: `Unauthorized` (workspace `RAILWAY_API_TOKEN` invalid and stored CLI user token unauthorized); no linked ElegancyArt project. No Railway deployment could be repaired from this workspace.
+- Cloudflare access: local `wrangler` OAuth token expired and cannot refresh non-interactively. GitHub `elegancyart-ai` repo has Cloudflare Actions secrets (names `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`), but that repo is a minimal placeholder dashboard whose Pages URL root returns 404; it is not the verified production storefront and deploying it would not update `elegancyart.com` DNS (nameservers remain Google Domains `ns-cloud-e1..e4.googledomains.com`; no Cloud DNS zone exists in accessible GCP projects). Per "restore existing site without replacing app", no placeholder was deployed and no new hosting/domain/subscription was purchased.
+- GCP projects accessible: `resumora-live` (only `resumora-net-zone`), `gen-lang-client-0904539838`, `key-journal-378204` (no `elegancyart.com` zone). `railway whoami`/`wrangler whoami` checks printed no credentials.
+- AdSense live status remains `UNVERIFIED_GOOGLE_LOGIN_REQUIRED`, `websiteConnectionStatus=NOT_SERVING_PUBLIC_HTTPS`, `adsTxtStatus=MISSING_OR_UNREACHABLE`, `liveAdsEnabled=false`, imported revenue `$0`.
+- Owner blocker unchanged: need DNS provider login (Google Domains/Squarespace) + Railway service/domain access, or an owner-authorized deployment target, to restore the actual ElegancyArt site and serve `/ads.txt` before Google AdSense review/activation.

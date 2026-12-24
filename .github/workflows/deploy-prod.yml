@@ -18,6 +18,9 @@ on:
       - 'artifacts/**'
       - 'scripts/record-deployment.mjs'
       - 'scripts/reconcile-deployments.mjs'
+      - 'scripts/deploy-functions-batched.mjs'
+      - 'functions/tests/**'
+      - '.gitignore'
   workflow_dispatch: {}
 
 # Workload Identity Federation needs the OIDC token (id-token: write).
@@ -98,14 +101,35 @@ jobs:
       - name: Compute source function list
         run: echo "DEPLOY_FUNCS=$(node scripts/list-functions.cjs)" >> "$GITHUB_ENV"
 
-      - name: Deploy hosting + functions (targeted — never deletes drift)
+      - name: Restore functions deploy checkpoint
+        uses: actions/cache/restore@v4
+        with:
+          path: .deploy-checkpoint.json
+          key: functions-deploy-checkpoint-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            functions-deploy-checkpoint-${{ github.sha }}-
+
+      - name: Deploy hosting (targeted - never deletes drift)
         run: |
-          ONLY="hosting"
-          for fn in $(echo "$DEPLOY_FUNCS" | tr ',' ' '); do
-            ONLY="$ONLY,functions:resumora-checkout:$fn"
-          done
-          echo "Deploying: $ONLY"
-          npx firebase-tools deploy --only "$ONLY" --project $PROJECT_ID --non-interactive
+          echo "Deploying: hosting"
+          npx firebase-tools deploy --only hosting --project $PROJECT_ID --non-interactive
+
+      - name: Deploy functions (batched, quota-aware, resumable)
+        env:
+          FUNCTIONS_DEPLOY_BATCH_SIZE: '2'
+          FUNCTIONS_DEPLOY_BATCH_GAP_MS: '20000'
+          FUNCTIONS_DEPLOY_RETRY_BASE_MS: '30000'
+          FUNCTIONS_DEPLOY_MAX_RETRIES: '5'
+          FUNCTIONS_DEPLOY_CHECKPOINT: .deploy-checkpoint.json
+        run: |
+          node scripts/deploy-functions-batched.mjs --skip-live-since-commit
+
+      - name: Save functions deploy checkpoint
+        if: always() && hashFiles('.deploy-checkpoint.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .deploy-checkpoint.json
+          key: functions-deploy-checkpoint-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Post-deploy health check (resumora.net)
         id: health
