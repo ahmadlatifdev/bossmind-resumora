@@ -394,6 +394,14 @@
         "function": "runFinanceAllocation"
       },
       {
+        "source": "/api/admin/adsense-status",
+        "function": "getAdsenseStatus"
+      },
+      {
+        "source": "/api/admin/adsense-revenue",
+        "function": "importAdsenseRevenue"
+      },
+      {
         "source": "/admin/system-health",
         "destination": "/admin.html"
       },

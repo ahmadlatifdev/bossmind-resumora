@@ -75,6 +75,37 @@ Idempotency lock: `financials/allocation-lock-YYYY-MM-DD`
 3. Cron still runs but records a disabled lock for the day; no transfers.
 4. Reverse a mistaken day by deleting that day’s `alloc-out-*` / `alloc-in-*` / `allocation-lock-*` docs (never print payment secrets while doing so).
 
+## Google AdSense revenue (separate from paid Google Ads)
+
+Google AdSense is a **revenue-generating** service, independent from paid Google Ads campaigns (which remain paused/excluded and are never touched by AdSense code).
+
+- Publisher (existing account reuse only): `pub-4012521753139352` / `ca-pub-4012521753139352`.
+- Readiness/status endpoint: `GET /api/admin/adsense-status` (admin auth). Also returned as `dashboard.adsense` from `GET /api/admin/master-dashboard` and as `adsense` on `/api/admin/financials` + `/api/admin/financials/overview`.
+- Revenue import endpoint: `POST /api/admin/adsense-revenue` (owner password via `x-admin-password`, audited). Body:
+  ```json
+  {
+    "projectId": "elegancyart",
+    "reportSource": "adsense_management_api",
+    "verified": true,
+    "rows": [
+      {
+        "date": "2026-12-20",
+        "domain": "elegancyart.com",
+        "publisherId": "pub-4012521753139352",
+        "currency": "USD",
+        "earnings": 1.23,
+        "impressions": 100,
+        "clicks": 2
+      }
+    ],
+    "fx": null
+  }
+  ```
+  `reportSource` must be `adsense_management_api` or `owner_verified_export`; `verified` must be `true`; rows must use the project's allowed domain, the existing publisher ID, calendar dates not in the future, and non-negative earnings. Non-USD rows require `fx: { rateToUsd, source, asOf }`.
+- Ledger rows go to `financials` only for the project ledger (`elegancyart` currently enabled) with deterministic doc IDs `adsense-<project>-<YYYY-MM-DD>-<currency>` (re-import replaces the same day instead of double-counting). Fields: `projectId`, `type:"revenue"`, `category:"adsense"`, `amountCents` (USD), `originalAmountCents`, `originalCurrency`, `fx`, `monthKey`, `dayKey`, `source:"adsense_report"`, `reportSource`, `publisherId`, `impressions`, `clicks`, `verified:true`, `importedBy`.
+- No revenue is fabricated or claimed without a verified report; live status currently returns `UNVERIFIED_GOOGLE_LOGIN_REQUIRED` and no imported revenue. Owner deployment artifacts: `docs/adsense/elegancyart-readiness.md`.
+- Eligible projects: only `elegancyart` has revenue import enabled; Resumora public pages need separate owner approval and never receive ads on checkout/paid/sensitive pages; Koki & Dodi children's content forbids personalized ads (blocked); investment divisions are excluded. Ad placement evaluator: `functions/lib/adsenseMonetization.js` `evaluateAdsensePlacement()` (fail-closed, consent-gated, duplicate/invalid-traffic guardrails).
+
 ## Notes
 
 - Catalog projects start sparse until real ledger rows exist; Resumora may show a synced 30d revenue hint from Master Dashboard analytics.

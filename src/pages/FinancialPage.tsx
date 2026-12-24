@@ -7,6 +7,7 @@ import {
   fetchFinanceOverview,
   runFinanceAllocation,
   updateFinanceSettings,
+  type AdsenseDashboard,
   type FinanceOverview,
 } from '../lib/adminApi';
 
@@ -163,6 +164,7 @@ function BarChart({
 export default function FinancialPage() {
   const { password } = useAdminAuth();
   const [overview, setOverview] = useState<FinanceOverview | null>(null);
+  const [adsense, setAdsense] = useState<AdsenseDashboard | null>(null);
   const [fx, setFx] = useState<Record<string, number>>({ USD: 1, EUR: 0.92, GBP: 0.79, CAD: 1.36 });
   const [currency, setCurrency] = useState('USD');
   const [projectId, setProjectId] = useState('all');
@@ -187,6 +189,7 @@ export default function FinancialPage() {
     try {
       const out = await fetchFinanceOverview(password, { projectId, fromMonth, toMonth });
       setOverview(out.overview || null);
+      setAdsense(out.adsense || null);
       if (out.fx) setFx(out.fx);
       if (out.overview?.settings) {
         setTaxRate(out.overview.settings.taxRatePct ?? 20);
@@ -406,6 +409,61 @@ export default function FinancialPage() {
             <p>{money(card.value, currency, fx)}</p>
           </article>
         ))}
+      </section>
+
+      <section className="admin-master__card" aria-label="Google AdSense readiness">
+        <h3>Google AdSense (revenue — separate from paid Google Ads)</h3>
+        {adsense ? (
+          <>
+            <p className="admin-master__lead">
+              Publisher <strong>{adsense.publisher?.id || 'pub-4012521753139352'}</strong> (existing
+              account reuse only; paid Google Ads campaigns untouched). Approval:{' '}
+              <strong>{adsense.status?.approvalStatus || 'UNVERIFIED'}</strong> · Delivery:{' '}
+              <strong>{adsense.status?.adDeliveryStatus || 'UNVERIFIED'}</strong> · Website:{' '}
+              <strong>{adsense.status?.websiteConnectionStatus || 'UNVERIFIED'}</strong>.
+            </p>
+            <p className="admin-master__lead">
+              ads.txt: <strong>{adsense.status?.adsTxtStatus || 'UNVERIFIED'}</strong> ·
+              Consent/CMP: <strong>{adsense.status?.consentStatus || 'UNVERIFIED'}</strong> · Live
+              ads enabled: <strong>{adsense.status?.liveAdsEnabled ? 'yes' : 'no'}</strong>
+            </p>
+            <p>
+              Imported verified AdSense revenue (ElegancyArt ledger, USD):{' '}
+              <strong>{money(adsense.revenue?.totalCents ?? 0, 'USD', fx)}</strong> · verified{' '}
+              {adsense.revenue?.verified ? 'yes' : 'no'} · entries{' '}
+              {adsense.revenue?.ledgerEntryCount ?? 0}
+            </p>
+            <ul className="admin-fin-cats">
+              {(adsense.projects || []).map((p) => (
+                <li key={p.projectId}>
+                  {p.projectId}:{' '}
+                  {p.restriction ||
+                    (p.adsenseEligible ? 'eligible pending verification' : 'excluded')}{' '}
+                  · owner approved {p.ownerApproved ? 'yes' : 'no'} · personalized ads{' '}
+                  {p.personalizedAdsAllowed ? 'allowed with consent' : 'not allowed'}
+                </li>
+              ))}
+            </ul>
+            {(adsense.status?.blockers || []).length ? (
+              <div>
+                <strong>Blockers</strong>
+                <ul className="admin-fin-cats">
+                  {(adsense.status?.blockers || []).map((b) => (
+                    <li key={b}>{b}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            {adsense.adsTxt?.line ? (
+              <p className="admin-master__lead">
+                Required ads.txt at {adsense.adsTxt.expectedUrl}: <code>{adsense.adsTxt.line}</code>{' '}
+                (live: {adsense.adsTxt.liveStatus})
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <p className="admin-master__lead">AdSense status not loaded.</p>
+        )}
       </section>
 
       <section className="admin-fin-charts">

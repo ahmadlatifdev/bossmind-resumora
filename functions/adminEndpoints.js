@@ -40,8 +40,10 @@ const {
   overviewToCsv,
   writeFinanceSettings,
   getFxRates,
+  listLedger,
 } = require('./lib/financeLedger');
 const { runDailyStockAllocation } = require('./lib/financeAllocation');
+const adsenseMonetization = require('./lib/adsenseMonetization');
 const brocOps = require('./lib/brocOps');
 const { logAudit } = require('./lib/auditLog');
 const { clientIp } = require('./lib/rateLimit');
@@ -341,7 +343,10 @@ function registerAdminEndpoints(exportsObj) {
     try {
       await assertAdminAccess(req, db, readAdminPassword());
       const snapshot = await selfHeal.getHealthSnapshot(db);
-      const dashboard = await getMasterDashboardData(db, snapshot);
+      const dashboard = {
+        ...(await getMasterDashboardData(db, snapshot)),
+        adsense: adsenseMonetization.getAdsenseMonetizationStatus(),
+      };
       await logAudit(
         db,
         auditEntry(req, {
@@ -2677,14 +2682,18 @@ function registerAdminEndpoints(exportsObj) {
           toMonth,
         });
         const fx = await getFxRates();
-        res.status(200).json({ ok: true, overview, fx });
+        const ledgerRows = await listLedger(db).catch(() => []);
+        const adsense = adsenseMonetization.buildAdsenseDashboard({ rows: ledgerRows });
+        res.status(200).json({ ok: true, overview, fx, adsense });
         return;
       }
 
       const financials = await buildFinancialDashboard(db, {
         revenueCents30d: revenueHint,
       });
-      res.status(200).json({ ok: true, financials });
+      const ledgerRows = await listLedger(db).catch(() => []);
+      const adsense = adsenseMonetization.buildAdsenseDashboard({ rows: ledgerRows });
+      res.status(200).json({ ok: true, financials, adsense });
     } catch (err) {
       const code = err.statusCode || 500;
       res.status(code).json({ error: err.message || 'Financials load failed' });
@@ -2729,6 +2738,87 @@ function registerAdminEndpoints(exportsObj) {
     } catch (err) {
       const code = err.statusCode || 500;
       res.status(code).json({ error: err.message || 'Allocation failed' });
+    }
+  });
+
+  /**
+   * Read-only Google AdSense monetization status + independent ledger summary.
+   * Reuses existing publisher pub-4012521753139352; never injects ads and
+   * never claims approval/delivery/revenue without live evidence.
+   */
+  exportsObj.getAdsenseStatus = onRequest(adminHttpOpts, async (req, res) => {
+    adminCors(res, req);
+    if (req.method === 'OPTIONS') {
+      res.status(204).send('');
+      return;
+    }
+    if (req.method !== 'GET') {
+      res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+    try {
+      await assertAdminAccess(req, db, readAdminPassword());
+      const rows = await listLedger(db).catch(() => []);
+      const adsense = adsenseMonetization.buildAdsenseDashboard({ rows });
+      res.status(200).json({ ok: true, adsense });
+    } catch (err) {
+      const code = err.statusCode || 500;
+      res.status(code).json({ error: err.message || 'AdSense status failed' });
+    }
+  });
+
+  /**
+   * Owner-only verified AdSense revenue import into the independent project
+   * ledger (financials). Deterministic doc IDs make re-import idempotent.
+   * Requires explicit verified=true + trusted reportSource; never fabricates
+   * revenue and never touches paid Google Ads campaigns or Stripe code.
+   */
+  exportsObj.importAdsenseRevenue = onRequest(adminHttpOpts, async (req, res) => {
+    adminCors(res, req);
+    if (req.method === 'OPTIONS') {
+      res.status(204).send('');
+      return;
+    }
+    if (req.method !== 'POST') {
+      res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+    try {
+      assertOwnerAccess(req, readOwnerPassword());
+      const body = parseBody(req);
+      const out = await adsenseMonetization.importAdsenseRevenue(db, {
+        projectId: body.projectId || 'elegancyart',
+        rows: body.rows,
+        reportSource: body.reportSource,
+        verified: body.verified === true,
+        fx: body.fx || null,
+        importedBy: 'owner',
+      });
+      await logAudit(
+        db,
+        auditEntry(req, {
+          actorLevel: 'owner',
+          endpoint: 'importAdsenseRevenue',
+          action: 'import',
+          targetId: String(out.projectId || 'elegancyart'),
+          summary: `AdSense revenue import days=${out.daysWritten} source=${out.reportSource}`,
+        })
+      );
+      res.status(200).json({ ok: true, ...out });
+    } catch (err) {
+      const code = err.statusCode || 500;
+      await logAudit(
+        db,
+        auditEntry(req, {
+          actorLevel: 'owner',
+          endpoint: 'importAdsenseRevenue',
+          action: 'import',
+          summary: 'AdSense revenue import rejected',
+          success: false,
+          errorCode: String(code),
+        })
+      );
+      res.status(code).json({ error: err.message || 'AdSense revenue import failed' });
     }
   });
 

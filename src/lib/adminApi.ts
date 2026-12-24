@@ -791,6 +791,137 @@ export type FinanceOverview = {
   };
 };
 
+export type AdsenseProjectPolicy = {
+  projectId: string;
+  divisionId: string;
+  domains: string[];
+  adsenseEligible: boolean;
+  ownerApproved: boolean;
+  siteVerified: boolean;
+  adsTxtPresent: boolean;
+  publisherCodePresent: boolean;
+  consentManagementVerified: boolean;
+  revenueImportEnabled: boolean;
+  personalizedAdsAllowed: boolean;
+  restriction: string | null;
+  allowedPlacements: string[];
+  prohibitedPathPatterns: string[];
+  notes: string;
+};
+
+export type AdsenseDashboard = {
+  generatedAt?: string;
+  publisher?: {
+    id?: string;
+    caPubId?: string;
+    accountReuseOnly?: boolean;
+    newAdSenseAccountAllowed?: boolean;
+    separateFromPaidGoogleAds?: boolean;
+  };
+  status?: {
+    approvalStatus?: string;
+    reviewStatus?: string;
+    publisherOwnershipStatus?: string;
+    onboardingStatus?: string;
+    websiteConnectionStatus?: string;
+    publisherCodeStatus?: string;
+    adsTxtStatus?: string;
+    consentStatus?: string;
+    adDeliveryStatus?: string;
+    revenueReportingStatus?: string;
+    liveAdsEnabled?: boolean;
+    autoAdsEnabled?: boolean;
+    financialClassification?: string;
+    googleAdsPaidCampaignsTouched?: boolean;
+    blockers?: string[];
+    policyIssues?: string[];
+    ownerActions?: string[];
+  };
+  consentPolicy?: { requirements?: string[] };
+  adsTxt?: {
+    expectedUrl?: string;
+    line?: string;
+    content?: string;
+    liveStatus?: string;
+  };
+  revenue?: {
+    projectId?: string;
+    currency?: string;
+    ledgerEntryCount?: number;
+    totalCents?: number;
+    impressions?: number;
+    clicks?: number;
+    byMonth?: Record<string, number>;
+    firstDate?: string | null;
+    lastDate?: string | null;
+    verified?: boolean;
+  };
+  projects?: AdsenseProjectPolicy[];
+  integration?: {
+    centralLedgerConnected?: boolean;
+    ledgerCollection?: string;
+    independentProjectLedger?: boolean;
+    consolidatedUnderUmbrella?: string;
+    revenueImportRequiresVerifiedReport?: boolean;
+    revenueImportEndpoint?: string;
+    statusEndpoint?: string;
+    financialClassification?: string;
+    paidGoogleAdsCampaignsTouched?: boolean;
+  };
+};
+
+export async function fetchAdsenseStatus(password: string) {
+  const res = await fetch('/api/admin/adsense-status', {
+    headers: adminHeaders(password),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data as { ok?: boolean; adsense?: AdsenseDashboard };
+}
+
+export async function importAdsenseRevenue(
+  ownerPasswordValue: string,
+  body: {
+    projectId?: string;
+    reportSource: 'adsense_management_api' | 'owner_verified_export';
+    verified: true;
+    rows: Array<{
+      date: string;
+      domain: string;
+      publisherId?: string;
+      currency: string;
+      earnings?: number;
+      earningsCents?: number;
+      impressions?: number;
+      clicks?: number;
+      rowKey?: string;
+    }>;
+    fx?: { rateToUsd: number; source: string; asOf: string } | null;
+  }
+) {
+  const res = await fetch('/api/admin/adsense-revenue', {
+    method: 'POST',
+    headers: {
+      ...adminHeaders(ownerPasswordValue),
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data as {
+    ok?: boolean;
+    imported?: boolean;
+    projectId?: string;
+    publisherId?: string;
+    reportSource?: string;
+    verified?: boolean;
+    rowsReceived?: number;
+    daysWritten?: number;
+    totalCents?: number;
+  };
+}
+
 export async function fetchFinanceOverview(
   password: string,
   opts?: { projectId?: string; fromMonth?: string; toMonth?: string }
@@ -804,7 +935,12 @@ export async function fetchFinanceOverview(
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-  return data as { ok?: boolean; overview?: FinanceOverview; fx?: Record<string, number> };
+  return data as {
+    ok?: boolean;
+    overview?: FinanceOverview;
+    fx?: Record<string, number>;
+    adsense?: AdsenseDashboard;
+  };
 }
 
 export async function exportFinanceCsv(
