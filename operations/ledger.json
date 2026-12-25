@@ -1941,5 +1941,42 @@
     },
     "rootCause": "META_ADS_ACCESS_TOKEN (system user 122098472811595484) has ads_management/ads_read/business_management/public_profile scopes, but its ROLE on the ad account does not permit account-level updates (spend_cap is an account admin setting, not a campaign operation).",
     "ownerActions": "1) In Meta Ads Manager, set the ACCOUNT SPENDING LIMIT to $40.00 USD manually (Account settings / Billing -> Payment settings -> Account spending limit), OR 2) In Business Settings -> Ad accounts -> act_1362945322265533, grant the system user 'Admin' (full control) role, then re-run this pass. Until spend_cap=4000 is confirmed, no ads may be created or activated."
+  },
+  "metaFundsFreezeVerified20261225": {
+    "recordedAt": "2026-12-25T17:55:00Z",
+    "verdict": "Funds freeze requested. Live read-only inventory of act_1362945322265533 shows the account is ALREADY frozen: spend_cap=4000 ($40.00 USD) is SET, amount_spent=0 (lifetime counter reset - NOT $53.65 as the request assumed), balance=0, 0 campaigns / 0 ad sets / 0 ads. No API cap write was needed (already at the desired $40); I did NOT raise it to 5400 (that would have loosened the freeze, and the $53.65 premise is stale). Internal guardrail confirmed net20 / paused / $0 effective budgets (not owner_funded). No new spend, no funds added, no refund.",
+    "liveState": {
+      "account": "act_1362945322265533",
+      "currency": "USD",
+      "account_status": 1,
+      "disable_reason": 0,
+      "balance": 0,
+      "amount_spent": 0,
+      "spend_cap": 4000,
+      "is_prepay_account": false,
+      "campaigns": 0,
+      "adsets": 0,
+      "ads": 0
+    },
+    "freezeConfirmation": {
+      "activeCampaignsToPause": 0,
+      "lifetimeCap": "spend_cap=4000 ($40.00 USD) already in place - freeze effective",
+      "capWriteAttempted": false,
+      "note": "Requested spend_cap=5400 ($54) was NOT applied because amount_spent is 0 (not $53.65) and raising the cap from $40 to $54 would loosen the freeze. No change made."
+    },
+    "internalGuardrail": {
+      "fundingMode": "net20",
+      "paused": true,
+      "netUsd": 0,
+      "hardCeilingUsd": 10,
+      "externalDailyBudgetUsd": 0,
+      "ceiling": 0,
+      "metaEffective": 0,
+      "googleEffective": 0,
+      "googleAdsPaused": true,
+      "ownerFunded": false
+    },
+    "paymentMethodSafety": "No card removal attempted via API. Optional manual path (only if owner wants zero card exposure): Ads Manager -> Billing & payments -> Payment methods -> Visa *4327 -> ... -> Remove.",
+    "ownerActions": "None required to freeze - the account is already capped at $40 with $0 spend and no campaigns. If the owner wants the card removed entirely, do it manually via Billing & payments -> Payment methods."
   }
 }

@@ -327,3 +327,11 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - The system-user token has `ads_management/ads_read` but its role cannot update account-level `spend_cap`. Per the hard gate, stopped before creating/activating any ad. $0 spend, nothing mutated.
 - Owner action: set the Account spending limit to $40 manually in Ads Manager, or grant the system user Admin role on `act_1362945322265533`, then re-run.
 - Ledger entry `metaSpendCapPermissionBlocked20261225` added; committed and pushed.
+
+## 2026-12-25 - Meta funds freeze verified (already frozen)
+
+- Live read-only inventory of `act_1362945322265533`: `spend_cap=4000` ($40.00 USD) **already set**, `amount_spent=0` (lifetime counter reset — not $53.65 as assumed), `balance=0`, **0 campaigns / 0 ad sets / 0 ads**, `disable_reason=0`.
+- No API cap write needed (already at $40); did **not** raise to $54 (would loosen the freeze; the $53.65 premise is stale). No active campaigns to pause; $0 new spend; no funds added; no refund.
+- Internal guardrail confirmed `net20` / `paused=true` / $0 effective budgets (not owner_funded).
+- Optional: remove Visa *4327 manually via Ads Manager → Billing & payments → Payment methods (not done via API).
+- Ledger entry `metaFundsFreezeVerified20261225` added; committed and pushed.
