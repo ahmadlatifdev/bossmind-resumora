@@ -23,6 +23,11 @@ export const REEL_LANG_LABELS = Object.freeze({
 });
 
 /** A reel topic with its localized title and the available language versions. */
+// Live TikTok profile (verified). The per-reel `tiktok` field falls back to this
+// profile URL until each reel's specific public video URL is confirmed, so the
+// "Watch on TikTok" button never dead-ends.
+export const TIKTOK_PROFILE_URL = 'https://www.tiktok.com/@resumora.com';
+
 export const REELS = Object.freeze([
   {
     id: 'welcome-resumora',
@@ -76,19 +81,19 @@ export const REELS = Object.freeze([
         permalink: 'https://www.facebook.com/reel/1098157976587427',
         mp4: '/reels/tailor-en.mp4',
         instagram: 'https://www.instagram.com/reel/DhF-m2jhy7k/',
-        tiktok: null,
+        tiktok: TIKTOK_PROFILE_URL,
       },
       fr: {
         permalink: 'https://www.facebook.com/reel/29547388424915598',
         mp4: '/reels/tailor-fr.mp4',
         instagram: 'https://www.instagram.com/reel/DhGY7a0O6XM/',
-        tiktok: null,
+        tiktok: TIKTOK_PROFILE_URL,
       },
       es: {
         permalink: 'https://www.facebook.com/reel/1135004305977175',
         mp4: '/reels/tailor-es.mp4',
         instagram: 'https://www.instagram.com/reel/DhGazyoqROC/',
-        tiktok: null,
+        tiktok: TIKTOK_PROFILE_URL,
       },
     },
   },

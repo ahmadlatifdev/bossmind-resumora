@@ -295,3 +295,10 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - Exact owner action: confirm/upload the 3 videos, then for each video open it → Share → Copy link and provide the canonical `https://www.tiktok.com/@resumora.com/video/<id>` URLs so I can wire `reels.js` and deploy.
 - No code change this pass (no verified URLs); no deploy. Paid ads remain PAUSED, $0 spend.
 - Ledger entry `tiktokVideoVerifyBlocked20261225` added; committed and pushed.
+
+## 2026-12-25 - TikTok profile fallback wired + earning activation confirmed
+
+- Wired a safe TikTok fallback: `src/lib/reels.js` now sets `tiktok: TIKTOK_PROFILE_URL` (`https://www.tiktok.com/@resumora.com`) for the `tailor-resume` EN/FR/ES versions (FB + IG URLs unchanged). The "Watch on TikTok" buttons on `/reels`, `/fr/reels`, `/es/reels` now render and link to the live profile instead of dead-ending. Per-video URLs remain optional to replace.
+- Confirmed earning/ads state: Stripe LIVE links ($29/$49/$79/$110) + LAUNCH20 (not re-audited); browser tracking IDs (VITE_GA/GOOGLE_ADS/META_PIXEL/LINKEDIN) are NOT supplied; no ad billing/credits; guardrail live `net20`/`paused=true`/`netUsd=0`/`hardCeilingUsd=10` (USD shared daily)/`metaLifetimeCeilingCad=10`. No spend (no owner funding approval + no ad credentials).
+- Verification: `npm run build` pass (11.1s); live HTTP 200 on 12 paths. Frontend change (reels.js) → CI deploy path.
+- Ledger entry `tiktokReelsWiringAndEarningActivation20261225` added; committed and pushed.

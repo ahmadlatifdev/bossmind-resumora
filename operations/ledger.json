@@ -1852,5 +1852,29 @@
     },
     "whyNotWired": "No 3 confirmed public video URLs exist to wire. Wiring reels.js would require fabricating URLs (forbidden). The profile shows only 1 video, so 3 EN/FR/ES URLs cannot be sourced.",
     "ownerActions": "1) Confirm how many videos are actually live on @resumora.com (live shows 1). 2) If 3 are intended, upload the missing FR + ES videos (and re-upload EN if needed) via TikTok Studio. 3) For each of the 3 videos, open it -> Share -> Copy link, and provide the exact canonical URLs (https://www.tiktok.com/@resumora.com/video/<id>) so I can wire them into src/lib/reels.js (tiktok field per language) and deploy. 4) TikTok app review 7598567792329377803 remains optional for API auto-publish. Paid ads stay PAUSED, $0 spend."
+  },
+  "tiktokReelsWiringAndEarningActivation20261225": {
+    "recordedAt": "2026-12-25T16:45:00Z",
+    "verdict": "Wired a safe TikTok profile fallback into the reels so the 'Watch on TikTok' buttons are no longer dead, and confirmed the earning/ads state. The live TikTok profile @resumora.com still has videoCount=1 and itemList=[] (no per-video URLs extractable), so src/lib/reels.js now links the tailor-resume EN/FR/ES TikTok buttons to the live profile https://www.tiktok.com/@resumora.com via a TIKTOK_PROFILE_URL constant. Per-video URLs remain optional to replace. Ads guardrail stays net20/paused ($0 spend) because no owner funding approval and no ad billing/tracking credentials are supplied.",
+    "tiktokWiring": {
+      "liveProfile": "https://www.tiktok.com/@resumora.com (uniqueId resumora.com, nickname 'Resumora Gets you Hired', videoCount=1, itemList empty)",
+      "reelsJs": "Added TIKTOK_PROFILE_URL = 'https://www.tiktok.com/@resumora.com'; set tiktok: TIKTOK_PROFILE_URL for tailor-resume en/fr/es (FB + IG URLs unchanged); welcome-resumora and duty-to-achievement keep tiktok:null (no TikTok counterpart).",
+      "buttons": "ReelPlayerPage.tsx renders the 'Watch on TikTok' link when reelTikTokUrl() is non-null, so /reels, /fr/reels, /es/reels now show an active TikTok button linking to the profile.",
+      "profileLink": "Footer (SiteFooter), SocialFollowBar, and index.html JSON-LD sameAs already use https://www.tiktok.com/@resumora.com (set in prior commit 7c814fd).",
+      "remainingOptional": "Replace TIKTOK_PROFILE_URL with per-language video URLs once the 3 canonical https://www.tiktok.com/@resumora.com/video/<id> URLs are provided."
+    },
+    "earningActivation": {
+      "stripe": "LIVE payment links (Basic $29 / Balanced-Pro $49 / Professional $79 / Advanced $110) + LAUNCH20 promotion codes enabled (already complete, not re-audited).",
+      "trackingIds": "NOT supplied: VITE_GA_MEASUREMENT_ID / VITE_META_PIXEL_ID (browser) / VITE_GOOGLE_ADS_ID / VITE_GOOGLE_ADS_CONVERSION_LABEL / VITE_LINKEDIN_PARTNER_ID / VITE_LINKEDIN_CONVERSION_ID are all empty (only the Meta dataset secret META_PIXEL_ID exists, which is the CAPI dataset id, not browser tracking).",
+      "adBillingCredits": "Absent (no Google Ads OAuth/refresh token, no owner funding approval).",
+      "guardrailLive": "GET /api/admin/ads-guardrail-status: fundingMode=net20, paused=true, netUsd=0, hardCeilingUsd=10 (USD shared_daily_all_channels), metaLifetimeCeilingCad=10, externalDailyBudgetUsd=0, googleAdsPaused=true.",
+      "readyToActivateValues": "If owner later authorizes owner_funded bootstrap: POST /api/admin/ads-funding-mode {fundingMode:'owner_funded', externalDailyBudgetUsd:<=40, hardCeilingUsd:<=40, paused:false} then node scripts/ads-budget-guardrail.mjs --apply; Meta lifetime stays CA$10, shared daily USD ceiling, 20% net-revenue guardrail still enforced. NOT applied (no approval)."
+    },
+    "verification": {
+      "build": "npm run build pass (11.1s)",
+      "liveHttp": "resumora.net /, /pricing, /login, /reels, /fr/reels, /es/reels, /privacy, /terms, /cookie-policy, /refund-policy, /admin/master, /admin/system-health all HTTP 200",
+      "deploy": "Frontend change (src/lib/reels.js) pushed to main -> CI deploy-prod path (manual deploy fallback documented)."
+    },
+    "ownerActions": "1) (Optional) Provide the 3 canonical TikTok video URLs to replace the profile fallback in reels.js. 2) (Optional) Supply browser tracking IDs (VITE_GA_MEASUREMENT_ID/VITE_META_PIXEL_ID/VITE_GOOGLE_ADS_ID/VITE_GOOGLE_ADS_CONVERSION_LABEL/VITE_LINKEDIN_PARTNER_ID/CONVERSION_ID) and re-deploy to enable consent-gated analytics. 3) (Optional) If owner-funded ads bootstrap is desired, authorize exact budget via POST /api/admin/ads-funding-mode (owner_funded, externalDailyBudgetUsd) then run ads-budget-guardrail --apply. 4) TikTok app review 7598567792329377803 (optional for API publishing). Paid ads remain PAUSED with $0 spend until all safeguards + explicit owner approval."
   }
 }
