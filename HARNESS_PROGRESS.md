@@ -335,3 +335,11 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - Internal guardrail confirmed `net20` / `paused=true` / $0 effective budgets (not owner_funded).
 - Optional: remove Visa *4327 manually via Ads Manager → Billing & payments → Payment methods (not done via API).
 - Ledger entry `metaFundsFreezeVerified20261225` added; committed and pushed.
+
+## 2026-12-25 - Meta launch blocked on DSA (EU targeting)
+
+- FINAL OVERRIDE launch authorized; `spend_cap=4000` already set (verified), USD, Pixel live, 3 videos live at `/reels/tailor-{en,fr,es}.mp4`.
+- Campaign creation works via API, but the ad set fails on **code 100 subcode 3858081 "No advertiser indicated" (`dsa_beneficiary`)** — required for France/Spain (EU) targeting under the Digital Services Act. Fixed 3 other parameter errors (budget-sharing field, deprecated `video_feeds`, deprecated/combined interests → broad targeting).
+- All orphan PAUSED campaigns deleted; account back to **0 campaigns**, **$0 spend**, `spend_cap=4000` intact.
+- Owner action (one of): set "Beneficiary and payer" in Ads Manager → Ad account settings; or provide the exact beneficiary/payor entity names (I set `dsa_beneficiary`/`dsa_payor`); or approve Canada-only targeting (no DSA requirement).
+- Ledger entry `metaLaunchDsaBlocked20261225` added; committed and pushed.

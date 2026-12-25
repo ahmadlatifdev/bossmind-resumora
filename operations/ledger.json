@@ -1978,5 +1978,28 @@
     },
     "paymentMethodSafety": "No card removal attempted via API. Optional manual path (only if owner wants zero card exposure): Ads Manager -> Billing & payments -> Payment methods -> Visa *4327 -> ... -> Remove.",
     "ownerActions": "None required to freeze - the account is already capped at $40 with $0 spend and no campaigns. If the owner wants the card removed entirely, do it manually via Billing & payments -> Payment methods."
+  },
+  "metaLaunchDsaBlocked20261225": {
+    "recordedAt": "2026-12-25T18:15:00Z",
+    "verdict": "FINAL OVERRIDE launch authorized (skip API spend_cap gate). spend_cap=4000 was already set and verified; account accessible, USD, Pixel live, 3 videos live at /reels/tailor-{en,fr,es}.mp4. Campaign creation via API works, but the AD SET consistently fails on Meta's EU targeting requirement: code 100 subcode 3858081 'No advertiser indicated' (dsa_beneficiary required) for France/Spain (EU) targeting. Fixed three other parameter errors along the way (is_adset_budget_sharing_enabled, deprecated video_feeds placement, deprecated/combined interests -> switched to broad targeting). All orphan PAUSED campaigns were deleted; account back to 0 campaigns; $0 spend.",
+    "errorsFixed": [
+      "is_adset_budget_sharing_enabled must be explicit -> set false",
+      "facebook_positions 'video_feeds' deprecated -> removed (feed/story/facebook_reels)",
+      "flexible_spec interests combined/deprecated (subcode 1870247) -> dropped interests, broad targeting"
+    ],
+    "blocker": {
+      "code": 100,
+      "subcode": 3858081,
+      "message": "No advertiser indicated - dsa_beneficiary required",
+      "cause": "EU (France/Spain) targeting requires the Digital Services Act 'Beneficiary and payer' transparency fields, which identify who is promoted and who pays. This is the owner's legal identity and must not be guessed."
+    },
+    "state": {
+      "campaigns": 0,
+      "adsets": 0,
+      "ads": 0,
+      "spend_cap": 4000,
+      "spend": "$0 (all created objects were PAUSED and deleted)"
+    },
+    "ownerActions": "ONE of: 1) Ads Manager -> Ad account settings -> 'Beneficiary and payer' -> set the legal entity (e.g. BossMind / owner name) for both Beneficiary and Payer, then I re-run; 2) tell me the exact beneficiary + payor entity names and I'll set dsa_beneficiary/dsa_payor on the ad set; 3) approve Canada-only targeting (no EU -> no DSA requirement) and I'll launch CA-only immediately. No spend occurred; spend_cap=4000 still in place."
   }
 }
