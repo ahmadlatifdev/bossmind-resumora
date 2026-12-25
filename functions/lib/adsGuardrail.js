@@ -1,7 +1,17 @@
 'use strict';
 
-// All amounts are USD. Keep cents through aggregation and floor only at allocation.
+// All shared-channel amounts are USD. Keep cents through aggregation and floor
+// only at allocation. HARD_CEILING_USD is the shared DAILY ceiling across the
+// combined Google + Meta + LinkedIn + TikTok net20 allocation. It is NOT a Meta
+// lifetime authorization and is never the source of a Meta-specific budget: the
+// Meta lifetime spend limit is a fixed CAD ceiling (see metaStartupFunding.js
+// MAX_INITIAL_META_DEPOSIT_CAD / metaEligibility.js), never US$10.
 const HARD_CEILING_USD = 10;
+const HARD_CEILING_CURRENCY = 'USD';
+const HARD_CEILING_SCOPE = 'shared_daily_all_channels';
+const META_LIFETIME_CEILING_CAD = 10;
+const COMBINED_DAILY_BUDGET_TARGET_CAD = 2;
+const COMBINED_MONTHLY_CEILING_CAD = 61;
 const FUNDING_MODES = Object.freeze(['net20', 'owner_funded']);
 const CHANNELS = Object.freeze(['google', 'meta', 'linkedin', 'tiktok']);
 const TWO_CHANNEL_SHARES = Object.freeze({ google: 0.6, meta: 0.4 });
@@ -303,6 +313,11 @@ function computeGuardrail(input = {}) {
     bootstrap,
     externalDailyBudgetUsd: external,
     hardCeilingUsd: hardCeiling,
+    hardCeilingCurrency: HARD_CEILING_CURRENCY,
+    hardCeilingScope: HARD_CEILING_SCOPE,
+    metaLifetimeCeilingCad: META_LIFETIME_CEILING_CAD,
+    combinedDailyBudgetTargetCad: COMBINED_DAILY_BUDGET_TARGET_CAD,
+    combinedMonthlyCeilingCad: COMBINED_MONTHLY_CEILING_CAD,
     netUsd,
     weeklyNetUsd,
     monthlyNetUsd,
@@ -776,6 +791,11 @@ function isDuplicateAllocation(existingAllocation, candidateAllocation) {
 
 module.exports = {
   HARD_CEILING_USD,
+  HARD_CEILING_CURRENCY,
+  HARD_CEILING_SCOPE,
+  META_LIFETIME_CEILING_CAD,
+  COMBINED_DAILY_BUDGET_TARGET_CAD,
+  COMBINED_MONTHLY_CEILING_CAD,
   FUNDING_MODES,
   CHANNELS,
   TWO_CHANNEL_SHARES,

@@ -529,7 +529,14 @@ function registerAdminEndpoints(exportsObj) {
           summary: `ads hard ceiling -> $${ceiling}`,
         })
       );
-      res.status(200).json({ ok: true, hardCeilingUsd: ceiling });
+      res.status(200).json({
+        ok: true,
+        hardCeilingUsd: ceiling,
+        hardCeilingCurrency: 'USD',
+        hardCeilingScope: 'shared_daily_all_channels',
+        metaLifetimeCeilingCad: 10,
+        note: 'hardCeilingUsd is the shared USD DAILY ceiling across combined channels; the Meta lifetime ceiling is a separate fixed CA$10 limit and is not affected by this setting.',
+      });
     } catch (err) {
       const code = err.statusCode || 500;
       res.status(code).json({ error: err.message || 'Set hard ceiling failed' });

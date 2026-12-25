@@ -10,6 +10,11 @@ const {
   computeThreeChannelSplit,
   computeKillRules,
   HARD_CEILING_USD,
+  HARD_CEILING_CURRENCY,
+  HARD_CEILING_SCOPE,
+  META_LIFETIME_CEILING_CAD,
+  COMBINED_DAILY_BUDGET_TARGET_CAD,
+  COMBINED_MONTHLY_CEILING_CAD,
   resolveSplit,
   validateSplit,
   allocate,
@@ -84,6 +89,30 @@ test('hard ceiling $10 caps even when 20% is higher', () => {
   const g = computeGuardrail({ netUsd: 500, weeklyNetUsd: 3500 }); // daily 100, weekly 700
   assert.equal(g.ceiling, HARD_CEILING_USD); // min(10, 100) = 10
   assert.equal(g.totalEffective, 4);
+});
+
+test('hardCeilingUsd is a shared USD daily ceiling, never a Meta lifetime authorization', () => {
+  const g = computeGuardrail({ netUsd: 500, weeklyNetUsd: 3500 });
+  assert.equal(g.hardCeilingCurrency, 'USD');
+  assert.equal(g.hardCeilingScope, 'shared_daily_all_channels');
+  assert.equal(g.hardCeilingUsd, HARD_CEILING_USD);
+  // The shared USD ceiling must never surface as US$10 of Meta spend: Meta's
+  // share is a fraction of the combined ceiling, not the whole ceiling.
+  assert.ok(g.channels.meta < HARD_CEILING_USD);
+  assert.ok(g.metaEffective < HARD_CEILING_USD);
+});
+
+test('Meta lifetime ceiling is a fixed CAD limit distinct from the shared USD ceiling', () => {
+  assert.equal(META_LIFETIME_CEILING_CAD, 10);
+  assert.equal(COMBINED_DAILY_BUDGET_TARGET_CAD, 2);
+  assert.equal(COMBINED_MONTHLY_CEILING_CAD, 61);
+  const g = computeGuardrail({ netUsd: 1000, weeklyNetUsd: 7000 });
+  assert.equal(g.metaLifetimeCeilingCad, META_LIFETIME_CEILING_CAD);
+  assert.equal(g.combinedDailyBudgetTargetCad, COMBINED_DAILY_BUDGET_TARGET_CAD);
+  assert.equal(g.combinedMonthlyCeilingCad, COMBINED_MONTHLY_CEILING_CAD);
+  // The shared daily ceiling is USD; the Meta lifetime ceiling is CAD and fixed.
+  assert.equal(g.hardCeilingCurrency, 'USD');
+  assert.equal(g.metaLifetimeCeilingCad, META_LIFETIME_CEILING_CAD);
 });
 
 test('does not auto-scale above cap; configured budgets only shrink to ceiling', () => {
