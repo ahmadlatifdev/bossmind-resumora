@@ -2001,5 +2001,25 @@
       "spend": "$0 (all created objects were PAUSED and deleted)"
     },
     "ownerActions": "ONE of: 1) Ads Manager -> Ad account settings -> 'Beneficiary and payer' -> set the legal entity (e.g. BossMind / owner name) for both Beneficiary and Payer, then I re-run; 2) tell me the exact beneficiary + payor entity names and I'll set dsa_beneficiary/dsa_payor on the ad set; 3) approve Canada-only targeting (no EU -> no DSA requirement) and I'll launch CA-only immediately. No spend occurred; spend_cap=4000 still in place."
+  },
+  "linkedinDroppedForever20261225": {
+    "recordedAt": "2026-12-25T18:35:00Z",
+    "verdict": "LinkedIn dropped forever from the public social surface. Removed LinkedIn (resumora369) from src/lib/social.js (SOCIAL_PROFILES + SOCIAL_ICON_PATHS), src/components/SiteFooter.tsx (SOCIAL_DEFS), index.html Organization JSON-LD sameAs, and the footer.social.linkedin label from locales/en.json + fr.json + es.json. Removed VITE_SOCIAL_LINKEDIN + VITE_LINKEDIN_PARTNER_ID/CONVERSION_ID from .env.example. Active socials are now Facebook (facebook.com/resumora) + Instagram (instagram.com/resumora_global) + TikTok (tiktok.com/@resumora.com) only.",
+    "changed": {
+      "src/lib/social.js": "removed linkedin icon + profile (SOCIAL_PROFILES now facebook/instagram/tiktok)",
+      "src/components/SiteFooter.tsx": "removed linkedin SOCIAL_DEFS entry",
+      "index.html": "removed linkedin from JSON-LD sameAs (now FB/IG/TikTok)",
+      "locales/en.json|fr.json|es.json": "removed footer.social.linkedin label",
+      ".env.example": "removed VITE_SOCIAL_LINKEDIN + VITE_LINKEDIN_PARTNER_ID + VITE_LINKEDIN_CONVERSION_ID"
+    },
+    "activeSocials": [
+      "https://www.facebook.com/resumora",
+      "https://www.instagram.com/resumora_global/",
+      "https://www.tiktok.com/@resumora.com"
+    ],
+    "note": "Internal LinkedIn remnants (consent-gated Insight Tag in analytics.js/App.tsx, ad-fund dashboard channel label, scheduler platform list) left as no-op/out-of-scope; not part of the public social surface. LinkedIn Ads remain ignored (account On hold).",
+    "verification": {
+      "build": "npm run build pass (17.9s)"
+    }
   }
 }

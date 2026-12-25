@@ -343,3 +343,11 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - All orphan PAUSED campaigns deleted; account back to **0 campaigns**, **$0 spend**, `spend_cap=4000` intact.
 - Owner action (one of): set "Beneficiary and payer" in Ads Manager → Ad account settings; or provide the exact beneficiary/payor entity names (I set `dsa_beneficiary`/`dsa_payor`); or approve Canada-only targeting (no DSA requirement).
 - Ledger entry `metaLaunchDsaBlocked20261225` added; committed and pushed.
+
+## 2026-12-25 - LinkedIn dropped forever
+
+- Removed LinkedIn (`resumora369`) from the public social surface: `src/lib/social.js` (icon + profile), `src/components/SiteFooter.tsx`, `index.html` JSON-LD `sameAs`, and `footer.social.linkedin` from `locales/{en,fr,es}.json`. Removed `VITE_SOCIAL_LINKEDIN` + `VITE_LINKEDIN_PARTNER_ID`/`CONVERSION_ID` from `.env.example`.
+- Active socials now: **Facebook + Instagram + TikTok only** (`facebook.com/resumora`, `instagram.com/resumora_global`, `tiktok.com/@resumora.com`).
+- Marked LinkedIn DROPPED FOREVER in `docs/campaigns/linkedin-launch.md`, `docs/social-launch-execution.md`, `docs/income-launch-week.md`, `docs/RUNBOOK.md`. Internal no-op remnants (Insight Tag, ad-fund channel label, scheduler platform list) left out of scope.
+- `npm run build` pass (17.9s). Frontend change → CI deploy path.
+- Ledger entry `linkedinDroppedForever20261225` added; committed and pushed.

@@ -1,5 +1,9 @@
 # LinkedIn launch · paused
 
+> **DROPPED FOREVER (2026-12-25).** LinkedIn is removed from Resumora.net. This document is
+> retained as a historical record only — do NOT run LinkedIn ads, add a LinkedIn payment method,
+> or use the LinkedIn organic posting instructions. Active socials = Facebook + Instagram + TikTok.
+
 All paid platforms share the [20% net-income budget](budget-guardrail.md).
 Use daily, trailing seven-day and month-to-date limits together. In `net20` a nonpositive
 net gives $0. Only the owner can authorize a limited pre-sales `owner_funded` period.

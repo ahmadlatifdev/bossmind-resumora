@@ -39,11 +39,6 @@ const SOCIAL_DEFS: SocialLink[] = [
     href: import.meta.env.VITE_SOCIAL_TIKTOK || 'https://www.tiktok.com/@resumora.com',
     labelKey: 'footer.social.tiktok',
   },
-  {
-    id: 'linkedin',
-    href: import.meta.env.VITE_SOCIAL_LINKEDIN || 'https://www.linkedin.com/company/resumora369',
-    labelKey: 'footer.social.linkedin',
-  },
   { id: 'x', href: import.meta.env.VITE_SOCIAL_X, labelKey: 'footer.social.x' },
   { id: 'youtube', href: import.meta.env.VITE_SOCIAL_YOUTUBE, labelKey: 'footer.social.youtube' },
 ];

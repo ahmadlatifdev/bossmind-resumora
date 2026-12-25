@@ -1,4 +1,7 @@
-# Social Launch Execution Pack — Facebook, Instagram, LinkedIn
+# Social Launch Execution Pack - Facebook, Instagram, TikTok
+
+> **LinkedIn DROPPED FOREVER (2026-12-25).** Ignore all LinkedIn posting/outreach steps below.
+> Active socials are Facebook + Instagram + TikTok only.
 
 Zero / low budget organic execution for Resumora.net (`LAUNCH20`: 20% off first 20; Basic $29 /
 Pro $49 / Business $79 USD). No paid spend without owner approval and a positive 20% guardrail

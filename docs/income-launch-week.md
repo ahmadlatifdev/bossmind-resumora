@@ -1,6 +1,9 @@
-# Fastest path to first income (this week) — Launch Playbook
+# Fastest path to first income (this week) - Launch Playbook
 
-Goal: land the first Stripe payment within 24–72h using organic posting + direct outreach.
+> **LinkedIn DROPPED FOREVER (2026-12-25).** Skip the LinkedIn posts and LinkedIn DM templates
+> below. Active socials = Facebook + Instagram + TikTok.
+
+Goal: land the first Stripe payment within 24-72h using organic posting + direct outreach.
 
 ## Offer
 
