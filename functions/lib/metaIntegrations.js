@@ -184,16 +184,25 @@ async function debugTokenValue({ config = {}, token, fetchImpl = fetch } = {}) {
     }
     const adsPermissionsGranted = ADS_SCOPES.every((s) => scopes.includes(s));
     const accountKey = config.adAccountId ? `act_${config.adAccountId}` : '';
-    const adAccountInGranular =
-      !accountKey || !granularByScope.ads_management
-        ? null
-        : granularByScope.ads_management.some(
-            (id) => id === accountKey || digitsOnly(id) === config.adAccountId
-          );
+    const isSystemUser = String(d.type || '').toUpperCase() === 'SYSTEM_USER';
+    const adsManagementEntry = granularByScope.ads_management;
+    const adsManagementTargets = Array.isArray(adsManagementEntry) ? adsManagementEntry : null;
+    // Meta returns system-user granular scopes without target_ids; access is
+    // still proven separately by the live ad account read. For user tokens keep
+    // the strict target check and treat explicit empty target lists as failure.
+    let adAccountInGranular;
+    if (!accountKey || !adsManagementTargets) adAccountInGranular = null;
+    else if (isSystemUser && adsManagementTargets.length === 0) adAccountInGranular = null;
+    else {
+      adAccountInGranular = adsManagementTargets.some(
+        (id) => id === accountKey || digitsOnly(id) === config.adAccountId
+      );
+    }
     return {
       available: true,
       valid: d.is_valid === true,
       type: d.type || null,
+      isSystemUser,
       appId: d.app_id ? String(d.app_id) : null,
       userId: d.user_id ? String(d.user_id) : null,
       expiresAt: d.expires_at ? Number(d.expires_at) : null,
@@ -418,53 +427,95 @@ async function readPagesAndInstagram(config, { fetchImpl = fetch } = {}) {
   if (!token) {
     return { ok: false, blocked: 'meta_ads_credentials_missing', pages: [] };
   }
+  const fields =
+    'id,name,instagram_business_account{id,username,name},connected_whatsapp_business_account{id,name}';
+  const rows = [];
+  let source = 'me_accounts';
+  let primaryError = null;
   try {
     const data = await graphRequest({
       baseUrl: config.graphBase,
       path: 'me/accounts',
       token,
-      query: {
-        fields:
-          'id,name,instagram_business_account{id,username,name},connected_whatsapp_business_account{id,name}',
-        limit: 100,
-      },
+      query: { fields, limit: 100 },
       fetchImpl,
     });
-    const rows = Array.isArray(data.data) ? data.data : [];
-    const pages = rows.map((row) => ({
-      id: String(row.id || ''),
-      name: String(row.name || ''),
-      instagramBusinessAccount:
-        row.instagram_business_account && row.instagram_business_account.id
-          ? {
-              id: String(row.instagram_business_account.id),
-              username: row.instagram_business_account.username || null,
-              name: row.instagram_business_account.name || null,
-            }
-          : null,
-      connectedWhatsAppBusinessAccount:
-        row.connected_whatsapp_business_account && row.connected_whatsapp_business_account.id
-          ? {
-              id: String(row.connected_whatsapp_business_account.id),
-              name: row.connected_whatsapp_business_account.name || null,
-            }
-          : null,
-    }));
-    return {
-      ok: true,
-      blocked: null,
-      pages: pages.filter((p) => p.id),
-      pageConfigured: pages.some((p) => p.id === String(config.pageId || '')),
-      instagramConnected: pages.some((p) => Boolean(p.instagramBusinessAccount)),
-    };
+    if (Array.isArray(data.data)) rows.push(...data.data);
   } catch (err) {
+    primaryError = err;
+  }
+  // System-user tokens commonly have no /me/accounts edge; business-owned
+  // Pages are still discoverable with business_management via owned_pages.
+  if (!rows.length && config.businessId) {
+    try {
+      const data = await graphRequest({
+        baseUrl: config.graphBase,
+        path: `${config.businessId}/owned_pages`,
+        token,
+        query: { fields, limit: 100 },
+        fetchImpl,
+      });
+      if (Array.isArray(data.data) && data.data.length > 0) {
+        rows.push(...data.data);
+        source = 'business_owned_pages';
+      }
+    } catch (err) {
+      if (!rows.length && primaryError) {
+        return {
+          ok: false,
+          blocked: 'meta_pages_lookup_failed',
+          pages: [],
+          source: null,
+          error: safeMessage(primaryError, [token]),
+        };
+      }
+      if (!rows.length) {
+        return {
+          ok: false,
+          blocked: 'meta_pages_lookup_failed',
+          pages: [],
+          source: null,
+          error: safeMessage(err, [token]),
+        };
+      }
+    }
+  }
+  if (!rows.length && primaryError) {
     return {
       ok: false,
       blocked: 'meta_pages_lookup_failed',
       pages: [],
-      error: safeMessage(err, [token]),
+      source: null,
+      error: safeMessage(primaryError, [token]),
     };
   }
+  const pages = rows.map((row) => ({
+    id: String(row.id || ''),
+    name: String(row.name || ''),
+    instagramBusinessAccount:
+      row.instagram_business_account && row.instagram_business_account.id
+        ? {
+            id: String(row.instagram_business_account.id),
+            username: row.instagram_business_account.username || null,
+            name: row.instagram_business_account.name || null,
+          }
+        : null,
+    connectedWhatsAppBusinessAccount:
+      row.connected_whatsapp_business_account && row.connected_whatsapp_business_account.id
+        ? {
+            id: String(row.connected_whatsapp_business_account.id),
+            name: row.connected_whatsapp_business_account.name || null,
+          }
+        : null,
+  }));
+  return {
+    ok: true,
+    blocked: null,
+    pages: pages.filter((p) => p.id),
+    pageConfigured: pages.some((p) => p.id === String(config.pageId || '')),
+    instagramConnected: pages.some((p) => Boolean(p.instagramBusinessAccount)),
+    source,
+  };
 }
 
 async function verifyWhatsAppMessaging(config, { fetchImpl = fetch } = {}) {
@@ -690,6 +741,7 @@ async function discoverMetaIntegrations({
     tokenPermissions: {
       valid: tokenDebug.valid,
       type: tokenDebug.type || null,
+      systemUser: tokenDebug.isSystemUser === true,
       scopes: tokenDebug.scopes || [],
       adsPermissionsGranted: tokenDebug.adsPermissionsGranted === true,
       adAccountInGranular: tokenDebug.adAccountInGranular ?? null,
@@ -720,6 +772,7 @@ async function discoverMetaIntegrations({
     pages: pages.pages,
     pagesOk: pages.ok,
     pagesError: pages.error || null,
+    pagesSource: pages.source || null,
     pageConfigured: config.pageId || null,
     whatsapp,
     threads,

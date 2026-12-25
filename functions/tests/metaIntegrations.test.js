@@ -6,6 +6,7 @@ const {
   getMetaIntegrationConfig,
   debugTokenValue,
   ensureWebsiteDataset,
+  readPagesAndInstagram,
   verifyWhatsAppMessaging,
   verifyThreadsAccount,
   discoverMetaIntegrations,
@@ -82,6 +83,57 @@ test('debug token verifies ads_management/ads_read scopes and own ad account gra
   const serialized = JSON.stringify(result);
   assert.equal(serialized.includes('ads-token-secret'), false);
   assert.equal(serialized.includes('app-secret'), false);
+});
+
+test('debug token treats SYSTEM_USER granular scopes without target_ids as sufficient', async () => {
+  const cfg = getMetaIntegrationConfig(ENV);
+  const fetchImpl = async () =>
+    jsonResponse({
+      data: {
+        is_valid: true,
+        type: 'SYSTEM_USER',
+        app_id: '2667063943813628',
+        user_id: '122098472811595484',
+        expires_at: 0,
+        scopes: ['ads_management', 'ads_read', 'business_management', 'public_profile'],
+        granular_scopes: [
+          { scope: 'ads_management' },
+          { scope: 'ads_read' },
+          { scope: 'business_management' },
+        ],
+      },
+    });
+  const result = await debugTokenValue({ config: cfg, token: cfg.adsToken, fetchImpl });
+  assert.equal(result.valid, true);
+  assert.equal(result.type, 'SYSTEM_USER');
+  assert.equal(result.isSystemUser, true);
+  assert.equal(result.adsPermissionsGranted, true);
+  assert.equal(result.adAccountInGranular, null);
+  assert.equal(result.sufficientForOwnAccount, true);
+});
+
+test('pages discovery falls back to business owned_pages when me/accounts is empty', async () => {
+  const cfg = getMetaIntegrationConfig({
+    ...ENV,
+    META_BUSINESS_ID: '1846537562512056',
+    FACEBOOK_PAGE_ID: '111222333',
+    META_PAGE_ID: '',
+  });
+  const fetchImpl = async (url) => {
+    const u = String(url);
+    if (u.includes('/me/accounts')) return jsonResponse({ data: [] });
+    if (u.includes('/1846537562512056/owned_pages')) {
+      return jsonResponse({ data: [{ id: '111222333', name: 'Resumora' }] });
+    }
+    throw new Error('unexpected ' + u);
+  };
+  const result = await readPagesAndInstagram(cfg, { fetchImpl });
+  assert.equal(result.ok, true);
+  assert.equal(result.source, 'business_owned_pages');
+  assert.equal(result.pages.length, 1);
+  assert.equal(result.pages[0].id, '111222333');
+  assert.equal(result.pageConfigured, true);
+  assert.equal(result.instagramConnected, false);
 });
 
 test('debug token flags missing ads scopes or wrong account target', async () => {
