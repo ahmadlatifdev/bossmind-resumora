@@ -4,9 +4,10 @@ All tracking loads **only after cookie consent** (`src/components/CookieConsent.
 `src/lib/consent.js` `hasCookieConsent()`), never blocks auth/Stripe, and never sends PII.
 No-ops safely while IDs/tokens are empty (current state).
 
-## Current state (2026-12-23)
+## Current state (2026-12-25)
 
-- **Live Meta tracking IDs/tokens are still missing in Secret Manager** — `META_PIXEL_ID`/`META_DATASET_ID`, `META_CAPI_TOKEN`, `META_ADS_ACCESS_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `THREADS_ACCESS_TOKEN` are unset/empty; `META_AD_ACCOUNT_ID=1362945322265533` is recorded (owner-reported USD account pending live API verification). Google Ads/LinkedIn/GA IDs remain unset and Google Ads stays paused/untouched.
+- **Meta production credentials configured (no activation/spend):** Secret Manager `resumora-live` has `META_ADS_ACCESS_TOKEN` version 2 (non-expiring `SYSTEM_USER`, scopes `ads_management`, `ads_read`, `business_management`, `public_profile`; version 1 disabled), `META_AD_ACCOUNT_ID=1362945322265533` (verified USD `Resumora Ads`), `META_BUSINESS_ID=1846537562512056`, `META_DATASET_ID=1226961459895853`, `META_PIXEL_ID=1226961459895853` (`Resumora Website` dataset recovered, not duplicated), `META_CAPI_TOKEN` (same system-user token), and `FACEBOOK_PAGE_ID=1029999840194518` (`Resumora` Page discovered via business `owned_pages`). Live `refresh_meta_integrations` reports `websiteDataset.action=recovered`, `capi.configured=true`, `pagesOk=true`, `pagesSource=business_owned_pages`, `sufficientForOwnAccount=true`; remaining blockers are `instagram_business_account_not_linked`, `whatsapp_messaging_credentials_missing`, `threads_credentials_missing`. `VITE_META_PIXEL_ID=1226961459895853` is a GitHub build secret and the deployed hosting bundle contains the consent-gated Pixel code for that ID.
+- **Not yet live-verified:** no Meta Events Manager active Test Events session or real consent-gated Stripe purchase has been observed, so Stripe Purchase tracking remains unverified (`purchaseTrackingVerified` false); the token lacks Instagram/WhatsApp scopes and `FACEBOOK_PAGE_ACCESS_TOKEN`/`INSTAGRAM_CREDENTIALS` remain unusable; `WHATSAPP_BUSINESS_ACCOUNT_ID`, `THREADS_ACCESS_TOKEN`, `THREADS_USER_ID` are absent. Google Ads/LinkedIn/GA IDs remain unset and Google Ads stays paused/untouched.
 - **Server-side Meta CAPI forwarder is wired and consent-gated** — `functions/lib/metaCapi.js` sends confirmed Stripe purchases only when marketing consent was captured at checkout (Payment Link `client_reference_id` `marketing_consent=1` or Checkout Session metadata written into `revenue_ledger.marketingConsent`), uses Stripe Checkout Session ID as `event_id` for browser/CAPI dedupe, is idempotent via `meta_capi_events/{sessionId}`, and supports `META_DATASET_ID`/`META_PIXEL_ID` plus Firestore accounting dataset fallback. The `advertisingFundTrigger` resolves `META_CAPI_TOKEN` from Secret Manager at runtime before forwarding.
 - **Meta integration discovery exists** — `functions/lib/metaIntegrations.js` + admin actions `ensure_meta_dataset`, `verify_whatsapp_messaging`, `verify_threads_account`, `refresh_meta_integrations`; dataset recovery prevents duplicates; token permissions/WhatsApp/Threads are reported read-only until credentials are added.
 - **Consent-gated loaders now exist in code** (`src/lib/analytics.js`):
@@ -37,10 +38,7 @@ No-ops safely while IDs/tokens are empty (current state).
     offline conversion upload; see `docs/campaigns/google-ads-automation.md`.
   - `CookieConsent.tsx` accept → `trackPageView()` → loaders; `App.tsx` also calls
     `ensureMetaPixelLoaded()` + `ensureLinkedInInsightLoaded()` on mount when consent was saved.
-- **Server-side Meta CAPI forwarder is NOT wired yet** (no `META_CAPI_TOKEN`). Add it in
-  `functions/lib/stripeEventProcessor.js` (`handleCheckoutSessionCompleted`, after the paid
-  check) once the token + hashed-email consent approach is approved — never expose the token
-  client-side.
+- **Server-side Meta CAPI forwarder is wired** — `functions/lib/stripeEventProcessor.js` persists `marketingConsent` into `revenue_ledger`; `functions/adminEndpoints.js` `advertisingFundTrigger` resolves `META_CAPI_TOKEN`, `META_PIXEL_ID`/`META_DATASET_ID` at runtime and calls `forwardVerifiedPurchaseToMetaCapi` for confirmed paid purchases with explicit marketing consent. Direct CAPI connectivity was proven by accepted test requests to dataset `1226961459895853` (`events_received: 1`), but no production Stripe purchase has been forwarded and no active Test Events session was verified; keep `verify_meta_tracking` untouched until live evidence exists.
 
 ## Exact environment variables
 
@@ -60,13 +58,18 @@ into `.env.local`. Vite inlines them at build time — a rebuild/redeploy is req
 
 ### Server-only secrets (Google Secret Manager, project `resumora-live`)
 
-| Secret                                                                           | Purpose                                                                |
-| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `META_CAPI_TOKEN`                                                                | Conversions API token (future server-side Purchase forwarder).         |
-| `META_ADS_ACCESS_TOKEN`                                                          | Meta Marketing API (future budget/pause automation).                   |
-| `META_AD_ACCOUNT_ID`                                                             | Meta ad account `act_...` (future budget/pause automation).            |
-| `GOOGLE_ADS_CLIENT_ID` / `GOOGLE_ADS_CLIENT_SECRET` / `GOOGLE_ADS_REFRESH_TOKEN` | Google Ads API v26 OAuth (developer token obsolete/sunset 2026-09-09). |
-| `GOOGLE_ADS_CUSTOMER_ID` / `GOOGLE_ADS_LOGIN_CUSTOMER_ID`                        | Optional Google Ads account IDs (customer defaults to `9753489156`).   |
+| Secret                                                                           | Purpose                                                                    |
+| -------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `META_CAPI_TOKEN`                                                                | Conversions API token (server-side Purchase forwarder; system-user token). |
+| `META_ADS_ACCESS_TOKEN`                                                          | Meta Marketing API non-expiring system-user token (v2 active).             |
+| `META_AD_ACCOUNT_ID`                                                             | Meta ad account `act_1362945322265533` (verified USD account).             |
+| `META_BUSINESS_ID`                                                               | Meta business `1846537562512056` (used for `owned_pages` fallback).        |
+| `META_PIXEL_ID` / `META_DATASET_ID`                                              | Dedicated website dataset/Pixel `1226961459895853` (`Resumora Website`).   |
+| `FACEBOOK_PAGE_ID`                                                               | `Resumora` Page `1029999840194518` (business-owned).                       |
+| `WHATSAPP_BUSINESS_ACCOUNT_ID` / `WHATSAPP_ACCESS_TOKEN`                         | WhatsApp Business messaging verification (still missing/blocked).          |
+| `THREADS_ACCESS_TOKEN` / `THREADS_USER_ID`                                       | Threads account verification (still missing/blocked).                      |
+| `GOOGLE_ADS_CLIENT_ID` / `GOOGLE_ADS_CLIENT_SECRET` / `GOOGLE_ADS_REFRESH_TOKEN` | Google Ads API v26 OAuth (developer token obsolete/sunset 2026-09-09).     |
+| `GOOGLE_ADS_CUSTOMER_ID` / `GOOGLE_ADS_LOGIN_CUSTOMER_ID`                        | Optional Google Ads account IDs (customer defaults to `9753489156`).       |
 
 Never put these in `VITE_*` or commit them; functions read them from Secret Manager.
 

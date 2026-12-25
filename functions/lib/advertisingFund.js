@@ -487,6 +487,7 @@ function buildPlatformStates({
   performance = null,
   googlePfc = null,
   metaEligibility = null,
+  metaPixelConfigured = false,
   fxUsdCad = 0,
   growth = {},
 }) {
@@ -835,7 +836,7 @@ function buildPlatformStates({
         ownerPauseNote: pauseEntry ? pauseEntry.note || '' : '',
         ownerConfirmedAt: pauseEntry ? pauseEntry.ownerConfirmedAt || null : null,
         conversionActions: [],
-        metaPixelConfigured: Boolean(metaLive && metaLive.metaPixelConfigured === true),
+        metaPixelConfigured: Boolean(metaPixelConfigured),
         billingInfo: metaLive && metaLive.account ? metaLive.account : null,
         startupFunding: startupFunding || null,
         metaEligibility: metaEligibility || null,
@@ -1189,6 +1190,7 @@ async function syncCentralAdvertisingFund({
     activeAllowed: false,
     requestedStatus: 'PAUSED',
     blocked: 'meta_ads_credentials_missing',
+    error: null,
   };
   let metaAccountSnapshot = null;
   let metaFundingDetails = null;
@@ -1393,6 +1395,7 @@ async function syncCentralAdvertisingFund({
           Boolean(existingCampaign) &&
           String(existingCampaign.status || '').toUpperCase() === 'PAUSED',
         campaign: existingCampaign || null,
+        error: null,
       };
     } else {
       if (metaAccountReadyForPausedSubmission && typeof metaClient.createCampaign === 'function') {
@@ -1435,6 +1438,7 @@ async function syncCentralAdvertisingFund({
           activeAllowed: false,
           requestedStatus: 'PAUSED',
           blocked,
+          error: null,
         };
       }
     }
@@ -1536,6 +1540,7 @@ async function syncCentralAdvertisingFund({
     conversionVerified,
     metaConversionVerified,
     metaLive: provisionalMetaLive,
+    metaPixelConfigured: Boolean(metaTracking && metaTracking.pixelConfigured),
     startupFunding,
     performance,
     fxUsdCad,
@@ -1862,6 +1867,7 @@ async function syncCentralAdvertisingFund({
     performance,
     googlePfc: googleDisplayPfc,
     metaEligibility,
+    metaPixelConfigured: Boolean(metaTracking && metaTracking.pixelConfigured),
     fxUsdCad,
     growth: {
       bingLive: bingLiveForState,

@@ -101,6 +101,21 @@ test('central fund: zero eligible revenue => zero allowance, no platform auto-ac
   }
 });
 
+test('central fund platform state reflects Meta Pixel configuration from integration tracking', () => {
+  const states = buildPlatformStates({
+    guard: guard(),
+    accounting: {},
+    googleLive: null,
+    platforms: discoverPlatforms({ META_PIXEL_ID: '1226961459895853' }),
+    safetyControl: buildInitialHoldDoc({ nowMs: NOW }),
+    conversionVerified: false,
+    metaPixelConfigured: true,
+  });
+  const meta = states.find((s) => s.id === 'meta_ads');
+  assert.equal(meta.metaPixelConfigured, true);
+  assert.equal(meta.conversionVerified, false);
+});
+
 test('central fund: confirmed revenue allocates max 20% once across channels (not per platform)', () => {
   const fund = computeCentralFund({
     guard: guard({

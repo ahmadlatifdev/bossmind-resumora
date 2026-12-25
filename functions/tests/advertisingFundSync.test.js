@@ -201,6 +201,7 @@ test('central sync reports startup funding, proposed allocation simulation, PFC 
   assert.ok(centralDoc.metaIntegrations.blockers.includes('meta_ads_credentials_missing'));
   assert.ok(centralDoc.metaIntegrations.missingSecrets.includes('META_ADS_ACCESS_TOKEN'));
   assert.equal(meta.conversionVerified, false);
+  assert.equal(centralDoc.metaSync.submission.error, null);
   assert.ok(db.store.has('ads_guardrails/meta_ads_live_state'));
 
   if (originalCache) require.cache[googleControllerPath] = originalCache;
