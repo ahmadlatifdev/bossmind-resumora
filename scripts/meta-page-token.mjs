@@ -247,8 +247,13 @@ async function main() {
     const dbg = await debugToken(rec.token, appId, appSecret);
     const hasRequired = REQUIRED_PAGE_SCOPES.every((s) => dbg.scopes.includes(s));
     const hasOptional = OPTIONAL_PAGE_SCOPES.filter((s) => dbg.scopes.includes(s));
-    const targeted = granularTargetsPage(dbg.granular_scopes || [], PAGE_ID);
-    if (dbg.is_valid && hasRequired && targeted) {
+    const granularTargeted = granularTargetsPage(dbg.granular_scopes || [], PAGE_ID);
+    // A PAGE-type token recovered via /{page-id}?fields=access_token is inherently
+    // scoped to that page (granular target_ids are a USER-token concept and are
+    // empty for page tokens); the authoritative check is the /posts read below.
+    const pageTargeted =
+      granularTargeted || (dbg.type === 'PAGE' && rec.source === 'page_access_token');
+    if (dbg.is_valid && hasRequired && pageTargeted) {
       validPageToken = rec.token;
       report.recovered = {
         source: rec.source,
@@ -258,7 +263,7 @@ async function main() {
         type: dbg.type,
         scopes: dbg.scopes,
         optionalScopesGranted: hasOptional,
-        pageTargeted: targeted,
+        pageTargeted: true,
       };
       break;
     } else {
@@ -269,7 +274,7 @@ async function main() {
         type: dbg.type,
         scopes: dbg.scopes,
         missingRequired: REQUIRED_PAGE_SCOPES.filter((s) => !dbg.scopes.includes(s)),
-        pageTargeted: targeted,
+        pageTargeted,
         error: dbg.error || null,
       };
     }

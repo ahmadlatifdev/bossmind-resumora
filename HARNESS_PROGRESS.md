@@ -267,3 +267,14 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - Added a safety guard to `scripts/save-meta-token.ps1`: it now rejects any value not starting with `EAA` (in addition to length ≥ 20), preventing a wrong clipboard/file value from being stored as `META_SYSTEM_USER_TOKEN`.
 - `META_ADS_ACCESS_TOKEN` untouched; paid ads remain PAUSED with $0 spend. Owner action: place the EAA token in `C:\temp\meta-token.txt` (or copy only the token to clipboard), then rerun the two commands.
 - Ledger entry `metaTokenApplyBlocked20261225` added; committed and pushed.
+
+## 2026-12-25 - Facebook Page publishing unblocked + launch posts published
+
+- `META_ADS_ACCESS_TOKEN` now carries the Page scopes (owner regenerated): `read_insights, pages_show_list, ads_management, ads_read, business_management, pages_read_engagement, pages_manage_metadata, pages_manage_posts, pages_manage_engagement, public_profile`. Read-only verification confirmed `pages_manage_posts`, `pages_read_engagement`, `pages_show_list` all true.
+- Derived a valid non-expiring PAGE token via `GET /1029999840194518?fields=id,name,access_token` and stored it as a **new version of `FACEBOOK_PAGE_ACCESS_TOKEN`** (`node scripts/meta-page-token.mjs --store`). Functional `GET /1029999840194518/posts?limit=1` → HTTP 200. `GET /insights?metric=page_impressions` → Graph code 100 "valid insights metric" for page_fans/page_impressions/page_engaged_users (metric-validation quirk, not a permission block). `META_ADS_ACCESS_TOKEN` untouched.
+- Fixed `scripts/meta-page-token.mjs`: a PAGE-type token recovered via `/{page}?fields=access_token` is now treated as page-scoped (granular target_ids are a USER-token concept).
+- Published the 3 missing EN/FR/ES `LAUNCH20` launch text posts (published_posts had 0 LAUNCH20 posts): `1029999840194518_122132958747043960` (EN), `..._122132958753043960` (FR), `..._122132958765043960` (ES).
+- Channel status: Facebook LIVE + token recovered + posts published; Instagram LIVE (3 reels + profile 200) but no IG API token; LinkedIn LIVE (documented) no API token (curl 999 = bot protection); TikTok pending/rejected no token (null in reels.js, VITE_SOCIAL_TIKTOK unset); Threads/YouTube/WhatsApp no credentials; Postiz healthy/idle (postiz + postgres + redis Up 7 days, /health/status 307→/auth, no channels).
+- Guardrails live: `paused=true`, `fundingMode=net20`, `netUsd=0`, `hardCeilingUsd=10` `hardCeilingCurrency=USD` `hardCeilingScope=shared_daily_all_channels`, `metaLifetimeCeilingCad=10`; paid ads PAUSED, $0 spend.
+- Functions suite 240 pass; live HTTP 200 on `/`, `/pricing`, `/login`, `/reels`, `/fr/reels`, `/es/reels`, `/privacy`, `/terms`, `/cookie-policy`, `/refund-policy`, `/admin/master`, `/admin/system-health`. No functions/src/frontend change → no deploy.
+- Ledger entry `finalSocialActivationPass20261225` added; committed and pushed.
