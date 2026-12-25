@@ -1999,5 +1999,17 @@
       "noDeploy": "No functions/src code changed this run (scripts/package.json/docs/.env.example only), so no CI deploy was triggered."
     },
     "ownerActions": "Remaining owner-only action: in Meta Business Settings -> Users -> System Users -> BossMind Resumora (live-verified id 122098472811595484; confirm if 615979864531879 is intended) -> Generate New Token -> app 2667063943813628 -> tick pages_manage_posts, pages_read_engagement, pages_show_list (optional read_insights), keep ads_management/ads_read/business_management/public_profile -> generate. Then run: pwsh -NoProfile -File scripts/save-meta-token.ps1 -TokenFile C:\\temp\\meta-token.txt, then node scripts/meta-page-token.mjs --store. Paid ads remain PAUSED with $0 spend; no expenditure authorized."
+  },
+  "metaTokenApplyBlocked20261225": {
+    "recordedAt": "2026-12-25T15:25:00Z",
+    "verdict": "Owner reported generating a fresh System User token (scopes ads_management, ads_read, business_management, public_profile, pages_show_list, pages_manage_posts, pages_read_engagement, pages_manage_metadata, pages_manage_engagement, read_insights) at C:\\temp\\meta-token.txt or Windows clipboard. The apply flow was attempted but BLOCKED: C:\\temp\\meta-token.txt is missing, and the Windows clipboard contains 3549 chars starting with 'App' (not 'EAA'), so no valid token value is available to save. Stopped without guessing/fabricating; nothing was written to Secret Manager and no ads/spend was touched.",
+    "attempt": {
+      "tokenFile": "C:\\temp\\meta-token.txt -> MISSING",
+      "clipboard": "3549 chars, prefix 'App', startsWithEAA=false (not a Meta token)",
+      "saveScript": "pwsh -NoProfile -File scripts/save-meta-token.ps1 -TokenFile C:\\temp\\meta-token.txt -> failed closed 'Token file not found: C:\\temp\\meta-token.txt' (exit 1)",
+      "store": "NOT run (blocked before token save)"
+    },
+    "safetyGuardAdded": "scripts/save-meta-token.ps1 now rejects any value that does not start with 'EAA' (in addition to the length check), so a wrong clipboard/file value can never be written to META_SYSTEM_USER_TOKEN.",
+    "ownerActions": "Place the fresh EAA token in C:\\temp\\meta-token.txt (plain text, no BOM, no trailing newline) - or copy ONLY the token to the clipboard - then run: pwsh -NoProfile -File scripts\\save-meta-token.ps1 -TokenFile C:\\temp\\meta-token.txt, then node scripts\\meta-page-token.mjs --store. Then re-confirm scopes, granular target 1029999840194518, /posts + /insights checks, and FACEBOOK_PAGE_ACCESS_TOKEN new version. Paid ads remain PAUSED with $0 spend; META_ADS_ACCESS_TOKEN untouched."
   }
 }

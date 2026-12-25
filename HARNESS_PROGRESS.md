@@ -259,3 +259,11 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - Live run: ads token still lacks page scopes; `META_SYSTEM_USER_TOKEN` not yet present in Secret Manager; recovery `recoveredTokens=0`. Automatic recovery remains blocked on the owner generating the token.
 - Verification: functions suite 240 pass; `npm run build` pass; live HTTP 200 on `/`, `/pricing`, `/login`, `/reels`, `/fr/reels`, `/es/reels`, `/admin/master`, `/admin/system-health`. No functions/src change → no CI deploy. Guardrails unchanged (shared USD daily ceiling; Meta lifetime CA$10; ads PAUSED, $0 spend).
 - Ledger entry `metaPageTokenSaveFlow20261225` added; committed and pushed.
+
+## 2026-12-25 - Meta System User token apply attempt blocked (token not present)
+
+- Owner reported a fresh System User token (with pages_show_list/pages_manage_posts/pages_read_engagement/pages_manage_metadata/pages_manage_engagement/read_insights + ads/business scopes) saved at `C:\temp\meta-token.txt` or the clipboard. Attempted the apply flow and **stopped**: `C:\temp\meta-token.txt` is missing, and the Windows clipboard holds 3549 chars starting with `App` (not `EAA`), so no valid token value is available.
+- `pwsh -NoProfile -File scripts/save-meta-token.ps1 -TokenFile C:\temp\meta-token.txt` failed closed: `Token file not found: C:\temp\meta-token.txt` (exit 1). Nothing was written to Secret Manager; `node scripts/meta-page-token.mjs --store` was not run.
+- Added a safety guard to `scripts/save-meta-token.ps1`: it now rejects any value not starting with `EAA` (in addition to length ≥ 20), preventing a wrong clipboard/file value from being stored as `META_SYSTEM_USER_TOKEN`.
+- `META_ADS_ACCESS_TOKEN` untouched; paid ads remain PAUSED with $0 spend. Owner action: place the EAA token in `C:\temp\meta-token.txt` (or copy only the token to clipboard), then rerun the two commands.
+- Ledger entry `metaTokenApplyBlocked20261225` added; committed and pushed.

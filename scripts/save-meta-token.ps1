@@ -57,6 +57,10 @@ if ($token.Length -lt 20) {
     Write-Error 'Token too short to be a valid Meta access token; refusing to save.'
     exit 2
 }
+if (-not $token.StartsWith('EAA')) {
+    Write-Error ("Refusing to save: the provided value does not look like a Meta access token (must start with 'EAA', got prefix '" + $token.Substring(0, [Math]::Min(3, $token.Length)) + "'). Re-check -TokenFile / clipboard content.")
+    exit 2
+}
 
 $tmpDir = Join-Path ([System.IO.Path]::GetTempPath()) ('save-meta-token-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null
