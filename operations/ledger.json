@@ -2021,5 +2021,30 @@
     "verification": {
       "build": "npm run build pass (17.9s)"
     }
+  },
+  "metaCanadaLaunchBlockedDevMode20261225": {
+    "recordedAt": "2026-12-25T18:55:00Z",
+    "verdict": "Canada-only launch attempted (to bypass EU DSA). spend_cap=4000 verified, currency=USD. Campaign + ad set created successfully via API, but the ad CREATIVE fails: code 100 subcode 1885183 'Ads creative post was created by an app that is in development mode. It must be in public to create this ad.' The Meta app 2667063943813628 is in DEVELOPMENT mode, so the API cannot create/activate ads. Fixed earlier parameter errors (is_adset_budget_sharing_enabled, video_feeds deprecated, advantage_audience flag, video thumbnail image_url). Orphan PAUSED campaign/ad set deleted; 0 campaigns remain; $0 spend.",
+    "progress": {
+      "spend_cap": "4000 (verified)",
+      "currency": "USD",
+      "campaign": "created then deleted (PAUSED)",
+      "adset": "created then deleted (PAUSED)",
+      "creative": "BLOCKED - code 100 subcode 1885183 app in development mode",
+      "fixedErrors": [
+        "is_adset_budget_sharing_enabled",
+        "video_feeds deprecated placement",
+        "targeting_automation.advantage_audience",
+        "video thumbnail image_url required"
+      ]
+    },
+    "blocker": {
+      "code": 100,
+      "subcode": 1885183,
+      "message": "Ads creative post was created by an app that is in development mode. It must be in public to create this ad.",
+      "rootCause": "Meta app 2667063943813628 is in Development mode; ads_management requires the app to be Live (App Review + Business Verification)."
+    },
+    "state": { "campaigns": 0, "adsets": 0, "ads": 0, "spend_cap": 4000, "spend": "$0" },
+    "ownerActions": "ONE of: 1) Meta Developer Console -> App 2667063943813628 -> App Review -> submit ads_management + ads_read for review, complete Business Verification, then set the app to Live mode; or 2) create the campaign manually in Ads Manager UI (Canada-only, Traffic/Link Clicks, $10/day, ages 22-54, video tailor-en.mp4 + tailor-fr.mp4, LAUNCH20 copy). No spend occurred; spend_cap=4000 still in place."
   }
 }

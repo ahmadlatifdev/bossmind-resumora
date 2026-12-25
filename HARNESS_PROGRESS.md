@@ -351,3 +351,10 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - Marked LinkedIn DROPPED FOREVER in `docs/campaigns/linkedin-launch.md`, `docs/social-launch-execution.md`, `docs/income-launch-week.md`, `docs/RUNBOOK.md`. Internal no-op remnants (Insight Tag, ad-fund channel label, scheduler platform list) left out of scope.
 - `npm run build` pass (17.9s). Frontend change → CI deploy path.
 - Ledger entry `linkedinDroppedForever20261225` added; committed and pushed.
+
+## 2026-12-25 - Meta Canada-only launch blocked (app in development mode)
+
+- Canada-only launch attempted (bypass EU DSA). `spend_cap=4000` verified, USD. Campaign + ad set created OK, but the ad CREATIVE fails: **code 100 subcode 1885183** "app in development mode" — Meta app `2667063943813628` must be Live (App Review + Business Verification) to create ads.
+- Fixed 4 parameter errors en route (budget-sharing field, `video_feeds` deprecated, `advantage_audience` flag, video thumbnail `image_url`). Orphan PAUSED campaign/ad set deleted; 0 campaigns, $0 spend.
+- Owner action: set app `2667063943813628` to Live (App Review for `ads_management`/`ads_read`), or create the campaign manually in Ads Manager (Canada-only, $10/day).
+- Ledger entry `metaCanadaLaunchBlockedDevMode20261225` added; committed and pushed.
