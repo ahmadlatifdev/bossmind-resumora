@@ -53,11 +53,18 @@ Goal: land the first Stripe payment within 24–72h using organic posting + dire
 > Lanzamiento: **-20 % para los primeros 20** con el código `LAUNCH20`.
 > → https://resumora.net/pricing?utm_source=linkedin&utm_medium=social&utm_campaign=launch_first20
 
-## Direct-message templates (send 10–20/day)
+### TikTok post (EN/FR/ES)
+
+> **(EN)** Your resume shouldn't read like the job posting. Tailor it in 3 steps - honest AI, ATS-safe, EN/FR/ES. 20% off the first 20 with code LAUNCH20.
+> **(FR)** Votre CV ne devrait pas ressembler à l'offre. Adaptez-le en 3 étapes - IA honnête, compatible ATS, FR/EN/ES. -20 % pour les 20 premiers avec le code LAUNCH20.
+> **(ES)** Tu CV no debería parecer la oferta. Adáptalo en 3 pasos - IA honesta, apto para ATS, ES/EN/FR. -20 % para los primeros 20 con el código LAUNCH20.
+> Link: https://resumora.net/pricing?utm_source=tiktok&utm_medium=social&utm_campaign=launch_first20
+
+## Direct-message templates (send 10-20/day)
 
 ### Job seekers
 
-- EN: "Hi {name} — saw you're in {field}. Quick one: if your resume still reads like the job posting, recruiters notice. I built Resumora to tailor it in 3 steps (EN/FR/ES, ATS-safe). This week it's 20% off with code LAUNCH20 → {pricing UTM link}. Want me to walk you through it?"
+- EN: "Hi {name} - saw you're in {field}. Quick one: if your resume still reads like the job posting, recruiters notice. I built Resumora to tailor it in 3 steps (EN/FR/ES, ATS-safe). This week it's 20% off with code LAUNCH20 → {pricing UTM link}. Want me to walk you through it?"
 - FR: "Bonjour {name} — votre CV ressemble-t-il à l'offre ? Resumora l'adapte en 3 étapes (FR/EN/ES, compatible ATS). -20 % cette semaine, code LAUNCH20 → {lien}."
 - ES: "Hola {name} — ¿tu CV se parece a la oferta? Resumora lo adapta en 3 pasos (ES/EN/FR, apto ATS). -20 % esta semana, código LAUNCH20 → {enlace}."
 

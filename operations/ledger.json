@@ -1876,5 +1876,41 @@
       "deploy": "Frontend change (src/lib/reels.js) pushed to main -> CI deploy-prod path (manual deploy fallback documented)."
     },
     "ownerActions": "1) (Optional) Provide the 3 canonical TikTok video URLs to replace the profile fallback in reels.js. 2) (Optional) Supply browser tracking IDs (VITE_GA_MEASUREMENT_ID/VITE_META_PIXEL_ID/VITE_GOOGLE_ADS_ID/VITE_GOOGLE_ADS_CONVERSION_LABEL/VITE_LINKEDIN_PARTNER_ID/CONVERSION_ID) and re-deploy to enable consent-gated analytics. 3) (Optional) If owner-funded ads bootstrap is desired, authorize exact budget via POST /api/admin/ads-funding-mode (owner_funded, externalDailyBudgetUsd) then run ads-budget-guardrail --apply. 4) TikTok app review 7598567792329377803 (optional for API publishing). Paid ads remain PAUSED with $0 spend until all safeguards + explicit owner approval."
+  },
+  "organicAndTinyBudgetPrep20261225": {
+    "recordedAt": "2026-12-25T17:00:00Z",
+    "verdict": "Completed the organic ($0) launch kit and confirmed Meta/Google tiny-budget prep stays PAUSED with credits tracked separately. Created docs/directory-launch-kit.md (9 directories with exact URL/tagline/description/logo/pricing/LAUNCH20/UTM), added TikTok EN/FR/ES launch copy to income-launch-week.md, and added CASL-safe partner/warm outreach templates (employment agencies, colleges, career centers, EN/FR/ES with identification + opt-out) to social-launch-execution.md. LinkedIn paid ads ignored/On hold/organic-only. Guardrail net20/paused/$0; ads-budget-guardrail dry-run verified. No code change (docs only).",
+    "organicKit": {
+      "directoryKit": "docs/directory-launch-kit.md (NEW) - Product Hunt, SaaSHub, AlternativeTo, Futurepedia, There's An AI For That, Toolify, BetaList, IndieHackers, AI Scout, each with URL, tagline, EN description, logo https://resumora.net/resumora-logo.png, pricing $29/$49/$79, LAUNCH20, per-directory UTM link; no auto-posting.",
+      "tiktokCopy": "income-launch-week.md - added TikTok EN/FR/ES launch post copy + tiktok UTM link.",
+      "caslOutreach": "social-launch-execution.md - added CASL-safe partner/warm outreach templates (employment agency, college/career center, EN/FR/ES) with sender identification and opt-out language.",
+      "existing": "income-launch-week.md already has EN/FR/ES LinkedIn/Facebook/Instagram launch posts + job-seeker/coach/HR DM templates; social-launch-execution.md already has daily 15-min checklist + Stripe LAUNCH20 monitoring + 5-coach B2B outreach."
+    },
+    "metaPrep": {
+      "status": "PAUSED / $0. docs/campaigns/meta-launch.md + meta-launch.csv complete: Resumora_Launch_Meta_Conversions, OUTCOME_SALES/Purchase, Canada EN/FR/ES combined, placements automatic (FB+IG Feed/Story/Reels), CA$10 lifetime cap, US$40 deposit reconciled separately, kill rules ($70-100 0 purchases / CPA>plan / ROAS<2.5x), activation gate (tracking->billing->budget>0->owner approval). Note: plan uses Canada-only EN/FR/ES (not a France/Spain geo split).",
+      "credits": "Meta $10 USD WhatsApp credit workflow documented (claim manually; tracked separately; folds into 20% cap on exhaustion)."
+    },
+    "googlePrep": {
+      "status": "PAUSED / $0. docs/campaigns/google-search-launch.md + google-search-keywords.csv complete: Resumora_Launch_Google_Search, Search-only, CA/UK/FR/ES EN/FR/ES, brand + phrase keywords, negatives, RSAs EN/FR/ES, sitelinks, UTM. $500 USD credit apply/verify workflow in Billing->Promotions (manual, not auto-claimed).",
+      "credits": "Google $500 USD credit workflow documented; tracked separately; pause before exhaustion."
+    },
+    "linkedinPaid": {
+      "status": "IGNORED / organic-only. Account 562334099 left On hold; no payment method added; no spend; excluded from active budget."
+    },
+    "guardrailAdmin": {
+      "liveStatus": "GET /api/admin/ads-guardrail-status: fundingMode=net20, paused=true, netUsd=0, hardCeilingUsd=10 (USD shared_daily_all_channels), metaLifetimeCeilingCad=10, externalDailyBudgetUsd=0, googleAdsPaused=true.",
+      "dryRun": "node scripts/ads-budget-guardrail.mjs prints net20/paused/$0, googleEffective=0, metaEffective=0, hardCeilingUsd=10, credits google $500 (inactive)/meta $10 (inactive); requires a gcloud ADC token at %TEMP%/gtok.txt (created for this run). --apply writes a snapshot only, never a provider action.",
+      "ownerFunded": "setAdsFundingMode remains available for later explicit owner_funded authorization; NOT enabled."
+    },
+    "tracking": {
+      "wired": "trackPurchase() (analytics.js) fires GA4 purchase + Meta fbq Purchase (eventID=session) + Google Ads conversion + LinkedIn conversion, consent-gated + duplicate-safe; attribution.js captures utm_*/gclid/fbclid; stripeCheckout.js client_reference_id = uid|attribution (webhook splits on first |) into revenue_ledger.",
+      "present": "VITE_META_PIXEL_ID (GitHub secret 1226961459895853) + META_PIXEL_ID/META_DATASET_ID/META_CAPI_TOKEN (Secret Manager).",
+      "missing": "VITE_GA_MEASUREMENT_ID, VITE_GOOGLE_ADS_ID, VITE_GOOGLE_ADS_CONVERSION_LABEL, VITE_LINKEDIN_PARTNER_ID, VITE_LINKEDIN_CONVERSION_ID (browser tracking not active for GA4/Google Ads/LinkedIn). Google Ads server OAuth (GOOGLE_ADS_CLIENT_ID/SECRET/REFRESH_TOKEN) also absent."
+    },
+    "verification": {
+      "codeChange": "None (docs only: directory-launch-kit.md, income-launch-week.md, social-launch-execution.md). No build/deploy required.",
+      "priorVerified": "functions suite 240 pass; npm run build pass; live HTTP 200 on 12 paths (from prior pass, unchanged)."
+    },
+    "ownerActions": "1) (Optional) Submit Resumora to the 9 directories using docs/directory-launch-kit.md (no auto-posting). 2) (Optional) Supply browser tracking IDs (VITE_GA_MEASUREMENT_ID/VITE_GOOGLE_ADS_ID/VITE_GOOGLE_ADS_CONVERSION_LABEL/VITE_LINKEDIN_PARTNER_ID/CONVERSION_ID) + redeploy. 3) (Optional) Manually claim Google $500 + Meta $10 credits in the provider consoles. 4) (Optional) If owner-funded ads bootstrap is desired, POST /api/admin/ads-funding-mode then run ads-budget-guardrail --apply. 5) TikTok app review (optional). Paid ads remain PAUSED with $0 spend until tracking + explicit owner approval + safety-hold release."
   }
 }

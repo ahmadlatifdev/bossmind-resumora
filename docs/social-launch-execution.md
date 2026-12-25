@@ -101,7 +101,78 @@ the follow-up DM only once they accept.** Track status in the table below.
 > honest tailoring, and I'll share 20% of the first payment back to you (or a free Pro seat for
 > your practice) — no contracts required. Want me to send a 1-page overview + demo link?
 
-## Postiz / auto-posting (idle — manual remains active)
+## CASL-safe partner / warm outreach (employment agencies, colleges, career centers)
+
+Only email **business/organizational addresses** (implied consent for B2B under CASL).
+Always identify the sender, use a clear subject, and include an opt-out line. Never buy
+lists, never use misleading subjects, and never auto-send — personalize each one.
+
+**Sender identity (required on every email):**
+
+> Resumora (operated by BOSSMIND) · https://resumora.net · bossmind369@gmail.com
+> You are receiving this one-time message because {organization} helps job seekers.
+> To opt out of future messages, reply "unsubscribe" and we will remove you.
+
+### Employment agency (EN)
+
+> Subject: Resume-tailoring tool for your candidates (free demo)
+>
+> Hi {name},
+>
+> I run Resumora (resumora.net) — a tool that tailors a resume to a specific job posting
+> in 3 steps, honestly (no fabricated experience), ATS-safe, in English/French/Spanish.
+> Agencies can use it to improve candidate fit for hard-to-fill roles, or offer it to
+> candidates as part of placement support.
+>
+> Launch offer: 20% off the first 20 with code LAUNCH20 (one-time $29/$49/$79).
+> Happy to walk you through a 10-minute demo: https://resumora.net/pricing?utm_source=dm&utm_medium=direct&utm_campaign=launch_first20
+>
+> — {your name}, Resumora (BOSSMIND)
+> To opt out of future messages, reply "unsubscribe".
+
+### College / career center (EN)
+
+> Subject: Free resume-tailoring demo for your students
+>
+> Hi {name},
+>
+> Resumora (resumora.net) helps students tailor their resume to each job posting in 3 steps —
+> honest AI, ATS-safe, EN/FR/ES — so they stop sending one generic resume everywhere.
+> It fits a career-center workshop or a self-serve resource for students.
+>
+> Launch offer: 20% off first 20 with code LAUNCH20.
+> Demo: https://resumora.net/pricing?utm_source=dm&utm_medium=direct&utm_campaign=launch_first20
+>
+> — {your name}, Resumora (BOSSMIND)
+> To opt out of future messages, reply "unsubscribe".
+
+### French (agence / centre de carrière)
+
+> Objet : Outil d'adaptation de CV pour vos candidats/étudiants (démo gratuite)
+>
+> Bonjour {name},
+>
+> Resumora (resumora.net) adapte un CV à une offre précise en 3 étapes — honnêtement
+> (sans rien inventer), compatible ATS, en FR/EN/ES. Idéal pour vos candidats ou vos
+> étudiants. Offre de lancement : -20 % pour les 20 premiers avec le code LAUNCH20.
+>
+> Démo : https://resumora.net/pricing?utm_source=dm&utm_medium=direct&utm_campaign=launch_first20
+> — {votre nom}, Resumora (BOSSMIND). Pour vous désabonner, répondez « désabonnement ».
+
+### Spanish (agencia / centro de carreras)
+
+> Asunto: Herramienta de adaptación de CV para sus candidatos/estudiantes (demo gratis)
+>
+> Hola {name},
+>
+> Resumora (resumora.net) adapta un CV a cada oferta en 3 pasos — con honestidad
+> (sin inventar nada), apto para ATS, en ES/EN/FR. Ideal para sus candidatos o estudiantes.
+> Oferta de lanzamiento: -20 % para los primeros 20 con el código LAUNCH20.
+>
+> Demo: https://resumora.net/pricing?utm_source=dm&utm_medium=direct&utm_campaign=launch_first20
+> — {su nombre}, Resumora (BOSSMIND). Para darse de baja, responda "baja".
+
+## Postiz / auto-posting (idle - manual remains active)
 
 - Containers healthy at `http://localhost:4007` (`/health/status` 200); no channels connected.
 - Meta (Facebook/Instagram) + LinkedIn app credentials placeholders are in

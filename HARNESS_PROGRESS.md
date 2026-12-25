@@ -302,3 +302,13 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - Confirmed earning/ads state: Stripe LIVE links ($29/$49/$79/$110) + LAUNCH20 (not re-audited); browser tracking IDs (VITE_GA/GOOGLE_ADS/META_PIXEL/LINKEDIN) are NOT supplied; no ad billing/credits; guardrail live `net20`/`paused=true`/`netUsd=0`/`hardCeilingUsd=10` (USD shared daily)/`metaLifetimeCeilingCad=10`. No spend (no owner funding approval + no ad credentials).
 - Verification: `npm run build` pass (11.1s); live HTTP 200 on 12 paths. Frontend change (reels.js) → CI deploy path.
 - Ledger entry `tiktokReelsWiringAndEarningActivation20261225` added; committed and pushed.
+
+## 2026-12-25 - Organic kit + Meta/Google tiny-budget prep (PAUSED)
+
+- Created `docs/directory-launch-kit.md` (9 directories: Product Hunt, SaaSHub, AlternativeTo, Futurepedia, There's An AI For That, Toolify, BetaList, IndieHackers, AI Scout) with URL/tagline/EN description/logo/pricing/LAUNCH20/per-directory UTM; no auto-posting.
+- Added TikTok EN/FR/ES launch copy to `docs/income-launch-week.md`; added CASL-safe partner/warm outreach templates (employment agency, college/career center, EN/FR/ES with identification + opt-out) to `docs/social-launch-execution.md`.
+- Confirmed Meta (`meta-launch.md`/csv) and Google Search (`google-search-launch.md`/keywords csv) campaign prep complete and PAUSED; credits tracked separately ($10 Meta / $500 Google). LinkedIn paid ignored / organic-only (account On hold, no payment).
+- Guardrail live `net20`/paused/$0; `node scripts/ads-budget-guardrail.mjs` dry-run prints net20/paused/googleEffective=0/metaEffective=0/hardCeilingUsd=10 + credit offers (google $500 inactive, meta $10 inactive). Owner-funded mode remains available (not enabled).
+- Tracking: `trackPurchase`/attribution/`client_reference_id` wired; missing browser IDs = `VITE_GA_MEASUREMENT_ID`, `VITE_GOOGLE_ADS_ID`, `VITE_GOOGLE_ADS_CONVERSION_LABEL`, `VITE_LINKEDIN_PARTNER_ID`, `VITE_LINKEDIN_CONVERSION_ID`.
+- No code change (docs only) → no build/deploy. Paid ads PAUSED, $0 spend.
+- Ledger entry `organicAndTinyBudgetPrep20261225` added; committed and pushed.
