@@ -1498,5 +1498,55 @@
     "deployment": "Deployed updated functions/lib/bossmindUmbrella.js by redeploying getMasterDashboard only via scripts/deploy-functions-batched.mjs (FIREBASE_TOKEN from gcloud access token + GOOGLE_APPLICATION_CREDENTIALS ADC + GOOGLE_CLOUD_QUOTA_PROJECT=resumora-live); result OK; gcloud functions describe getMasterDashboard: state=ACTIVE, updateTime=2026-12-24T23:31:43.648435967Z. Other functions unaffected by registration status output; CI push will run batched deploy per workflow.",
     "liveVerification": "2026-12-24/25 live admin-authenticated GET https://resumora.net/api/admin/master-dashboard -> HTTP 200: dashboard.umbrella.business {name=BOSSMIND, registered=true, registrationStatus=REGISTERED_OWNER_CONFIRMED, businessIdentificationNumber=1001859833, registrationDate=2026-12-24, registrationEmail=bossmind369@gmail.com, industryCode=5415, industryDescription=Computer Systems Design and Related Services, legalStructure=sole_proprietorship, incorporated=false, availabilityStatus=REGISTERED_NAME_CONFIRMED_BY_OWNER, expectedRenewalDate=2031-12-24, verificationBasis=Owner-confirmed...}; ownershipDisclosures statuses resumora/koki-dodi/elegancyart/tiktok READY_FOR_OWNER_REVIEW_REGISTERED, bossmind-capital PENDING_SECURITIES_LEGAL_REVIEW; resumora invoice includes BIN 1001859833. Live public endpoints resumora.net 200, client-resumora-live.web.app 200, /admin/financials 200; unauth /api/admin/adsense-status 401; guardrail live unchanged: fundingMode=net20, netUsd=0, daily/weekly/monthly caps=0, today/weekly/monthly spend=0, hardCeilingUsd=10, paused=true, pauseReasons=[incomplete_or_stale_report,no_budget], positiveNetSeen=false, safetyHoldActive=true, globalEmergencyStop=false, SETUP_SAFETY_HOLD active, Google Ads connection NOT_CONFIGURED + ownerConfirmedPaused=true + protectionPaused=true, all activationDecisions eligible=false/key HOLD_PAUSED, Meta campaign PAUSED_PREPARED/livePublish=false, Meta eligibility blockers include missing credentials/Pixel/CAPI/tracking/owner approval/safety release/funding/min budget, ceiling=10, deposit US$40 separate non-revenue, startup excess not authorized; AdSense remains UNVERIFIED_GOOGLE_LOGIN_REQUIRED, liveAdsEnabled=false, imported revenue $0.",
     "remainingOwnerActions": "Retain official Ontario registration record for platform/business verification; review updated registered-business-name disclosure/invoice wording before publishing to customer-facing pages; calendar renewal within 6 months before to 60 days after expiry. Unchanged blockers: ElegancyArt DNS/Railway/HTTPS/ads.txt; Google AdSense sign-in/approval/revenue; Meta App Review/Business Verification + valid credentials/tracking + exact CA$10 approval/safety release. Never paste credentials in chat."
+  },
+  "metaTokenValidationBlocked20261225": {
+    "recordedAt": "2026-12-25T01:10:00Z",
+    "verdict": "META_ADS_ACCESS_TOKEN was created in Secret Manager project resumora-live (version 1 enabled) and the live Cloud Functions runtime resolved it, but the stored token is an expired/invalidated USER token (previously exposed) and cannot access Meta advertising account act_1362945322265533. No secure production replacement exists yet; all paid delivery remains paused and blocked. No credentials exposed.",
+    "secretManager": {
+      "project": "resumora-live",
+      "projectNumber": "994522492058",
+      "secret": "META_ADS_ACCESS_TOKEN",
+      "version": "1",
+      "state": "ENABLED",
+      "createTime": "2026-12-25T00:57:49.596828Z",
+      "replication": "automatic",
+      "secretLevelIamBindings": "none (project-level Secret Manager IAM grants roles/secretmanager.secretAccessor to 994522492058-compute@developer.gserviceaccount.com, resumora-live@appspot.gserviceaccount.com and gh-oidc-sa@resumora-live.iam.gserviceaccount.com)",
+      "runtimeAccessEvidence": "Live POST /api/admin/advertising-fund-control action=refresh_meta_integrations returned secretsResolved=[META_ADS_ACCESS_TOKEN, META_AD_ACCOUNT_ID, META_APP_ID, META_APP_SECRET, FACEBOOK_PAGE_ID]; live function service account is 994522492058-compute@developer.gserviceaccount.com"
+    },
+    "tokenValidation": {
+      "tokenType": "USER",
+      "isValid": false,
+      "appId": "2667063943813628",
+      "userId": "1193931343302964",
+      "expiresAt": "2026-11-28T08:00:00Z",
+      "dataAccessExpiresAt": "2027-03-23T00:39:20Z",
+      "scopes": [
+        "pages_show_list",
+        "ads_management",
+        "ads_read",
+        "pages_read_engagement",
+        "pages_manage_posts",
+        "public_profile"
+      ],
+      "adsPermissionsGrantedInScopes": true,
+      "adsManagementGranularTargets": [],
+      "adsReadGranularTargets": [],
+      "adAccountInGranular": false,
+      "adAccountAccess": "FAILED (HTTP 400, Meta error code 190 subcode 467: session invalid because user logged out)",
+      "securityStatus": "Token was previously exposed and is invalid/expired; must be securely replaced before production advertising activation; do not reuse."
+    },
+    "assetStatus": {
+      "facebookPage": "Existing FACEBOOK_PAGE_ACCESS_TOKEN debug is_valid=false (PAGE token, app 2667063943813628, error code 190 subcode 460: session invalidated because user changed password or Facebook changed session); page read failed. Live function env and Secret Manager FACEBOOK_PAGE_ID disagree (getMasterDashboard env has 1029999840194518; refresh resolved Secret Manager value 612581318818344), so Page ID requires owner reconciliation.",
+      "instagram": "INSTAGRAM_CREDENTIALS secret is an empty JSON object; no usable token; not verified.",
+      "pixelDataset": "Not recovered/verified; META_PIXEL_ID and META_DATASET_ID secrets absent; ad account adspixels lookup blocked by invalid token.",
+      "capi": "Not configured; META_CAPI_TOKEN absent; live CAPI configured=false; Stripe Purchase forwarding code present and consent-gated/deduped but no live Events Manager test evidence possible without valid token/dataset/CAPI token.",
+      "whatsapp": "WHATSAPP_ACCESS_TOKEN resolves from META_ADS_ACCESS_TOKEN fallback but WHATSAPP_BUSINESS_ACCOUNT_ID absent; WhatsApp verification blocked (whatsapp_messaging_credentials_missing).",
+      "threads": "THREADS_ACCESS_TOKEN absent; Threads verification blocked (threads_credentials_missing).",
+      "campaign": "Resumora_Launch_Meta_Conversions remains PAUSED_PREPARED, livePublish=false; no campaign/ad IDs created; Meta integration status BLOCKED; activation decision eligible=false / HOLD_PAUSED."
+    },
+    "adsenseAndElegancyArt": "Independent recovery checks unchanged: elegancyart.com apex resolves SOA only/no A/AAAA and HTTPS fails; www.elegancyart.com CNAME ysqmljqm.up.railway.app fails TLS; ads.txt unreachable; elegancyart-ai.pages.dev returns 404. Admin /api/admin/adsense-status remains UNVERIFIED_GOOGLE_LOGIN_REQUIRED, websiteConnectionStatus=NOT_SERVING_PUBLIC_HTTPS, publisherCodeStatus=NOT_FOUND_IN_ACCESSIBLE_SOURCES, adsTxtStatus=MISSING_OR_UNREACHABLE, consentStatus=NOT_VERIFIED_NO_CMP_OR_ADVERTISING_DISCLOSURE_FOUND, adDeliveryStatus=NOT_OBSERVED_WEBSITE_UNREACHABLE, revenueReportingStatus=NOT_VERIFIED_NO_REPORT_IMPORTED, autoAdsEnabled=false, liveAdsEnabled=false.",
+    "financialSafeguards": "Live /api/admin/ads-guardrail-status verified: fundingMode=net20, net=weekly=monthly=0, daily/weekly/monthly caps=0, today/weekly/monthly spend=0, hardCeilingUsd=10, paused=true, pauseReasons=[incomplete_or_stale_report,no_budget], positiveNetSeen=false, safetyHoldActive=true, SETUP_SAFETY_HOLD active, globalEmergencyStop=false; Google Ads NOT_CONFIGURED and ownerConfirmedPaused=true/protectionPaused=true; Meta campaign PAUSED_PREPARED/livePublish=false; Meta eligibility eligible=false; Meta integration BLOCKED; Meta startup ownerApproved=false, authorizedAmountCad=null (no owner CA$10 approval), deposit US$40 separate/non-revenue, excessDepositNotAuthorizedForSpend=true.",
+    "testsAndBuild": "Full functions suite: 235 pass, 0 fail. npm run build: pass. No code changes verified/deployed in this checkpoint; no production deploy triggered.",
+    "remainingOwnerActions": "1) Revoke/retire the exposed expired token; generate a new system-user token with ads_read + ads_management targeting act_1362945322265533, store as new latest Secret Manager version META_ADS_ACCESS_TOKEN in resumora-live, and never paste it in chat. 2) Reconnect Facebook Page and Instagram with a fresh valid Page/Instagram token and confirm the intended Facebook Page ID (resolve env vs Secret Manager mismatch). 3) Store META_PIXEL_ID/META_DATASET_ID and META_CAPI_TOKEN for the existing Resumora website dataset (recover existing before creating), META_PIXEL_ID/dataset ID, and complete Events Manager test evidence. 4) Store WHATSAPP_BUSINESS_ACCOUNT_ID and valid WHATSAPP_ACCESS_TOKEN; verify WABA/phone/templates/consent. 5) Store valid THREADS_ACCESS_TOKEN/THREADS_USER_ID; verify Threads account/publishing/ad eligibility. 6) After live validation, explicitly approve exact CA$10 expenditure and Meta safety release before any activation. 7) ElegancyArt DNS/Railway recovery + exact ads.txt line and Google AdSense sign-in/approval/revenue access."
   }
 }

@@ -191,3 +191,12 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - Commercial disclosures READY_FOR_OWNER_REVIEW_REGISTERED with BIN invoice wording; BossMind Capital remains PENDING_SECURITIES_LEGAL_REVIEW; customer-facing pages not overwritten.
 - Tests: bossmindUmbrella 6/6; full functions suite 235 pass, 0 fail; npm run build pass.
 - Deployed getMasterDashboard (ACTIVE, updateTime 2026-12-24T23:31:43Z); live /api/admin/master-dashboard verified registered=true, REGISTERED_OWNER_CONFIRMED, BIN 1001859833. Guardrails/AdSense/Meta unchanged; no spend/activation.
+
+## 2026-12-25 - Meta Token Validation Blocked (Exposed/Expired Token)
+
+- Verified `META_ADS_ACCESS_TOKEN` secret version 1 enabled in `resumora-live`; project-level `roles/secretmanager.secretAccessor` grants runtime SA `994522492058-compute@developer.gserviceaccount.com` access; live refresh resolved `META_ADS_ACCESS_TOKEN`.
+- Token validation failed: `debug_token` reports `is_valid=false`, type `USER`, scopes include `ads_read`/`ads_management` but no ad-account granular targets; `expires_at=2026-11-28T08:00:00Z` already past; Graph API returns code 190 subcode 467 (session invalid/user logged out). Token was previously exposed; secure replacement required before production activation.
+- Existing `FACEBOOK_PAGE_ACCESS_TOKEN` invalid (code 190 subcode 460); `INSTAGRAM_CREDENTIALS` empty; `FACEBOOK_PAGE_ID` mismatch between live env (1029999840194518) and Secret Manager (612581318818344); Pixel/dataset/CAPI/WhatsApp/Threads secrets absent and all verification blocked by invalid token.
+- Fresh read-only checks: ElegancyArt apex SOA-only/TLS fail, www CNAME Railway TLS fail, `elegancyart-ai.pages.dev` 404; AdSense remains `UNVERIFIED_GOOGLE_LOGIN_REQUIRED`, liveAdsEnabled=false, imported revenue $0.
+- Live guardrails unchanged: net20, revenue/caps/spend $0, hardCeilingUsd=10, paused, SETUP_SAFETY_HOLD active, Google Ads paused, Meta PAUSED_PREPARED/livePublish=false, Meta activation eligible=false/HOLD_PAUSED, startup funding ownerApproved=false/authorized CA$0, deposit US$40 separate.
+- Tests: full functions suite 235 pass; build pass. No code changes; no deploy; ledger entry `metaTokenValidationBlocked20261225` added.
