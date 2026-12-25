@@ -1,71 +1,82 @@
 {
-  "version": 1,
+  "version": 2,
   "business": "BOSSMIND",
-  "registrationStatus": "NOT_REGISTERED_PENDING_OWNER_ACTION",
-  "notice": "Draft ownership disclosures. Do not publish any claim that BOSSMIND is registered until Ontario registration is completed and officially confirmed. Preserve existing project names, logos, domains and customer-facing functionality.",
-  "prohibitedUntilRegistered": [
+  "registrationStatus": "REGISTERED_OWNER_CONFIRMED",
+  "registrationType": "Ontario business name registration (sole proprietorship; unincorporated)",
+  "legalStructure": "sole_proprietorship",
+  "incorporated": false,
+  "businessIdentificationNumber": "1001859833",
+  "registrationDate": "2026-12-24",
+  "registrationEmail": "bossmind369@gmail.com",
+  "industryCode": "5415",
+  "industryDescription": "Computer Systems Design and Related Services",
+  "expectedRenewalDate": "2031-12-24",
+  "registrationVerificationBasis": "Owner-confirmed completed Ontario Business Registry registration details supplied 2026-12-24; automated independent certificate lookup not performed.",
+  "notice": "Ownership disclosures prepared for the owner-confirmed Ontario registered sole proprietorship business name BOSSMIND (BIN 1001859833, registered 2026-12-24). Do not claim incorporation (BossMind Inc./Ltd./LLC/Corporation) or imply BOSSMIND is a corporation. Existing customer-facing pages were not overwritten; owner review is required before publishing revised wording. Preserve existing project names, logos, domains and customer-facing functionality.",
+  "prohibitedClaims": [
     "BossMind Inc.",
     "BossMind Ltd.",
     "BossMind LLC",
     "BossMind Corporation",
     "registered BossMind",
-    "BossMind is a registered business"
+    "BossMind is a registered business",
+    "BossMind is incorporated"
   ],
   "identities": [
     {
       "divisionId": "resumora",
       "identity": "Resumora — A product by BOSSMIND",
       "footer": "Resumora — A product by BOSSMIND",
-      "legalPolicy": "Resumora is a product operated under the BOSSMIND business umbrella. BOSSMIND business-name registration status: pending confirmation.",
-      "invoice": "Product: Resumora | Operated by BOSSMIND (business-name registration pending confirmation)",
+      "legalPolicy": "Resumora is a product operated under the BOSSMIND business umbrella. BOSSMIND is an Ontario registered sole proprietorship business name (BIN 1001859833, registered 2026-12-24).",
+      "invoice": "Product: Resumora | Operated by BOSSMIND — Ontario registered business name, BIN 1001859833",
       "receipt": "Resumora — A product by BOSSMIND",
       "paymentPage": "Resumora — A product by BOSSMIND. Payments processed by Stripe.",
       "socialBio": "Resumora — A product by BOSSMIND",
-      "status": "DRAFT_PENDING_REGISTRATION_CONFIRMATION"
+      "status": "READY_FOR_OWNER_REVIEW_REGISTERED"
     },
     {
       "divisionId": "koki-dodi",
       "identity": "Koki & Dodi — A production by BOSSMIND",
       "footer": "Koki & Dodi — A production by BOSSMIND",
-      "legalPolicy": "Koki & Dodi is a production division under the BOSSMIND business umbrella. BOSSMIND business-name registration status: pending confirmation.",
-      "invoice": "Production: Koki & Dodi | Operated by BOSSMIND (business-name registration pending confirmation)",
+      "legalPolicy": "Koki & Dodi is a production division under the BOSSMIND business umbrella. BOSSMIND is an Ontario registered sole proprietorship business name (BIN 1001859833, registered 2026-12-24).",
+      "invoice": "Production: Koki & Dodi | Operated by BOSSMIND — Ontario registered business name, BIN 1001859833",
       "receipt": "Koki & Dodi — A production by BOSSMIND",
       "paymentPage": "Koki & Dodi — A production by BOSSMIND",
       "socialBio": "Koki & Dodi — A production by BOSSMIND",
-      "status": "DRAFT_PENDING_REGISTRATION_CONFIRMATION"
+      "status": "READY_FOR_OWNER_REVIEW_REGISTERED"
     },
     {
       "divisionId": "elegancyart",
       "identity": "ElegancyArt — A brand by BOSSMIND",
       "footer": "ElegancyArt — A brand by BOSSMIND",
-      "legalPolicy": "ElegancyArt is a brand division under the BOSSMIND business umbrella. BOSSMIND business-name registration status: pending confirmation.",
-      "invoice": "Brand: ElegancyArt | Operated by BOSSMIND (business-name registration pending confirmation)",
+      "legalPolicy": "ElegancyArt is a brand division under the BOSSMIND business umbrella. BOSSMIND is an Ontario registered sole proprietorship business name (BIN 1001859833, registered 2026-12-24).",
+      "invoice": "Brand: ElegancyArt | Operated by BOSSMIND — Ontario registered business name, BIN 1001859833",
       "receipt": "ElegancyArt — A brand by BOSSMIND",
       "paymentPage": "ElegancyArt — A brand by BOSSMIND",
       "socialBio": "ElegancyArt — A brand by BOSSMIND",
-      "status": "DRAFT_PENDING_REGISTRATION_CONFIRMATION"
+      "status": "READY_FOR_OWNER_REVIEW_REGISTERED"
     },
     {
       "divisionId": "bossmind-capital",
       "identity": "BossMind Capital — An investment division of BOSSMIND",
       "footer": "BossMind Capital — An investment division of BOSSMIND",
-      "legalPolicy": "BossMind Capital is an internal investment division of BOSSMIND; investment funds are isolated from operating funds. Securities-registration/exemption review pending professional advice.",
+      "legalPolicy": "BossMind Capital is an internal investment division of BOSSMIND (Ontario registered sole proprietorship business name, BIN 1001859833); investment funds are isolated from operating funds. Securities-registration/exemption review pending professional advice.",
       "invoice": "Not for third-party investment solicitation until securities compliance review is complete.",
       "receipt": "BossMind Capital — An investment division of BOSSMIND",
       "paymentPage": "BossMind Capital — An investment division of BOSSMIND",
       "socialBio": "BossMind Capital — An investment division of BOSSMIND",
-      "status": "DRAFT_PENDING_LEGAL_REGISTRATION_CONFIRMATION"
+      "status": "PENDING_SECURITIES_LEGAL_REVIEW"
     },
     {
       "divisionId": "tiktok",
       "identity": "TikTok operations — Managed by BOSSMIND",
       "footer": "TikTok operations — Managed by BOSSMIND",
-      "legalPolicy": "TikTok content and monetization operations are managed by BOSSMIND. BOSSMIND business-name registration status: pending confirmation.",
-      "invoice": "TikTok operations | Managed by BOSSMIND (business-name registration pending confirmation)",
+      "legalPolicy": "TikTok content and monetization operations are managed by BOSSMIND. BOSSMIND is an Ontario registered sole proprietorship business name (BIN 1001859833, registered 2026-12-24).",
+      "invoice": "TikTok operations | Managed by BOSSMIND — Ontario registered business name, BIN 1001859833",
       "receipt": "TikTok operations — Managed by BOSSMIND",
       "paymentPage": "TikTok operations — Managed by BOSSMIND",
       "socialBio": "TikTok operations — Managed by BOSSMIND",
-      "status": "DRAFT_PENDING_REGISTRATION_CONFIRMATION"
+      "status": "READY_FOR_OWNER_REVIEW_REGISTERED"
     }
   ]
 }

@@ -60,17 +60,33 @@ function makeDb({ financeSettings = null } = {}) {
   return db;
 }
 
-test('BOSSMIND umbrella is explicitly unregistered and never claims registered entity status', () => {
+test('BOSSMIND umbrella records owner-confirmed Ontario registration and never claims incorporation', () => {
   const status = umbrella.getUmbrellaStatus();
   assert.equal(status.business.name, 'BOSSMIND');
-  assert.equal(status.business.registered, false);
-  assert.equal(status.business.registrationStatus, 'NOT_REGISTERED_PENDING_OWNER_ACTION');
-  assert.equal(status.business.availabilityStatus, 'NOT_VERIFIED_OFFICIAL_SEARCH_CAPTCHA_REQUIRED');
+  assert.equal(status.business.registered, true);
+  assert.equal(status.business.registrationStatus, 'REGISTERED_OWNER_CONFIRMED');
+  assert.equal(status.business.availabilityStatus, 'REGISTERED_NAME_CONFIRMED_BY_OWNER');
+  assert.equal(status.business.businessIdentificationNumber, '1001859833');
+  assert.equal(status.business.registrationDate, '2026-12-24');
+  assert.equal(status.business.registrationEmail, 'bossmind369@gmail.com');
+  assert.equal(status.business.industryCode, '5415');
+  assert.equal(status.business.industryDescription, 'Computer Systems Design and Related Services');
+  assert.equal(status.business.legalStructure, 'sole_proprietorship');
+  assert.equal(status.business.incorporated, false);
+  assert.match(status.business.registrationVerificationBasis, /Owner-confirmed/i);
+  assert.match(status.business.renewalNote, /5 years/);
   assert.equal(umbrella.hasUnverifiedRegisteredClaim('BossMind Inc.'), true);
   assert.equal(umbrella.hasUnverifiedRegisteredClaim('BossMind is a registered business'), true);
+  assert.equal(umbrella.hasUnverifiedRegisteredClaim('BossMind is incorporated'), true);
   assert.equal(umbrella.hasUnverifiedRegisteredClaim('Resumora — A product by BOSSMIND'), false);
   assert.equal(
     umbrella.hasUnverifiedRegisteredClaim('BossMind Capital — An investment division of BOSSMIND'),
+    false
+  );
+  assert.equal(
+    umbrella.hasUnverifiedRegisteredClaim(
+      'BOSSMIND is an Ontario registered sole proprietorship business name (BIN 1001859833)'
+    ),
     false
   );
 });
@@ -101,19 +117,39 @@ test('Umbrella includes all divisions and required ownership identities', () => 
     )
   );
   assert.equal(disclosures.business, 'BOSSMIND');
-  assert.equal(disclosures.registrationStatus, 'NOT_REGISTERED_PENDING_OWNER_ACTION');
+  assert.equal(disclosures.registrationStatus, 'REGISTERED_OWNER_CONFIRMED');
+  assert.equal(disclosures.businessIdentificationNumber, '1001859833');
+  assert.equal(disclosures.registrationDate, '2026-12-24');
+  assert.equal(disclosures.registrationEmail, 'bossmind369@gmail.com');
+  assert.equal(disclosures.industryCode, '5415');
+  assert.equal(disclosures.legalStructure, 'sole_proprietorship');
+  assert.equal(disclosures.incorporated, false);
   assert.equal(disclosures.identities.length, 5);
   for (const identity of disclosures.identities) {
     assert.equal(umbrella.hasUnverifiedRegisteredClaim(identity.identity), false);
-    assert.equal(identity.status.startsWith('DRAFT_'), true);
+    assert.equal(umbrella.hasUnverifiedRegisteredClaim(identity.invoice), false);
   }
+  const byId = Object.fromEntries(disclosures.identities.map((d) => [d.divisionId, d]));
+  assert.equal(byId.resumora.status, 'READY_FOR_OWNER_REVIEW_REGISTERED');
+  assert.match(byId.resumora.invoice, /BIN 1001859833/);
+  assert.match(byId.resumora.legalPolicy, /registered sole proprietorship business name/);
+  assert.equal(byId['bossmind-capital'].status, 'PENDING_SECURITIES_LEGAL_REVIEW');
+  assert.equal(
+    umbrella.getOwnershipDisclosure('resumora').status,
+    'READY_FOR_OWNER_REVIEW_REGISTERED'
+  );
 });
 
-test('Legal verification records CA$60 fee, 5-year validity and official sources without confirming name availability', () => {
+test('Legal verification records CA$60 fee, 5-year validity, owner-confirmed registration and official sources', () => {
   const reg = umbrella.REGISTRATION_ASSESSMENT;
   assert.equal(reg.mandatoryOntarioFeeCad, 60);
   assert.equal(reg.validityYears, 5);
-  assert.match(reg.nameAvailability, /Not confirmed/i);
+  assert.match(reg.nameAvailability, /Registered 2026-12-24/);
+  assert.equal(reg.registrationStatus, 'REGISTERED_OWNER_CONFIRMED');
+  assert.equal(reg.businessIdentificationNumber, '1001859833');
+  assert.equal(reg.registrationEmail, 'bossmind369@gmail.com');
+  assert.equal(reg.industryCode, '5415');
+  assert.equal(reg.incorporated, false);
   assert.match(
     umbrella.LEGAL_SOURCES.ontarioBusinessRegistryAllServices.url,
     /^https:\/\/www\.ontario\.ca\//
