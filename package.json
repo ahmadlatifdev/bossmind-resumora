@@ -45,7 +45,8 @@
     "gcp:scheduler:apply": "node scripts/create-gcp-scheduler.mjs --apply",
     "heal:force-100": "node scripts/force-100-cloud-run-inject.cjs",
     "heal:force-100:loop": "node scripts/force-100-cloud-run-inject.cjs --loop",
-    "meta:page-token": "node scripts/meta-page-token.mjs"
+    "meta:page-token": "node scripts/meta-page-token.mjs",
+    "meta:save-token": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/save-meta-token.ps1"
   },
   "lint-staged": {
     "*.{ts,tsx,js,jsx}": [

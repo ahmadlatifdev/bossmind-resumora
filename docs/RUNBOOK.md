@@ -319,7 +319,9 @@ Footer links to all four are wired in `src/components/SiteFooter.tsx` with i18n 
 
 ## 15. Facebook Page publishing token recovery (2026-12-25)
 
-**Status:** `META_ADS_ACCESS_TOKEN` (system user `122098472811595484`, app `2667063943813628`) is valid and non-expiring but holds only `ads_management, ads_read, business_management, public_profile` — it lacks the Page publishing scopes. The stored `FACEBOOK_PAGE_ACCESS_TOKEN` had the correct Page scopes but is invalid (code 190/subcode 460, session invalidated by a password/security change). Page `1029999840194518` remains owned by business `1846537562512056`.
+**Status:** `META_ADS_ACCESS_TOKEN` (system user `122098472811595484`, app `2667063943813628`) is valid and non-expiring but holds only `ads_management, ads_read, business_management, public_profile` - it lacks the Page publishing scopes. The stored `FACEBOOK_PAGE_ACCESS_TOKEN` had the correct Page scopes but is invalid (code 190/subcode 460, session invalidated by a password/security change). Page `1029999840194518` remains owned by business `1846537562512056`.
+
+> **System User id (live-verified):** `GET /1846537562512056/system_users` returns exactly one system user - **"BossMind Resumora" (`122098472811595484`, role ADMIN)**. An owner message referenced `615979864531879`, which does **not** appear in that list; confirm the correct system user before generating a token. The Page asset tasks (**Content, Community activity, Messages and calls**) are **already assigned** to this system user - only the token _scopes_ were missing, so regenerating the token with the Page scopes ticked is the only remaining step.
 
 **Validate + attempt recovery (read-only, never posts):**
 
@@ -348,8 +350,23 @@ The script reads `META_APP_ID`, `META_APP_SECRET`, `META_ADS_ACCESS_TOKEN`, opti
 3. Token expiration: choose **Never** (if offered) so it stays non-expiring.
 4. Add permissions (keep the existing ads scopes): `pages_manage_posts`, `pages_read_engagement`, `pages_show_list`, plus keep `ads_management`, `ads_read`, `business_management`, `public_profile`; add `read_insights` only if Page insights are wanted.
 5. Assign the asset **Resumora** Page `1029999840194518` with tasks: **Content**, **Community activity**, **Messages and calls** (and **Insights** if you want Page insights).
-6. Copy the generated token and store it as Secret Manager secret **`META_SYSTEM_USER_TOKEN`** in `resumora-live` — do **NOT** overwrite `META_ADS_ACCESS_TOKEN`.
-7. Rerun `npm run meta:page-token -- --json` and confirm the recovered/validated Page token has the required scopes and passes the `/posts` + `/insights` functional checks. To persist a recovered Page token to `FACEBOOK_PAGE_ACCESS_TOKEN`, run `node scripts/meta-page-token.mjs --store`.
+6. Copy the generated token. Save it with the helper (no token in shell history/logs - it uses a temp UTF-8 no-BOM file):
+   ```powershell
+   # Preferred: paste the token into a file, then save from the file.
+   pwsh -NoProfile -File scripts/save-meta-token.ps1 -TokenFile C:\temp\meta-token.txt
+
+   # or via npm (same helper):
+   npm run meta:save-token -- -TokenFile C:\temp\meta-token.txt
+   ```
+   This creates `META_SYSTEM_USER_TOKEN` in Secret Manager `resumora-live` if missing and adds a new version - it does **NOT** overwrite `META_ADS_ACCESS_TOKEN`.
+7. Validate scopes and derive the Page token automatically, then persist it:
+   ```powershell
+   # Inspect scopes (read-only):
+   npm run meta:page-token -- --json
+   # Derive the Page access token from the valid System User token and store it:
+   node scripts/meta-page-token.mjs --store
+   ```
+   `meta-page-token.mjs` calls `debug_token` on `META_SYSTEM_USER_TOKEN`, confirms `pages_manage_posts` + `pages_read_engagement` + `pages_show_list` (optional `read_insights`) and granular target `1029999840194518`, derives the Page token via `GET /1029999840194518?fields=id,name,access_token`, runs non-destructive `/posts` + `/insights` checks, and (with `--store`) writes it as a **new version** of `FACEBOOK_PAGE_ACCESS_TOKEN`. It fails closed (exit 2) with the exact missing scopes if the token is invalid or lacks Page scopes - no retries, no token minting.
 
 **Fail-closed guarantee:** `socialScheduler.js` (`scheduleFacebookPost`/`publishFacebookPost`) and `socialBlast.js` (`postFacebook`) read `FACEBOOK_PAGE_ACCESS_TOKEN`/`FACEBOOK_PAGE_ID` and throw (or return `null` on missing credentials) on any Graph error, including an invalid token or missing page permission — they never silently succeed and never fall back to the ads token for posting.
 

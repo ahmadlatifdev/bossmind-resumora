@@ -249,3 +249,13 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - `.env.example` now lists the Meta/Facebook publishing placeholders (no values). Posting functions (`socialScheduler.js`, `socialBlast.js`) already fail closed on invalid token/missing permission and never fall back to the ads token.
 - Verification: functions suite 240 pass; `npm run build` pass; live HTTP 200 on `/`, `/pricing`, `/login`, `/reels`, `/fr/reels`, `/es/reels`, `/admin/master`, `/admin/system-health`. No functions/src code changed → no CI deploy. No token revoke/replace/regenerate; paid ads remain PAUSED with $0 spend.
 - Ledger entry `metaPageTokenRecoveryScript20261225` added; committed and pushed.
+
+## 2026-12-25 - Meta Page token save + derive flow completed
+
+- Added `scripts/save-meta-token.ps1` (npm `meta:save-token`): saves `META_SYSTEM_USER_TOKEN` from `-TokenFile` or env via a temp UTF-8 no-BOM file, creates the secret if missing, and never puts the token in shell history/command line/`--data-file=-` pipe; optional `-Validate` re-runs the validator.
+- Extended `scripts/meta-page-token.mjs` (npm `meta:page-token`) to also validate `META_SYSTEM_USER_TOKEN` (is_present/is_valid/scopes/granular) and, when valid with `pages_manage_posts`+`pages_read_engagement`+`pages_show_list`, derive the Page token via `GET /1029999840194518?fields=id,name,access_token`, run non-destructive `/posts`+`/insights`, and with `--store` write `FACEBOOK_PAGE_ACCESS_TOKEN` as a new version. Fails closed (exit 2) with exact missing scopes; no retries/minting.
+- Runtime fail-closed confirmed: `socialScheduler.js`, `socialBlast.js`, `marketingBlast.js` all read `FACEBOOK_PAGE_ACCESS_TOKEN`/`FACEBOOK_PAGE_ID` and throw on any Graph error; no posting path falls back to `META_ADS_ACCESS_TOKEN`.
+- System User id discrepancy flagged: live `GET /1846537562512056/system_users` returns only `BossMind Resumora` `122098472811595484` (ADMIN); the owner message's `615979864531879` does not appear — runbook points to the live-verified id and asks the owner to confirm. Page asset tasks already assigned; only token scopes were missing.
+- Live run: ads token still lacks page scopes; `META_SYSTEM_USER_TOKEN` not yet present in Secret Manager; recovery `recoveredTokens=0`. Automatic recovery remains blocked on the owner generating the token.
+- Verification: functions suite 240 pass; `npm run build` pass; live HTTP 200 on `/`, `/pricing`, `/login`, `/reels`, `/fr/reels`, `/es/reels`, `/admin/master`, `/admin/system-health`. No functions/src change → no CI deploy. Guardrails unchanged (shared USD daily ceiling; Meta lifetime CA$10; ads PAUSED, $0 spend).
+- Ledger entry `metaPageTokenSaveFlow20261225` added; committed and pushed.

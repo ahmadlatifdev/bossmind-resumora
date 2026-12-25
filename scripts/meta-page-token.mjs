@@ -44,6 +44,13 @@ const DEFAULT_GRAPH_VERSION = 'v27.0';
 const REQUIRED_PAGE_SCOPES = ['pages_manage_posts', 'pages_read_engagement', 'pages_show_list'];
 const OPTIONAL_PAGE_SCOPES = ['read_insights'];
 const STORE_SECRET = 'FACEBOOK_PAGE_ACCESS_TOKEN';
+const SYSTEM_USER_SECRET = 'META_SYSTEM_USER_TOKEN';
+// Live-verified via GET /1846537562512056/system_users (business_management): the
+// business currently has exactly one system user "BossMind Resumora" (ADMIN) with
+// this id. NOTE: an owner message referenced id 615979864531879, which does NOT
+// appear in the live system_users list; confirm the correct id before regenerating.
+const SYSTEM_USER_ID = '122098472811595484';
+const APP_ID = '2667063943813628';
 
 const arg = (name) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -144,12 +151,12 @@ async function main() {
   const sysUserToken = env('META_SYSTEM_USER_TOKEN') || secret('META_SYSTEM_USER_TOKEN');
   const storedPageToken = env('FACEBOOK_PAGE_ACCESS_TOKEN') || secret('FACEBOOK_PAGE_ACCESS_TOKEN');
 
-  const tokens = [adsToken, sysUserToken, storedPageToken];
   const report = {
     checkedAt: new Date().toISOString(),
     project: PROJECT,
     graphVersion: GRAPH_VERSION,
     pageId: PAGE_ID,
+    systemUserId: SYSTEM_USER_ID,
     requiredScopes: REQUIRED_PAGE_SCOPES,
     optionalScopes: OPTIONAL_PAGE_SCOPES,
   };
@@ -177,21 +184,55 @@ async function main() {
     error: adsDebug.error || null,
   };
 
-  // 2. Read-only recovery attempts (dedupe candidate tokens).
-  const candidates = [...new Set(tokens.filter(Boolean))];
+  // 1b. Validate the (optional) page-scoped system-user token, if present.
+  let sysUserDebug = null;
+  if (sysUserToken) {
+    sysUserDebug = await debugToken(sysUserToken, appId, appSecret);
+  }
+  report.systemUserToken = sysUserDebug
+    ? {
+        is_present: true,
+        is_valid: sysUserDebug.is_valid,
+        type: sysUserDebug.type,
+        scopes: sysUserDebug.scopes,
+        has_pages_manage_posts: sysUserDebug.scopes.includes('pages_manage_posts'),
+        has_pages_read_engagement: sysUserDebug.scopes.includes('pages_read_engagement'),
+        has_pages_show_list: sysUserDebug.scopes.includes('pages_show_list'),
+        has_optional_read_insights: sysUserDebug.scopes.includes('read_insights'),
+        page_in_granular_scopes: granularTargetsPage(sysUserDebug.granular_scopes || [], PAGE_ID),
+        error: sysUserDebug.error || null,
+      }
+    : { is_present: false };
+
+  // 2. Read-only recovery attempts with labeled candidate tokens.
+  const candidates = [
+    { label: 'ads_token', token: adsToken },
+    { label: 'system_user_token', token: sysUserToken },
+    { label: 'stored_page_token', token: storedPageToken },
+  ].filter((c) => c.token);
   const recoveries = [];
-  for (const tok of candidates) {
-    // 2a. Direct page access_token.
-    const direct = await graphGet(`/${PAGE_ID}?fields=id,name,access_token`, tok);
+  for (const { label, token } of candidates) {
+    // 2a. Direct page access_token (works when the token has Page manage/list scopes).
+    const direct = await graphGet(`/${PAGE_ID}?fields=id,name,access_token`, token);
     if (direct.ok && typeof direct.data?.access_token === 'string' && direct.data.access_token) {
-      recoveries.push({ source: 'page_access_token', token: direct.data.access_token, name: direct.data.name });
+      recoveries.push({
+        source: 'page_access_token',
+        fromToken: label,
+        token: direct.data.access_token,
+        name: direct.data.name,
+      });
     }
-    // 2b. /me/accounts listing.
-    const me = await graphGet('/me/accounts?fields=id,name,access_token', tok);
+    // 2b. /me/accounts listing (user tokens only; system-user tokens usually omit this).
+    const me = await graphGet('/me/accounts?fields=id,name,access_token', token);
     if (me.ok && Array.isArray(me.data?.data)) {
       const hit = me.data.data.find((p) => String(p.id) === String(PAGE_ID));
       if (hit && typeof hit.access_token === 'string' && hit.access_token) {
-        recoveries.push({ source: 'me_accounts', token: hit.access_token, name: hit.name });
+        recoveries.push({
+          source: 'me_accounts',
+          fromToken: label,
+          token: hit.access_token,
+          name: hit.name,
+        });
       }
     }
   }
@@ -211,6 +252,7 @@ async function main() {
       validPageToken = rec.token;
       report.recovered = {
         source: rec.source,
+        fromToken: rec.fromToken,
         pageName: rec.name,
         is_valid: true,
         type: dbg.type,
@@ -222,6 +264,7 @@ async function main() {
     } else {
       report.recovered = report.recovered || {
         source: rec.source,
+        fromToken: rec.fromToken,
         is_valid: dbg.is_valid,
         type: dbg.type,
         scopes: dbg.scopes,
@@ -280,23 +323,48 @@ async function main() {
     console.log(
       `  pages_manage_posts=${report.adsToken.has_pages_manage_posts} pages_read_engagement=${report.adsToken.has_pages_read_engagement} pages_show_list=${report.adsToken.has_pages_show_list} pageInGranular=${report.adsToken.page_in_granular_scopes}`
     );
+    if (report.systemUserToken.is_present) {
+      const s = report.systemUserToken;
+      console.log(
+        `META_SYSTEM_USER_TOKEN: present valid=${s.is_valid} type=${s.type} scopes=${(s.scopes || []).join(',')}`
+      );
+      console.log(
+        `  pages_manage_posts=${s.has_pages_manage_posts} pages_read_engagement=${s.has_pages_read_engagement} pages_show_list=${s.has_pages_show_list} read_insights=${s.has_optional_read_insights} pageInGranular=${s.page_in_granular_scopes}`
+      );
+    } else {
+      console.log('META_SYSTEM_USER_TOKEN: NOT present in Secret Manager.');
+    }
     if (validPageToken) {
-      console.log(`RECOVERED valid Page token (${report.recovered.source}): scopes=${report.recovered.scopes.join(',')}`);
+      console.log(
+        `RECOVERED valid Page token (source=${report.recovered.source}, from=${report.recovered.fromToken}): scopes=${report.recovered.scopes.join(',')}`
+      );
       console.log(`  functional: posts=${report.functional.postsOk} insights=${report.functional.insightsOk}`);
       console.log(report.stored?.ok ? `STORED -> ${STORE_SECRET}` : report.stored?.note || '');
     } else {
       console.log('NO valid Page token could be recovered automatically.');
+      if (report.systemUserToken.is_present && report.systemUserToken.is_valid) {
+        const s = report.systemUserToken;
+        const missing = REQUIRED_PAGE_SCOPES.filter((x) => !s.scopes.includes(x));
+        if (missing.length) {
+          console.log(`  The stored META_SYSTEM_USER_TOKEN is valid but LACKS page scopes: ${missing.join(', ')}.`);
+          console.log('  Regenerate the token with these scopes ticked (see owner action below).');
+        } else if (!s.page_in_granular_scopes) {
+          console.log('  The stored META_SYSTEM_USER_TOKEN has page scopes but is NOT granular-targeted to this Page; re-assign Page ' + PAGE_ID + '.');
+        }
+      } else if (!report.systemUserToken.is_present) {
+        console.log('  META_SYSTEM_USER_TOKEN is missing - generate the System User token first, then save it.');
+      }
       console.log('');
       console.log('OWNER ACTION REQUIRED (no token can be minted or refreshed by this script):');
       console.log('  Option A - re-issue the Page token: log in to Facebook and re-authorize the app,');
       console.log('    then store a fresh Page access token for Page ' + PAGE_ID + ' as Secret Manager secret');
-      console.log('    ' + STORE_SECRET + ' (new version). The stored token already shows the correct scope set');
-      console.log('    (pages_show_list, pages_read_engagement, pages_manage_posts + ads scopes).');
+      console.log('    ' + STORE_SECRET + ' (new version).');
       console.log('  Option B - regenerate the System User token: Meta Business Settings -> Users -> System Users ->');
-      console.log('    BossMind Resumora (122098472811595484) -> Generate New Token -> app 2667063943813628,');
-      console.log('    add pages_manage_posts + pages_read_engagement + pages_show_list (optional read_insights),');
-      console.log('    preserving ads_management/ads_read/business_management/public_profile; assign Page ' + PAGE_ID + ';');
-      console.log('    store as META_SYSTEM_USER_TOKEN (do NOT overwrite META_ADS_ACCESS_TOKEN).');
+      console.log('    BossMind Resumora (' + SYSTEM_USER_ID + ') -> Generate New Token -> app ' + APP_ID + ',');
+      console.log('    tick pages_manage_posts + pages_read_engagement + pages_show_list (optional read_insights),');
+      console.log('    keep ads_management/ads_read/business_management/public_profile; assign Page ' + PAGE_ID + ';');
+      console.log('    save via scripts/save-meta-token.ps1 (or npm run meta:save-token), then rerun');
+      console.log('    "node scripts/meta-page-token.mjs --store" to derive + persist the Page token.');
     }
   }
 
