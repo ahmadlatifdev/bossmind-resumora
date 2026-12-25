@@ -1,6 +1,6 @@
 {
-  "current_task": "Monetization live + AI/agent optimized; pending CI functions deploy + Vertex billing",
-  "status": "published",
+  "current_task": "Meta integration recovered live (SYSTEM_USER token v2, Pixel/CAPI 1226961459895853, Page 1029999840194518); existing Facebook publications reconciled; new posts on other social channels and WhatsApp blocked on owner credentials/apps; AdSense/ElegancyArt unverified; paid advertising remains paused with $0 spend",
+  "status": "published_meta_recovered_no_paid_activation",
   "verified_facts": [
     "BOSSMIND registration owner-confirmed completed 2026-12-24: Ontario sole proprietorship business name, BIN 1001859833, email bossmind369@gmail.com, industry code 5415 - Computer Systems Design and Related Services; unincorporated, not a corporation; live /api/admin/master-dashboard returns registered=true REGISTERED_OWNER_CONFIRMED (2026-12-24)",
     "Health Score Diagnostic deployed to https://client-resumora-live.web.app",
@@ -27,13 +27,20 @@
     "Interview Series page live at https://client-resumora-live.web.app/interview-series with 4 audio modules in EN/FR/ES",
     "Enterprise pricing card i18n fixed: home.entFeature1-6, home.comingSoonBtn, pricing.kicker/sub/advisory added to EN/FR/ES (2026-11-22)",
     "Hosting deployed 2026-11-22 from origin/main + pricing fix; final release 1795364338371000 live on client-resumora-live",
-    "Local working tree is a stale snapshot missing upstream files — build/deploy from origin/main, not the dirty tree"
+    "Local working tree is a stale snapshot missing upstream files — build/deploy from origin/main, not the dirty tree",
+    "Meta integration recovered live 2026-12-25 (commits ec56276, bd9f21f): META_ADS_ACCESS_TOKEN version 2 is a valid non-expiring SYSTEM_USER token; refresh_meta_integrations HTTP 200 reports sufficientForOwnAccount=true, pagesSource=business_owned_pages, pages=[Resumora/1029999840194518], websiteDataset 1226961459895853 recovered (not duplicated), capi.configured=true; remaining blockers instagram_business_account_not_linked, whatsapp_messaging_credentials_missing, threads_credentials_missing",
+    "Live central_ad_fund after manual googleAdsProtectionCron redeploy (ACTIVE 2026-12-25T06:17:09Z, scheduler run 06:17:32Z): metaSync.submission.error=null, requestedStatus=PAUSED, submitted=false, blocked=meta_account_not_verified_by_owner; metaPixelConfigured=true; tokenHealth=VALID; no campaign/ad hierarchy created and $0 spend",
+    "Browser Meta Pixel 1226961459895853 consent-gated verified: no facebook request before Accept; after Accept window.fbq, fbevents.js, Pixel config and PageView to facebook.com/tr observed; no purchase fabricated; Graph last_fired_time 2026-12-25T05:44:01+0000",
+    "Live guardrails unchanged: net20, revenue/caps/spend $0, hardCeilingUsd=10, paused=true, SETUP_SAFETY_HOLD active, Google Ads NOT_CONFIGURED/ownerConfirmedPaused=true; Meta eligibility BLOCKED (unverified Stripe Purchase/content tracking, no exact expenditure approval, no safety release/funding/min budget); startup funding AWAITING_OWNER_APPROVAL authorized CA$0; deposit US$40 separate/non-revenue",
+    "Publication reconciliation 2026-12-25: production Firestore has no scheduledPosts/socialPosts/publications/social_posts docs; Postiz Integration/Post count 0; existing publication evidence is Facebook only (5 reels, photo campaigns 001/002 EN/FR/ES, Dec 4 EN/FR/ES posts, Dec 6 marketing blast, Dec 7/14/21 weekly blasts); Instagram/TikTok/LinkedIn/X/YouTube/Threads/WhatsApp have no publication evidence and remain blocked by missing/invalid credentials",
+    "AdSense/ElegancyArt unchanged 2026-12-25: UNVERIFIED_GOOGLE_LOGIN_REQUIRED, liveAdsEnabled=false, autoAdsEnabled=false, revenue $0; elegancyart.com apex SOA-only/no HTTPS answer; www CNAME Railway TLS fail; elegancyart-ai.pages.dev 404; ads.txt unreachable; no new hosting/domain/account created",
+    "Ledger entry metaSystemUserRecoveryAndPublicationAudit20261225 added to operations/ledger.json; full functions suite 238 pass; npm run build pass"
   ],
   "known_bugs": [
     "Gemini free-tier API key hits 429 quota — needs Vertex billing OR paid Gemini key (aiplatform API now enabled)",
     "Firebase CLI login expired — use node scripts/deploy-hosting-api.mjs (gcloud auth) for hosting deploys"
   ],
-  "next_action": "Approve CI production gate (14 VITE_* secrets now set) + enable Vertex billing/paid key to unblock AI. Functions deploy (model upgrade + harness fix + HeyGen removal) goes live on CI.",
+  "next_action": "Owner to supply/authorize valid social credentials without pasting secrets in chat: fresh Facebook Page token with pages_manage_posts/pages_read_engagement (Page 1029999840194518), link Instagram professional account + Instagram OAuth, complete TikTok user OAuth (tiktokOAuth empty), store LINKEDIN_ACCESS_TOKEN/LINKEDIN_ORG_ID, YouTube token/video URL, THREADS_ACCESS_TOKEN/THREADS_USER_ID, WHATSAPP_BUSINESS_ACCOUNT_ID + WhatsApp-scoped token. Then verify real consent-gated Stripe purchase in Events Manager (no fabricated event), obtain explicit owner approval for exact Meta expenditure <=CA$10 and SETUP_SAFETY_HOLD release before activation; owner signs in to AdSense/Railway/DNS to restore elegancyart.com and verify ads.txt/approval/revenue. Keep Google Ads owner-confirmed paused. No new social posting until credentials pass read/write verification.",
   "must_not_redo": [
     "Do not re-create the 4 health score files — they exist and are deployed",
     "Do not re-run firebase deploy until state bug is fixed",

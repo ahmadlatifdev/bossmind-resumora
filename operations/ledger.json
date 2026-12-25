@@ -11,9 +11,7 @@
       "gitCommit": "c8d09f8aa8172e002898403c80f6dc0ae20b2fd0",
       "deployMethod": "firebase-cli",
       "revision": "instagramoauthlogin-00005-yah",
-      "services": [
-        "instagramOauthLogin"
-      ],
+      "services": ["instagramOauthLogin"],
       "config": {
         "META_APP_ID": "2667063943813628",
         "IG_CONFIG_ID": "4628667120731059"
@@ -47,10 +45,7 @@
       "gitCommit": "3adf3280f68713c8553012523aed5245254a0573",
       "deployMethod": "ci",
       "revision": "3adf3280f68713c8553012523aed5245254a0573",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
@@ -68,10 +63,7 @@
       "gitCommit": "a7118a54d2950a5e214d264f2a37542a3361d06c",
       "deployMethod": "ci",
       "revision": "a7118a54d2950a5e214d264f2a37542a3361d06c",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
@@ -89,10 +81,7 @@
       "gitCommit": "16436e495c8b23a2995fac4a83e636a015e18459",
       "deployMethod": "ci",
       "revision": "16436e495c8b23a2995fac4a83e636a015e18459",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
@@ -110,10 +99,7 @@
       "gitCommit": "b1f3df7a041260244f0503e8836274a9a39a88a8",
       "deployMethod": "ci",
       "revision": "b1f3df7a041260244f0503e8836274a9a39a88a8",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
@@ -131,10 +117,7 @@
       "gitCommit": "3fd98b16d40910b17aac1aafcc136bf08c7f26c9",
       "deployMethod": "ci",
       "revision": "3fd98b16d40910b17aac1aafcc136bf08c7f26c9",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
@@ -152,10 +135,7 @@
       "gitCommit": "6f6aab5ab5b60680ce1c13615f91bde104cfa709",
       "deployMethod": "ci",
       "revision": "6f6aab5ab5b60680ce1c13615f91bde104cfa709",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
@@ -173,10 +153,7 @@
       "gitCommit": "1ffdfb960b4b4e73bf0a224594dc6573a2329b11",
       "deployMethod": "ci",
       "revision": "1ffdfb960b4b4e73bf0a224594dc6573a2329b11",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
@@ -194,10 +171,7 @@
       "gitCommit": "2f3a746b3bf910c2508fe21ccdd4332d3ea81fae",
       "deployMethod": "ci",
       "revision": "2f3a746b3bf910c2508fe21ccdd4332d3ea81fae",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
@@ -215,16 +189,11 @@
       "gitCommit": "c897ca40bbe46064ff910518fad000f2cef8d280",
       "deployMethod": "ci",
       "revision": "c897ca40bbe46064ff910518fad000f2cef8d280",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 49146259171",
@@ -238,16 +207,11 @@
       "gitCommit": "7437afcb16e780edff8a29a22ea4d4a242b6a160",
       "deployMethod": "ci",
       "revision": "7437afcb16e780edff8a29a22ea4d4a242b6a160",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 49151731567",
@@ -261,16 +225,11 @@
       "gitCommit": "334ac0c39312f4ea5e14b2a33330c9356a6a5676",
       "deployMethod": "ci",
       "revision": "334ac0c39312f4ea5e14b2a33330c9356a6a5676",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 49153925319",
@@ -284,16 +243,11 @@
       "gitCommit": "8152b19925745516d320a4a361428645bea81298",
       "deployMethod": "ci",
       "revision": "8152b19925745516d320a4a361428645bea81298",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 49165355797",
@@ -307,16 +261,11 @@
       "gitCommit": "4f9be0a3a782f1b5e9816b8666f0366c8defda00",
       "deployMethod": "ci",
       "revision": "4f9be0a3a782f1b5e9816b8666f0366c8defda00",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 49182857249",
@@ -330,16 +279,11 @@
       "gitCommit": "aab5cedb0997c6523c1d1a2037bbf66b426b10b7",
       "deployMethod": "ci",
       "revision": "aab5cedb0997c6523c1d1a2037bbf66b426b10b7",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 49185283994",
@@ -353,16 +297,11 @@
       "gitCommit": "446b44df38b752de15c6830f9c76f0a477357f76",
       "deployMethod": "ci",
       "revision": "446b44df38b752de15c6830f9c76f0a477357f76",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 49186775577",
@@ -376,16 +315,11 @@
       "gitCommit": "3000cf82bf5ad36d8db4ec6ea789b80f901f2e88",
       "deployMethod": "ci",
       "revision": "3000cf82bf5ad36d8db4ec6ea789b80f901f2e88",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 49195021125",
@@ -399,16 +333,11 @@
       "gitCommit": "c1b73047333c8f396ba5f9bfe8d5c1c59a8929eb",
       "deployMethod": "ci",
       "revision": "c1b73047333c8f396ba5f9bfe8d5c1c59a8929eb",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 49765349468",
@@ -422,16 +351,11 @@
       "gitCommit": "c2ac27460eb7576b39bc80ed2eb6bf12f6addb62",
       "deployMethod": "ci",
       "revision": "c2ac27460eb7576b39bc80ed2eb6bf12f6addb62",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 49770660715",
@@ -445,16 +369,11 @@
       "gitCommit": "393e9ab4ad56e01106bd03267727e4941d444592",
       "deployMethod": "ci",
       "revision": "393e9ab4ad56e01106bd03267727e4941d444592",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 49776024715",
@@ -468,16 +387,11 @@
       "gitCommit": "65e65daefb15c756d3154ae60ff3e164590dc105",
       "deployMethod": "ci",
       "revision": "65e65daefb15c756d3154ae60ff3e164590dc105",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 49977166718",
@@ -491,16 +405,11 @@
       "gitCommit": "de305861bf8e31007fa2a26031d763d4675384fb",
       "deployMethod": "ci",
       "revision": "de305861bf8e31007fa2a26031d763d4675384fb",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 49992690444",
@@ -514,16 +423,11 @@
       "gitCommit": "57846917f6b8d42e3de5b1997a24a12b78214311",
       "deployMethod": "ci",
       "revision": "57846917f6b8d42e3de5b1997a24a12b78214311",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 49999237472",
@@ -537,16 +441,11 @@
       "gitCommit": "16bc4492be3cf680dcb7d1aae05f3bee92033dba",
       "deployMethod": "ci",
       "revision": "16bc4492be3cf680dcb7d1aae05f3bee92033dba",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50161668344",
@@ -560,16 +459,11 @@
       "gitCommit": "ba056fe7208ebff0a0f1d66ac78f29cd46a450fe",
       "deployMethod": "ci",
       "revision": "ba056fe7208ebff0a0f1d66ac78f29cd46a450fe",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50182560948",
@@ -583,16 +477,11 @@
       "gitCommit": "ae85a458ff8e3b2d92df35d765e072d0f31b4645",
       "deployMethod": "ci",
       "revision": "ae85a458ff8e3b2d92df35d765e072d0f31b4645",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50185934279",
@@ -606,16 +495,11 @@
       "gitCommit": "aac98773a2e0d001b893565d79dc0aa8788d7100",
       "deployMethod": "ci",
       "revision": "aac98773a2e0d001b893565d79dc0aa8788d7100",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50195127071",
@@ -629,16 +513,11 @@
       "gitCommit": "97e5ab31b3d9620ce3de2dd338bbf79c5649b4c6",
       "deployMethod": "ci",
       "revision": "97e5ab31b3d9620ce3de2dd338bbf79c5649b4c6",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50197557616",
@@ -652,16 +531,11 @@
       "gitCommit": "5529fe480e4c8a4c200dd9da710f9d53f9dc8711",
       "deployMethod": "ci",
       "revision": "5529fe480e4c8a4c200dd9da710f9d53f9dc8711",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50365285760",
@@ -675,16 +549,11 @@
       "gitCommit": "bfa85563b260e80df5a9e2b8e5a8ea743e58830a",
       "deployMethod": "ci",
       "revision": "bfa85563b260e80df5a9e2b8e5a8ea743e58830a",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50471953702",
@@ -698,16 +567,11 @@
       "gitCommit": "c4b108f1aa7602dfed543a4d7c9db4e3e3dc0bd6",
       "deployMethod": "ci",
       "revision": "c4b108f1aa7602dfed543a4d7c9db4e3e3dc0bd6",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50472931745",
@@ -721,16 +585,11 @@
       "gitCommit": "6c3d470b0b3174c883d8d6ff8f7d9bbeb6d41489",
       "deployMethod": "ci",
       "revision": "6c3d470b0b3174c883d8d6ff8f7d9bbeb6d41489",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50473906195",
@@ -744,16 +603,11 @@
       "gitCommit": "2292d9141dfc5bdaeadbd25824480c954ac3c079",
       "deployMethod": "ci",
       "revision": "2292d9141dfc5bdaeadbd25824480c954ac3c079",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50475504440",
@@ -767,16 +621,11 @@
       "gitCommit": "40740c8cb6c999a42255a25be4a58c0e194bd0f1",
       "deployMethod": "ci",
       "revision": "40740c8cb6c999a42255a25be4a58c0e194bd0f1",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50478476413",
@@ -790,16 +639,11 @@
       "gitCommit": "80c6ac018fd38dd1e41639df098654a0e21bd967",
       "deployMethod": "ci",
       "revision": "80c6ac018fd38dd1e41639df098654a0e21bd967",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50480320691",
@@ -813,16 +657,11 @@
       "gitCommit": "146330126c870099bbc302c9371ff058a7a938a5",
       "deployMethod": "ci",
       "revision": "146330126c870099bbc302c9371ff058a7a938a5",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50482598432",
@@ -836,16 +675,11 @@
       "gitCommit": "da854231b5e46b19d92f9b910ff2f022844b4ebd",
       "deployMethod": "ci",
       "revision": "da854231b5e46b19d92f9b910ff2f022844b4ebd",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50484742109",
@@ -859,16 +693,11 @@
       "gitCommit": "639379eee9b7402055e2a79ecc319a4152f38703",
       "deployMethod": "ci",
       "revision": "639379eee9b7402055e2a79ecc319a4152f38703",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50569665854",
@@ -882,16 +711,11 @@
       "gitCommit": "438b6b46bc019323e030acf268c9a9233df443c7",
       "deployMethod": "ci",
       "revision": "438b6b46bc019323e030acf268c9a9233df443c7",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50571602845",
@@ -905,16 +729,11 @@
       "gitCommit": "78e15a8b9dfa5e673bd0e718b9863a3aa2af9a55",
       "deployMethod": "ci",
       "revision": "78e15a8b9dfa5e673bd0e718b9863a3aa2af9a55",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50572557220",
@@ -928,16 +747,11 @@
       "gitCommit": "9efa3fd9c4e00a1ce9f071388989f86ad9a07514",
       "deployMethod": "ci",
       "revision": "9efa3fd9c4e00a1ce9f071388989f86ad9a07514",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50679924122",
@@ -951,16 +765,11 @@
       "gitCommit": "7983cfcd61a8692983c33ab4cac84757ec9b0452",
       "deployMethod": "ci",
       "revision": "7983cfcd61a8692983c33ab4cac84757ec9b0452",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50686636883",
@@ -974,16 +783,11 @@
       "gitCommit": "456fc764ad69e25a6e49f365bddd96c4e2cefc3d",
       "deployMethod": "ci",
       "revision": "456fc764ad69e25a6e49f365bddd96c4e2cefc3d",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50711064439",
@@ -997,16 +801,11 @@
       "gitCommit": "94187151c6ce1d497ac567d185cc382a8e948dab",
       "deployMethod": "ci",
       "revision": "94187151c6ce1d497ac567d185cc382a8e948dab",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50829911220",
@@ -1020,16 +819,11 @@
       "gitCommit": "7413a426d0df62a8db4af5b1f9d2616992c51497",
       "deployMethod": "ci",
       "revision": "7413a426d0df62a8db4af5b1f9d2616992c51497",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50846925715",
@@ -1043,16 +837,11 @@
       "gitCommit": "344416f4fd573e1f0752003b5dd8c4444cf69502",
       "deployMethod": "ci",
       "revision": "344416f4fd573e1f0752003b5dd8c4444cf69502",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 50907195588",
@@ -1066,16 +855,11 @@
       "gitCommit": "417fb22d96b4df15a8d05ebc9d1efc1445a810e9",
       "deployMethod": "ci",
       "revision": "417fb22d96b4df15a8d05ebc9d1efc1445a810e9",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 51088849037",
@@ -1089,16 +873,11 @@
       "gitCommit": "71415db5a12ef5facf3a09cd2880d920aa93a6ee",
       "deployMethod": "ci",
       "revision": "71415db5a12ef5facf3a09cd2880d920aa93a6ee",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 51168528072",
@@ -1112,16 +891,11 @@
       "gitCommit": "d0c86b2e89c6f73ad653f1ace23c2c5198f8ab33",
       "deployMethod": "ci",
       "revision": "d0c86b2e89c6f73ad653f1ace23c2c5198f8ab33",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 51192215023",
@@ -1135,16 +909,11 @@
       "gitCommit": "bd9f21f9506e040ee16a69a16b15b883dcff2dd5",
       "deployMethod": "ci",
       "revision": "bd9f21f9506e040ee16a69a16b15b883dcff2dd5",
-      "services": [
-        "hosting",
-        "functions"
-      ],
+      "services": ["hosting", "functions"],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": [
-          "post_deploy_health_check_pass"
-        ],
+        "checks": ["post_deploy_health_check_pass"],
         "pending": []
       },
       "rollbackReference": "workflow run 51709491261",
@@ -1309,14 +1078,8 @@
   "seoStatus": {
     "sitemap": "accepted (read successfully)",
     "discoveredPages": 10,
-    "submittedForIndexing": [
-      "https://resumora.net/fr/pricing",
-      "https://resumora.net/es/pricing"
-    ],
-    "pendingIndexing": [
-      "https://resumora.net/fr/pricing",
-      "https://resumora.net/es/pricing"
-    ],
+    "submittedForIndexing": ["https://resumora.net/fr/pricing", "https://resumora.net/es/pricing"],
+    "pendingIndexing": ["https://resumora.net/fr/pricing", "https://resumora.net/es/pricing"],
     "recordedAt": "2026-12-12T00:00:00-05:00"
   },
   "globalReadinessAudit": {
@@ -1803,5 +1566,64 @@
     "financialSafeguards": "Live /api/admin/ads-guardrail-status verified: fundingMode=net20, net=weekly=monthly=0, daily/weekly/monthly caps=0, today/weekly/monthly spend=0, hardCeilingUsd=10, paused=true, pauseReasons=[incomplete_or_stale_report,no_budget], positiveNetSeen=false, safetyHoldActive=true, SETUP_SAFETY_HOLD active, globalEmergencyStop=false; Google Ads NOT_CONFIGURED and ownerConfirmedPaused=true/protectionPaused=true; Meta campaign PAUSED_PREPARED/livePublish=false; Meta eligibility eligible=false; Meta integration BLOCKED; Meta startup ownerApproved=false, authorizedAmountCad=null (no owner CA$10 approval), deposit US$40 separate/non-revenue, excessDepositNotAuthorizedForSpend=true.",
     "testsAndBuild": "Full functions suite: 235 pass, 0 fail. npm run build: pass. No code changes verified/deployed in this checkpoint; no production deploy triggered.",
     "remainingOwnerActions": "1) Revoke/retire the exposed expired token; generate a new system-user token with ads_read + ads_management targeting act_1362945322265533, store as new latest Secret Manager version META_ADS_ACCESS_TOKEN in resumora-live, and never paste it in chat. 2) Reconnect Facebook Page and Instagram with a fresh valid Page/Instagram token and confirm the intended Facebook Page ID (resolve env vs Secret Manager mismatch). 3) Store META_PIXEL_ID/META_DATASET_ID and META_CAPI_TOKEN for the existing Resumora website dataset (recover existing before creating), META_PIXEL_ID/dataset ID, and complete Events Manager test evidence. 4) Store WHATSAPP_BUSINESS_ACCOUNT_ID and valid WHATSAPP_ACCESS_TOKEN; verify WABA/phone/templates/consent. 5) Store valid THREADS_ACCESS_TOKEN/THREADS_USER_ID; verify Threads account/publishing/ad eligibility. 6) After live validation, explicitly approve exact CA$10 expenditure and Meta safety release before any activation. 7) ElegancyArt DNS/Railway recovery + exact ads.txt line and Google AdSense sign-in/approval/revenue access."
+  },
+  "metaSystemUserRecoveryAndPublicationAudit20261225": {
+    "recordedAt": "2026-12-25T06:21:00Z",
+    "verdict": "Recovered Meta production integration with the owner-confirmed non-expiring SYSTEM_USER token version 2 and verified live runtime state without exposing credentials: refresh_meta_integrations succeeded, existing Website dataset/Pixel 1226961459895853 recovered (not duplicated), CAPI configured, Resumora Page 1029999840194518 discovered via business owned_pages, and the browser Meta Pixel base event PageView verified after consent. No campaign was created/activated and no spend occurred. Existing Facebook publications were reconciled from ledgers/logs; all other social channels and WhatsApp remain blocked on missing/invalid owner credentials. Google Ads remains owner-confirmed paused.",
+    "codeAndDeploy": {
+      "commits": [
+        "ec56276 fix(meta): recognize system-user tokens and business-owned Pages",
+        "bd9f21f fix(meta): report configured Pixel from integration tracking in platform state and clear stale submission error"
+      ],
+      "tests": "Full functions suite after bd9f21f: 238 pass, 0 fail; npm run build pass; prettier/build pass.",
+      "ci": "GitHub Actions runs 51706023968 (ec56276) and 51709491261 (bd9f21f) completed success; deployment recorded in ledger commit 9da93f2.",
+      "staleBundleFix": "CI run for ec56276 deployed some functions after bd9f21f commit time while still bundling ec56276 code; --skip-live-since-commit skipped googleAdsProtectionCron for the bd9f21f run even though it had old code. Manually redeployed googleAdsProtectionCron from HEAD with gcloud (ACTIVE, updateTime 2026-12-25T06:17:09Z, service account 994522492058-compute@developer.gserviceaccount.com, RESEND_API_KEY secret preserved, labels preserved). Triggered scheduler job run; lastAttemptTime 2026-12-25T06:17:32Z with no error status and central_ad_fund updated at 06:17:38Z.",
+      "liveEndpointsVerified": "advertisingFundControl ACTIVE (updateTime 03:16Z) and getAdsGuardrailStatus ACTIVE; live POST /api/admin/advertising-fund-control action=refresh_meta_integrations returned HTTP 200; live GET /api/admin/ads-guardrail-status returned HTTP 200."
+    },
+    "metaRuntimeState": {
+      "token": "Secret Manager resumora-live META_ADS_ACCESS_TOKEN version 2 remains ENABLED and is the non-expiring SYSTEM_USER token (app 2667063943813628, business user 122098472811595484, scopes ads_management, ads_read, business_management, public_profile); version 1 disabled, not deleted; META_CAPI_TOKEN matches it; values never printed.",
+      "refreshResult": "HTTP 200 with pagesSource=business_owned_pages, pages=[Resumora/1029999840194518], pagesOk=true, adAccountAccessOk=true, tokenPermissions.valid=true, type=SYSTEM_USER, sufficientForOwnAccount=true, capi.configured=true, websiteDataset.id=1226961459895853, action=recovered, duplicatePrevented=true, lastFiredTime=2026-12-25T05:44:01+0000.",
+      "remainingBlockers": [
+        "whatsapp_messaging_credentials_missing",
+        "threads_credentials_missing",
+        "instagram_business_account_not_linked"
+      ],
+      "centralSync": "Live central_ad_fund after deploy: metaSync.submission={requestedStatus:PAUSED, blocked:meta_account_not_verified_by_owner, ok:false, error:null, submitted:false, activeAllowed:false}; pixelId=1226961459895853; tokenHealth=VALID; accounting.metaPixelConfigured=true; meta_ads platform metaPixelConfigured=true, conversionVerified=false, connectionStatus=CONNECTED_UNVERIFIED; no campaign/ad hierarchy created.",
+      "metaEligibility": "BLOCKED; blockers=[meta_verified_stripe_purchase_tracking_unverified, meta_conversion_tracking_not_verified, owner_approval_required_for_exact_expenditure, owner_safety_hold_release_required_for_meta, funding_not_available, meta_minimum_budget_not_satisfied]; readyToActivate=false. verify_meta_tracking was NOT called (no real active test/purchase evidence).",
+      "browserPixelEvidence": "Live browser check on https://resumora.net/: no facebook request before cookie consent; after Accept window.fbq loaded, fbevents.js and Pixel 1226961459895853 config requested, and PageView sent to https://www.facebook.com/tr/?id=1226961459895853&ev=PageView. No purchase event fabricated."
+    },
+    "financialSafeguards": "Live guardrails unchanged: fundingMode=net20; confirmed revenue/purchases $0; available/reserved/outstanding/spend $0; daily/weekly/monthly caps $0; hardCeilingUsd=10; paused=true; SETUP_SAFETY_HOLD active with globalEmergencyStop=false; ownerConfirmedPausedPlatforms=[google_ads]; Google Ads connectionStatus NOT_CONFIGURED and ownerConfirmedPaused=true; Meta startupFunding status AWAITING_OWNER_APPROVAL, ownerApproved=false, authorizedDepositCad=0, deposit US$40 (CA$57.46) separate/non-revenue, excess US$33.04 not authorized for spend; combined daily target CA$2 and monthly ceiling CA$61 informational only; no auto-recharge/renew.",
+    "publicationReconciliation": {
+      "ledgersAndStores": "Firestore production has no scheduledPosts/socialPosts/publications/social_posts documents; tiktokOAuth collection empty; oauth_token_log empty; Postiz Postgres Integration count 0 and Post count 0; artifacts/representer/publish-ledger.json empty.",
+      "facebookEvidence": {
+        "reels": [
+          "1448885603614868 (welcome-resumora, EN, 2026-12-05)",
+          "1949972216364602 (duty-to-achievement, EN, 2026-12-05)",
+          "1098157976587427 (tailor-resume, EN, 2026-12-06)",
+          "29547388424915598 (tailor-resume, FR, 2026-12-10)",
+          "1135004305977175 (tailor-resume, ES, 2026-12-10)"
+        ],
+        "photoCampaign": "Campaign 001 EN/FR/ES posted 2026-12-04 (postIds 1029999840194518_122131222485043960, 1029999840194518_122131222563043960, 1029999840194518_122131222689043960); campaign 002 EN/FR/ES posted 2026-12-18 (postIds 1029999840194518_122132365767043960, 1029999840194518_122132365845043960, 1029999840194518_122132365905043960).",
+        "dec4TikTokAdsLedgerFacebook": "3 published publishIds 1686748206446804 (EN), 2889279481453624 (FR), 1935340144514763 (ES) and 3 text posts 1029999840194518_122131213845043960, 1029999840194518_122131213863043960, 1029999840194518_122131213881043960.",
+        "scheduledMarketingBlast": "2026-12-06 EN/FR/ES Facebook postIds 1029999840194518_122131392213043960, 1029999840194518_122131392219043960, 1029999840194518_122131392237043960.",
+        "weeklySocialBlast": "2026-12-07 postIds 1029999840194518_122131473399043960, _122131473405043960, _122131473417043960; 2026-12-14 postIds _122132039133043960, _122132039139043960, _122132039151043960; 2026-12-21 postIds _122132611185043960, _122132611191043960, _122132611209043960 (EN/FR/ES each week).",
+        "verificationCaveat": "Sampled public Facebook URLs returned HTTP 200 via curl but may serve a login/generic wall; publication evidence is based on recorded platform post/reel IDs in artifacts and Cloud Logging, not full public page-content inspection. No duplicate repost performed."
+      },
+      "otherChannels": "No publication evidence found for Instagram, TikTok, LinkedIn, X/Twitter, YouTube, Threads, or WhatsApp; blast logs reported those channels unconfigured. Current credentials: FACEBOOK_PAGE_ACCESS_TOKEN invalid (code 190 subcode 460), INSTAGRAM_CREDENTIALS empty, old INSTAGRAM_ACCESS_TOKEN invalid; TikTok client_key/secret valid for client_credentials only but no TIKTOK_ACCESS_TOKEN/user token (tiktokOAuth empty); no LINKEDIN_ACCESS_TOKEN/LINKEDIN_ORG_ID, YouTube token/video URL, THREADS_ACCESS_TOKEN/THREADS_USER_ID, WHATSAPP_BUSINESS_ACCOUNT_ID; WABA 1468394231604121 inaccessible (403); WhatsApp token fallback lacks WhatsApp scopes.",
+      "adsenseAndElegancyArt": "Re-checked read-only: /api/admin/adsense-status UNVERIFIED_GOOGLE_LOGIN_REQUIRED, liveAdsEnabled=false, autoAdsEnabled=false, revenue $0; elegancyart.com apex SOA-only/no HTTPS answer; www.elegancyart.com CNAME ysqmljqm.up.railway.app TLS fail; elegancyart-ai.pages.dev 404; ads.txt unreachable; no publisher code/CMP/delivery verified. No new hosting/domain/account created."
+    },
+    "platformStatus": {
+      "facebook": "EXISTING_PUBLICATIONS_VERIFIED_BY_LEDGER_LOG; NEW_POSTING_BLOCKED_INVALID_PAGE_TOKEN_AND_SYSTEM_USER_SCOPE",
+      "instagram": "BLOCKED_ACCOUNT_NOT_LINKED_AND_CREDENTIALS_MISSING",
+      "tiktok": "BLOCKED_NO_USER_ACCESS_TOKEN_OAUTH_REQUIRED",
+      "linkedin": "BLOCKED_NO_CREDENTIALS_CONFIGURED",
+      "threads": "BLOCKED_THREADS_CREDENTIALS_MISSING",
+      "whatsappBusiness": "BLOCKED_WABA_ID_MISSING_AND_TOKEN_SCOPES_MISSING",
+      "youtube": "BLOCKED_NO_TOKEN_OR_VIDEO_ASSET_CONFIGURED",
+      "metaPaidAds": "PAUSED_PREPARED_SETUP_SAFETY_HOLD_BLOCKED",
+      "googleAds": "OWNER_CONFIRMED_PAUSED_NOT_CONFIGURED",
+      "adsenseElegancyArt": "UNVERIFIED_GOOGLE_LOGIN_REQUIRED_SITE_UNREACHABLE"
+    },
+    "ownerActions": "1) Provide a fresh valid Facebook Page access token for Page 1029999840194518 with pages_manage_posts/pages_read_engagement (or grant those scopes to a system user and regenerate token) in Secret Manager, never paste in chat. 2) Link the Instagram professional account to the Resumora Page and authorize Instagram publishing (instagramOauth flow) with valid IG credentials. 3) Authorize TikTok user OAuth (/auth/tiktok/start or node tiktok-oauth.mjs auth) to store TIKTOK_ACCESS_TOKEN. 4) Store LINKEDIN_ACCESS_TOKEN/LINKEDIN_ORG_ID, YouTube OAuth token/video URL, THREADS_ACCESS_TOKEN/THREADS_USER_ID, WHATSAPP_BUSINESS_ACCOUNT_ID and token with WhatsApp messaging scopes. 5) Complete a real consent-gated Stripe purchase and Events Manager test to verify Purchase tracking (do not fabricate); then explicitly approve exact Meta expenditure (max CA$10) and release SETUP_SAFETY_HOLD for Meta before activation. 6) Sign in to Google AdSense/Railway/DNS to restore elegancyart.com and verify ads.txt/approval/revenue. Keep Google Ads paused."
   }
 }
