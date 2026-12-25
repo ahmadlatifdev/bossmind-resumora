@@ -62,7 +62,7 @@ async function publishTikTok(dry) {
   const d = await res.json().catch(() => ({}));
   if (!res.ok || d.error) return { ok: false, error: `TikTok ${res.status}: ${JSON.stringify(d).slice(0, 200)}` };
   const id = d?.data?.publish_id;
-  return { ok: true, id, url: id ? `https://www.tiktok.com/@resumora/video/${id}` : null };
+  return { ok: true, id, url: id ? `https://www.tiktok.com/@resumora.com/video/${id}` : null };
 }
 
 async function publishInstagram(dry) {

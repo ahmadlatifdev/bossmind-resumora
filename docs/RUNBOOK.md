@@ -118,7 +118,7 @@ The Reels page (`https://resumora.net/reels`) shows Facebook and Instagram "Watc
 **Public fallback profiles (footer social icons):**
 
 - Instagram: `https://www.instagram.com/resumora_global/`
-- TikTok: **link removed** (profile not live yet — `@resumora_global` returned "Couldn't find this account"; re-add when the account exists or the first reel publishes).
+- TikTok: `https://www.tiktok.com/@resumora.com` ("Resumora Gets you Hired", live with 1 video). The previous `@resumora_global` / `@latif1674` handles were wrong/non-existent. The TikTok logo/link is now active in the footer, homepage follow bar, and Organization JSON-LD `sameAs` (fallback `https://www.tiktok.com/@resumora.com`). API auto-publish is still gated on TikTok app review (see section 7).
 
 **To enable per-reel Instagram/TikTok links, complete ONE action per platform:**
 
@@ -138,6 +138,12 @@ The Reels page (`https://resumora.net/reels`) shows Facebook and Instagram "Watc
      node scripts/publish-tiktok.js --lang es
      ```
   3. Add the 3 TikTok reel URLs to `src/lib/reels.js` (EN/FR/ES), set `VITE_SOCIAL_TIKTOK` if the profile is live, commit + push (no `[skip ci]`), verify health 200.
+
+  **Manual upload checklist (no API — upload straight to the live profile `@resumora.com`):**
+  1. Open TikTok Studio for `https://www.tiktok.com/@resumora.com`.
+  2. Drag `public/social-ready/tailor-en.mp4`, `tailor-fr.mp4`, `tailor-es.mp4` (with caption `.txt`) into the uploader and publish each as a public reel.
+  3. Copy each resulting public video URL (`https://www.tiktok.com/@resumora.com/video/<id>`).
+  4. Wire the 3 URLs into `src/lib/reels.js` (`versions.{en,fr,es}.tiktok`), so the "Watch on TikTok" buttons render on `/reels`, `/fr/reels`, `/es/reels`. The profile link in the footer/follow-bar/JSON-LD is already active.
 
 - **Instagram (LIVE — manual upload done):** the 3 EN/FR/ES Reels are published and wired into `src/lib/reels.js` (see URLs above). For **future** reels, API auto-publish still requires a Meta Business Manager **System User token** with `instagram_basic`, `instagram_content_publish`, `pages_show_list`, `pages_read_engagement` (or a one-time OAuth consent), which writes `INSTAGRAM_CREDENTIALS` (Secret Manager). Otherwise, repeat the manual upload of `public/social-ready/tailor-{en,fr,es}.mp4` + caption `.txt` via Meta Business Suite → Create reel on `@resumora_global`.
 

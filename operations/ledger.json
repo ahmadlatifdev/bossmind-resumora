@@ -1803,5 +1803,34 @@
       "noDeploy": "No functions/src/frontend change this run; scripts/meta-page-token.mjs change does not trigger a functions deploy."
     },
     "ownerActions": "1) TikTok: complete app 7598567792329377803 review approval, then open https://resumora.net/auth/tiktok/start and store TIKTOK_ACCESS_TOKEN; then publish tailor-{en,fr,es}.mp4 and add the 3 public reel URLs to src/lib/reels.js + set VITE_SOCIAL_TIKTOK. 2) Instagram API publishing (optional): link the resumora_global professional account to the Page and complete instagram OAuth (instagram_content_publish). 3) LinkedIn API (optional): store LINKEDIN_ACCESS_TOKEN/LINKEDIN_ORG_ID. 4) Threads/YouTube/WhatsApp: store THREADS_ACCESS_TOKEN/THREADS_USER_ID, YOUTUBE_ACCESS_TOKEN/YOUTUBE_VIDEO_URL, WHATSAPP_BUSINESS_ACCOUNT_ID + WhatsApp-scoped token. 5) Postiz: connect channels via UI (optional). 6) Keep paid ads PAUSED; no spend until all safeguards + explicit owner approval."
+  },
+  "tiktokHandleFix20261225": {
+    "recordedAt": "2026-12-25T16:15:00Z",
+    "verdict": "Corrected the TikTok handle globally to @resumora.com (the real, live profile) and activated the TikTok logo/link in the homepage follow bar, footer, and Organization JSON-LD. Instagram @resumora_global was correctly left unchanged (that is the live Instagram handle, not TikTok). TikTok API posting remains gated on app 7598567792329377803 review; no TikTok video URLs exist yet, so reels.js keeps tiktok:null.",
+    "tiktokHandle": {
+      "before": "@latif1674 (VITE_SOCIAL_TIKTOK in .env.example) and @resumora_global (mistakenly referenced in RUNBOOK/tiktok docs)",
+      "after": "https://www.tiktok.com/@resumora.com (owner-confirmed live, 1 video)",
+      "changed": [
+        "src/lib/social.js TikTok href fallback",
+        "src/components/SiteFooter.tsx TikTok href fallback",
+        "index.html Organization JSON-LD sameAs (added TikTok)",
+        ".env.example VITE_SOCIAL_TIKTOK",
+        "scripts/publish-social.mjs TikTok permalink template (@resumora -> @resumora.com)",
+        "scripts/publish-representer.mjs TikTok permalink template",
+        "docs/RUNBOOK.md section 7 TikTok note + manual upload checklist",
+        "docs/tiktok-app-review-submission.md (@resumora_global -> @resumora.com in TikTok context)"
+      ],
+      "instagramUnchanged": "Instagram @resumora_global retained everywhere (social.js/SiteFooter/index.html sameAs/docs) because it is the live, correct Instagram handle.",
+      "reelsJs": "tiktok remains null for all reels (no public TikTok video URLs provided yet); TikTok profile link active in footer/follow-bar/JSON-LD."
+    },
+    "verification": {
+      "build": "npm run build pass (17.8s)",
+      "typecheckNote": "npm run typecheck (full) reports pre-existing unrelated errors in ResetPasswordPage.tsx/StudioPage.tsx/videos-main.tsx; CI uses typecheck:v6 (subset) which is unaffected; SiteFooter/social.js changes are trivial string fallbacks.",
+      "functionsTests": "240 pass, 0 fail",
+      "liveHttp": "resumora.net /, /pricing, /login, /reels, /fr/reels, /es/reels, /privacy, /terms, /cookie-policy, /refund-policy, /admin/master, /admin/system-health all HTTP 200",
+      "deploy": "Frontend change (src/ + index.html) - pushed to main triggers the CI deploy-prod workflow (hosting + functions); note CI has historically been blocked by Google Cloud policy and manual deploy-hosting-api.mjs / deploy-functions-batched.mjs is the fallback."
+    },
+    "goldenBaselineNote": "artifacts/golden-baseline/*.json still contain the stale @latif1674 TikTok URL (generated snapshots, not source-of-truth config); regenerate via scripts/export-golden-baseline.ps1 if drift detection needs the new handle.",
+    "ownerActions": "1) TikTok manual uploads: drag tailor-{en,fr,es}.mp4 into TikTok Studio for @resumora.com, copy the 3 public video URLs, then wire them into src/lib/reels.js (tiktok field per language). 2) TikTok app review: complete/resubmit 7598567792329377803 demo, then open https://resumora.net/auth/tiktok/start to store TIKTOK_ACCESS_TOKEN for API publishing. 3) Optional API tokens: Instagram OAuth, LINKEDIN_ACCESS_TOKEN/LINKEDIN_ORG_ID, THREADS/YouTube/WhatsApp. 4) Keep paid ads PAUSED; $0 spend until all safeguards + explicit owner approval."
   }
 }

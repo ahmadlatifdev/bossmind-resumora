@@ -278,3 +278,11 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - Guardrails live: `paused=true`, `fundingMode=net20`, `netUsd=0`, `hardCeilingUsd=10` `hardCeilingCurrency=USD` `hardCeilingScope=shared_daily_all_channels`, `metaLifetimeCeilingCad=10`; paid ads PAUSED, $0 spend.
 - Functions suite 240 pass; live HTTP 200 on `/`, `/pricing`, `/login`, `/reels`, `/fr/reels`, `/es/reels`, `/privacy`, `/terms`, `/cookie-policy`, `/refund-policy`, `/admin/master`, `/admin/system-health`. No functions/src/frontend change → no deploy.
 - Ledger entry `finalSocialActivationPass20261225` added; committed and pushed.
+
+## 2026-12-25 - TikTok handle corrected to @resumora.com (profile link active)
+
+- Corrected the TikTok handle globally to `https://www.tiktok.com/@resumora.com` (the real, live profile) and activated the TikTok logo/link in the homepage `SocialFollowBar`, footer, and Organization JSON-LD `sameAs`. Previously the TikTok handle was `@latif1674` (`.env.example`) / `@resumora_global` (mis-referenced), which were wrong/non-existent.
+- Changed: `src/lib/social.js` + `src/components/SiteFooter.tsx` TikTok fallback, `index.html` JSON-LD `sameAs` (added TikTok), `.env.example` `VITE_SOCIAL_TIKTOK`, `scripts/publish-social.mjs` + `scripts/publish-representer.mjs` permalink templates (`@resumora` -> `@resumora.com`), `docs/RUNBOOK.md` §7 TikTok note + manual upload checklist, `docs/tiktok-app-review-submission.md`.
+- **Instagram `@resumora_global` correctly left unchanged** everywhere (that is the live, correct Instagram handle, not TikTok). `src/lib/reels.js` keeps `tiktok: null` (no public TikTok video URLs yet).
+- Verification: `npm run build` pass (17.8s); functions suite 240 pass; live HTTP 200 on 12 paths. Full `npm run typecheck` has pre-existing unrelated errors (ResetPasswordPage/StudioPage) — CI uses `typecheck:v6`. Frontend change → CI deploy-prod path on push (manual deploy fallback documented).
+- Ledger entry `tiktokHandleFix20261225` added; committed and pushed.

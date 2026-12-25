@@ -39,7 +39,7 @@ export const SOCIAL_PROFILES = [
   },
   {
     id: 'tiktok',
-    href: import.meta.env.VITE_SOCIAL_TIKTOK, // no fallback — TikTok profile not live yet
+    href: import.meta.env.VITE_SOCIAL_TIKTOK || 'https://www.tiktok.com/@resumora.com',
     label: 'TikTok',
     labelKey: 'footer.social.tiktok',
   },

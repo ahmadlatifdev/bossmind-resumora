@@ -31,7 +31,7 @@ Copy-paste reference for submitting the Resumora TikTok app for Production revie
 ## Review justification (scope `video.publish` + `user.info.basic`)
 
 ```
-Owner-operated account (@resumora_global). The app publishes the owner's own
+Owner-operated account (@resumora.com). The app publishes the owner's own
 EN/FR/ES resume-tailoring Reels (tailor-en.mp4 / tailor-fr.mp4 / tailor-es.mp4)
 using the Direct Post flow (video.publish). No third-party or user-generated
 publishing. user.info.basic is used only to read the authenticated account's
@@ -42,7 +42,7 @@ display name/avatar for the OAuth confirmation screen.
 
 - [ ] Show OAuth consent screen for `video.publish,user.info.basic`.
 - [ ] Show the direct publish flow via `video.publish` (PULL_FROM_URL using `https://resumora.net/reels/tailor-en.mp4`).
-- [ ] Show the published reel on the owner's own `@resumora_global` account.
+- [ ] Show the published reel on the owner's own `@resumora.com` account.
 - Keep each video under 50 MB and clearly narrated.
 
 ## The 8 portal validation errors → how to satisfy each

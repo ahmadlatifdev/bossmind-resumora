@@ -36,7 +36,7 @@ const SOCIAL_DEFS: SocialLink[] = [
   },
   {
     id: 'tiktok',
-    href: import.meta.env.VITE_SOCIAL_TIKTOK, // no fallback — TikTok profile not live yet
+    href: import.meta.env.VITE_SOCIAL_TIKTOK || 'https://www.tiktok.com/@resumora.com',
     labelKey: 'footer.social.tiktok',
   },
   {
