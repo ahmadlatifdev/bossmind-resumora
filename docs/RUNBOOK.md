@@ -316,3 +316,41 @@ Footer links to all four are wired in `src/components/SiteFooter.tsx` with i18n 
 - **Tests/build:** functions suite **235 pass, 0 fail**; `npm run build` pass.
 - **Live verification:** `resumora.net` 200; `client-resumora-live.web.app` 200; `/admin/financials` 200; admin `/api/admin/adsense-status`, `/api/admin/master-dashboard`, `/api/admin/financials/overview`, `/api/admin/ads-guardrail-status` 200. Guardrail live: `fundingMode=net20`, `netUsd=0`, caps/spend $0, `hardCeilingUsd=10`, `paused=true`, `SETUP_SAFETY_HOLD` active, `globalEmergencyStop=false`, Google Ads `NOT_CONFIGURED`/owner paused, every platform `eligible=false`/`HOLD_PAUSED`.
 - **Still blocked (no claims):** ElegancyArt site/DNS/TLS/Railway 404 + `ads.txt`; AdSense Google sign-in/approval/review/delivery/revenue; Meta missing/invalid credentials (stored Page token invalid code 190/subcode 460, local Instagram token invalid code 190/subcode 467), campaign `PAUSED_PREPARED` with no IDs and $0 spend, deposit US$40 ≈ CA$57.42 FUNDED, CA$10 limit pending approval, protected excess ≈ CA$47.42. **BOSSMIND registration is completed and owner-confirmed (2026-12-24):** Ontario sole proprietorship business name, BIN `1001859833`, email `bossmind369@gmail.com`, industry code `5415 — Computer Systems Design and Related Services`; unincorporated, not a corporation; expected 5-year renewal 2031-12-24. No new hosting/domains/subscriptions purchased; no project/repo/database/service/historical financial record deleted.
+
+## 15. Facebook Page publishing token recovery (2026-12-25)
+
+**Status:** `META_ADS_ACCESS_TOKEN` (system user `122098472811595484`, app `2667063943813628`) is valid and non-expiring but holds only `ads_management, ads_read, business_management, public_profile` — it lacks the Page publishing scopes. The stored `FACEBOOK_PAGE_ACCESS_TOKEN` had the correct Page scopes but is invalid (code 190/subcode 460, session invalidated by a password/security change). Page `1029999840194518` remains owned by business `1846537562512056`.
+
+**Validate + attempt recovery (read-only, never posts):**
+
+```
+npm run meta:page-token            # human-readable report
+npm run meta:page-token -- --json  # machine-readable
+node scripts/meta-page-token.mjs --store   # write a recovered valid Page token to Secret Manager
+```
+
+The script reads `META_APP_ID`, `META_APP_SECRET`, `META_ADS_ACCESS_TOKEN`, optional `META_SYSTEM_USER_TOKEN` and `FACEBOOK_PAGE_ACCESS_TOKEN` from env or Secret Manager `resumora-live`, runs `debug_token`, tries read-only Page-token recovery via `/me/accounts` and `/{page-id}?fields=access_token`, validates the required scopes (`pages_manage_posts`, `pages_read_engagement`, `pages_show_list`; optional `read_insights`), and runs non-destructive `/posts` + `/insights` checks. It exits `2` with the exact owner action when nothing can be recovered (it never mints or refreshes tokens).
+
+**Owner action (do ONE — never paste tokens in chat):**
+
+**Option A — re-issue the Page token (fastest).** The stored token already proves the correct scope shape; only a fresh valid token is needed:
+
+1. Log in to Facebook with the account that owns/manages the Resumora Page.
+2. Re-authorize the app `2667063943813628` (this resets the invalidated session).
+3. Obtain a fresh long-lived Page access token for Page `1029999840194518` (Business Settings → Accounts → Pages → Resumora → generate/view token, or via the Graph API Explorer using a long-lived user token).
+4. Store it as a **new version** of Secret Manager secret `FACEBOOK_PAGE_ACCESS_TOKEN` in `resumora-live` (do NOT touch `META_ADS_ACCESS_TOKEN`).
+5. Rerun `npm run meta:page-token -- --json` and confirm `recovered.is_valid=true`, required scopes present, `pageTargeted=true`, and `functional.postsOk=true`.
+
+**Option B — regenerate the System User token with Page scopes (adds scopes to the valid system user):**
+
+1. Meta Business Settings → **Users** → **System users** → **BossMind Resumora** (`122098472811595484`).
+2. Click **Generate new token** → select app **2667063943813628**.
+3. Token expiration: choose **Never** (if offered) so it stays non-expiring.
+4. Add permissions (keep the existing ads scopes): `pages_manage_posts`, `pages_read_engagement`, `pages_show_list`, plus keep `ads_management`, `ads_read`, `business_management`, `public_profile`; add `read_insights` only if Page insights are wanted.
+5. Assign the asset **Resumora** Page `1029999840194518` with tasks: **Content**, **Community activity**, **Messages and calls** (and **Insights** if you want Page insights).
+6. Copy the generated token and store it as Secret Manager secret **`META_SYSTEM_USER_TOKEN`** in `resumora-live` — do **NOT** overwrite `META_ADS_ACCESS_TOKEN`.
+7. Rerun `npm run meta:page-token -- --json` and confirm the recovered/validated Page token has the required scopes and passes the `/posts` + `/insights` functional checks. To persist a recovered Page token to `FACEBOOK_PAGE_ACCESS_TOKEN`, run `node scripts/meta-page-token.mjs --store`.
+
+**Fail-closed guarantee:** `socialScheduler.js` (`scheduleFacebookPost`/`publishFacebookPost`) and `socialBlast.js` (`postFacebook`) read `FACEBOOK_PAGE_ACCESS_TOKEN`/`FACEBOOK_PAGE_ID` and throw (or return `null` on missing credentials) on any Graph error, including an invalid token or missing page permission — they never silently succeed and never fall back to the ads token for posting.
+
+**Not permitted:** revoking, replacing or regenerating `META_ADS_ACCESS_TOKEN`; activating paid ads or authorizing expenditure. Paid campaigns remain PAUSED with $0 spend until every prerequisite (verified Purchase tracking, owner `verify_meta_account`, `approve_meta_launch` ≤ CA$10, `SETUP_SAFETY_HOLD` release) is satisfied.

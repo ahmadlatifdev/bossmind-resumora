@@ -1705,5 +1705,34 @@
       "tests": "Added regression tests asserting the shared USD daily ceiling never surfaces Meta spend equal to the whole ceiling, and that the Meta lifetime ceiling is a fixed CA$10 distinct from the shared USD ceiling; full functions suite 240 pass (2 added)."
     },
     "ownerActions": "None required. This is a clarity/safety-semantics correction only; no token, spend, account, secret or Stripe/rules change. The corrected fields become visible in live status once the affected Cloud Functions are next deployed (quota-aware)."
+  },
+  "metaPageTokenRecoveryScript20261225": {
+    "recordedAt": "2026-12-25T15:00:00Z",
+    "verdict": "Delivered an automatic read-only Facebook Page publishing token validation/recovery script and an owner-guided runbook. Live run confirms the ads system-user token remains valid/non-expiring with only ads/business scopes (no pages_manage_posts/pages_read_engagement/pages_show_list) and the stored FACEBOOK_PAGE_ACCESS_TOKEN cannot be recovered (invalid), so no Page token could be recovered automatically. Recovery requires the owner to re-issue the Page token or regenerate the system-user token with Page scopes. META_ADS_ACCESS_TOKEN was not revoked/replaced/regenerated; no ads/spend activated.",
+    "script": {
+      "path": "scripts/meta-page-token.mjs",
+      "npm": "npm run meta:page-token (or node scripts/meta-page-token.mjs --json / --store)",
+      "behavior": "Reads META_APP_ID/META_APP_SECRET/META_ADS_ACCESS_TOKEN/META_SYSTEM_USER_TOKEN/FACEBOOK_PAGE_ACCESS_TOKEN from env or Secret Manager resumora-live; debug_token on the ads token; read-only Page-token recovery via /me/accounts and /{page-id}?fields=access_token; validates required scopes pages_manage_posts+pages_read_engagement+pages_show_list (optional read_insights) and granular target; non-destructive /posts and /insights checks; exits 2 with the exact owner action when nothing can be recovered. Never posts, never mints/refreshes tokens, never prints token values."
+    },
+    "liveRun": {
+      "adsToken": "is_valid=true, type=SYSTEM_USER, expires_at=0 (non-expiring), scopes=[ads_management,ads_read,business_management,public_profile]; pages_manage_posts=false, pages_read_engagement=false, pages_show_list=false, page_in_granular_scopes=false.",
+      "recovery": "directPageReadOk=false, recoveredTokens=0. The invalid stored FACEBOOK_PAGE_ACCESS_TOKEN (code 190/subcode 460) and the ads token yield no recoverable Page token.",
+      "conclusion": "Automatic recovery is NOT possible with existing credentials. Owner action required (see docs/RUNBOOK.md section 15)."
+    },
+    "runbook": {
+      "path": "docs/RUNBOOK.md section 15",
+      "content": "Option A re-issue Page token; Option B regenerate System User token (122098472811595484) for app 2667063943813628 with pages_manage_posts/pages_read_engagement/pages_show_list added, assign Page 1029999840194518 tasks Content/Community activity/Messages and calls (and Insights), store as META_SYSTEM_USER_TOKEN without overwriting META_ADS_ACCESS_TOKEN; then rerun npm run meta:page-token -- --json."
+    },
+    "envAndConfig": {
+      "envExample": ".env.example now lists META_APP_ID/META_APP_SECRET/META_ADS_ACCESS_TOKEN/META_SYSTEM_USER_TOKEN/FACEBOOK_PAGE_ACCESS_TOKEN/META_PAGE_ID placeholders (no values).",
+      "failClosed": "socialScheduler.js (scheduleFacebookPost/publishFacebookPost) and socialBlast.js (postFacebook) read FACEBOOK_PAGE_ACCESS_TOKEN/FACEBOOK_PAGE_ID and throw/return-null on any Graph error (invalid token or missing permission); they never fall back to the ads token for posting."
+    },
+    "verification": {
+      "functionsTests": "240 pass, 0 fail",
+      "build": "npm run build pass (14.2s)",
+      "liveHttp": "https://resumora.net /, /pricing, /login, /reels, /fr/reels, /es/reels, /admin/master, /admin/system-health all HTTP 200",
+      "noDeploy": "No functions/src code changed this run, so no CI deploy was triggered; changes are script/docs/package.json/.env.example only."
+    },
+    "ownerActions": "Do ONE of (never paste tokens in chat): Option A re-issue a fresh valid Page access token for Page 1029999840194518 and store as a new version of Secret Manager FACEBOOK_PAGE_ACCESS_TOKEN; or Option B regenerate the system-user token in Business Manager with pages_manage_posts + pages_read_engagement + pages_show_list (optional read_insights) while preserving ads scopes, assign the Page with Content/Community activity/Messages and calls, and store as META_SYSTEM_USER_TOKEN (do NOT overwrite META_ADS_ACCESS_TOKEN). Then rerun npm run meta:page-token -- --json to confirm scopes and functional /posts + /insights checks. Paid ads remain PAUSED with $0 spend; no expenditure authorized."
   }
 }
