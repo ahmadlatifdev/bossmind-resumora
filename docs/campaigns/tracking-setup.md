@@ -169,5 +169,14 @@ Never put these in `VITE_*` or commit them; functions read them from Secret Mana
 - `src/lib/stripeCheckout.js` + `functions/index.js` — attribution → Stripe.
 - `functions/lib/stripeEventProcessor.js` — UID split + `revenue_ledger` write.
 - `.github/workflows/deploy-prod.yml` — build-time `VITE_*` secret passthrough (including LinkedIn).
-- `.env.example` — public `VITE_*` tracking placeholders.
-- `index.html` — legacy commented `gtag` snippet (superseded by `ensureGtagLoaded`); no inline LinkedIn tag (loaded only post-consent by `ensureLinkedInInsightLoaded`).
+- `.env.example` - public `VITE_*` tracking placeholders.
+- `index.html` - legacy commented `gtag` snippet (superseded by `ensureGtagLoaded`); no inline LinkedIn tag (loaded only post-consent by `ensureLinkedInInsightLoaded`).
+
+## Live verification status (2026-12-25, read-only)
+
+- **Configured Meta dataset/Pixel:** `1226961459895853` (`Resumora Website`), creation `2026-12-25T01:53:23+0000`, last fired `2026-12-25T05:44:01+0000`; CAPI configured in `meta_integration_state` (`configured=true`, token configured, dataset matches, `v27.0`). Browser base `PageView` verified only after cookie consent.
+- **Pixel events observed:** Graph stats for 2026-12-24..26 show `Purchase` count 7 clustered at `2026-12-25T01:00Z` (Graph labels the reported Purchase row `manual_not_detected`, with SERVER count 4 at that hour) and `PageView` count 2 at `02:00Z` / `05:00Z`. These Purchase events are manual verification/test traffic from setup, not customer orders.
+- **Live Stripe status:** 20 latest live Checkout Sessions (2026-12-03 through 2026-12-13) are all `expired` / `unpaid`; all 7 succeeded live PaymentIntents predate Pixel creation (latest `2026-12-03T19:22:59Z`). Firestore `revenue_ledger` and `meta_capi_events` both have 0 documents, so `functions/lib/metaCapi.js` has not forwarded a real Purchase yet.
+- **Verification gate:** `verify_meta_tracking` was **not** called. It requires `confirm:true` plus `metaPixelConfigured`, `metaCapiConfigured`, `purchaseTrackingVerified`, and `metaConversionTrackingVerified` all true after a real paid purchase is observed in Events Manager. Do not fabricate a purchase or test event to satisfy this.
+- **Campaign state:** Meta campaign stays `PAUSED_PREPARED`; live submission is `requestedStatus=PAUSED`, `blocked=meta_account_not_verified_by_owner`, `submitted=false`, `error=null`, `activeAllowed=false`; ad account `act_1362945322265533` has 0 campaigns, 0 ad sets, 0 ads, 0 custom conversions. Meta eligibility remains `BLOCKED` on unverified Stripe purchase/conversion tracking, exact owner expenditure approval, safety-hold release, funding, and minimum budget. Guardrails remain `net20`, $0 revenue/spend, `SETUP_SAFETY_HOLD`, hard ceiling US$10, Google Ads owner-confirmed paused.
+- **Next real sequence:** run one genuine consent-gated Stripe purchase (or approved live test order) so the Stripe webhook writes `revenue_ledger/{sessionId}` and CAPI writes `meta_capi_events/{sessionId}`; confirm the Purchase in Meta Events Manager; then call `verify_meta_tracking` with real evidence. Only after tracking + explicit `approve_meta_launch` exact expenditure (<= CA$10) + funding + Meta safety-hold release may a paused campaign be created/activated.
