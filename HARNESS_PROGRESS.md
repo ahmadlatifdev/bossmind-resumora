@@ -320,3 +320,10 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - **Stopped before any mutation/spend**: no spend_cap set, no campaign/ad set/ad created, $0 spend.
 - Exact owner action: verify funding in Ads Manager → Billing, confirm the $40 prepaid balance (or explicitly authorize charging Visa 4327), then re-run.
 - Ledger entry `metaPaidActivationBlockedNoPrepaidBalance20261225` added; committed and pushed.
+
+## 2026-12-25 - Meta spend-cap set blocked (ad-account update permission)
+
+- Owner authorized charging Visa 4327 up to $40 total / $10 per day. First action `POST /v27.0/act_1362945322265533 {spend_cap:4000}` failed: HTTP 400 code 100 subcode 1487828 "You do not have permissions to update the ad account."
+- The system-user token has `ads_management/ads_read` but its role cannot update account-level `spend_cap`. Per the hard gate, stopped before creating/activating any ad. $0 spend, nothing mutated.
+- Owner action: set the Account spending limit to $40 manually in Ads Manager, or grant the system user Admin role on `act_1362945322265533`, then re-run.
+- Ledger entry `metaSpendCapPermissionBlocked20261225` added; committed and pushed.

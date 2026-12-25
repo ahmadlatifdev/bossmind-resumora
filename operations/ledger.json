@@ -1930,5 +1930,16 @@
     },
     "whyStopped": "The $40 prepaid balance does not exist on this account (balance=0, not prepaid). Setting spend_cap=4000 would NOT prevent VISA 4327 from being charged - it only caps lifetime spend at $40 after the card is already charged. The owner's constraint 'Visa 4327 must NOT be charged again' cannot be satisfied by the current account state.",
     "ownerActions": "1) In Meta Ads Manager -> Billing -> Payment methods, confirm where the Dec 22 payment actually landed and whether a $40 prepaid balance exists (live API shows $0 balance and only Visa 4327). 2) Either add/verify a prepaid balance so spend draws from it (not Visa 4327), or explicitly authorize charging Visa 4327 up to $40. 3) Then re-run: set spend_cap=4000, create the PAUSED campaign/ad set/ad, sync owner_funded ($10/day, $40 cap), and activate. No spend was made and nothing was mutated this pass."
+  },
+  "metaSpendCapPermissionBlocked20261225": {
+    "recordedAt": "2026-12-25T17:35:00Z",
+    "verdict": "Owner explicitly authorized charging Visa 4327 up to $40 total / $10 per day (Option A). First action (set spend_cap=4000 on act_1362945322265533) FAILED with Graph code 100 subcode 1487828 'You do not have permissions to update the ad account.' Per the hard gate, I STOPPED before creating or activating any campaign/ad set/ad. No campaign was created, no ad activated, $0 spend, no funds added, no refund.",
+    "attempt": {
+      "before": "balance=0, spend_cap=0, currency=USD, is_prepay_account=false",
+      "setSpendCap": "POST /v27.0/act_1362945322265533 {spend_cap:4000} -> HTTP 400 code 100 subcode 1487828 OAuthException 'You do not have permissions to update the ad account.' error_user_title 'Cannot update ad account'",
+      "after": "spend_cap still 0 (unchanged), balance 0, amount_spent 5365 minor ($53.65 lifetime)"
+    },
+    "rootCause": "META_ADS_ACCESS_TOKEN (system user 122098472811595484) has ads_management/ads_read/business_management/public_profile scopes, but its ROLE on the ad account does not permit account-level updates (spend_cap is an account admin setting, not a campaign operation).",
+    "ownerActions": "1) In Meta Ads Manager, set the ACCOUNT SPENDING LIMIT to $40.00 USD manually (Account settings / Billing -> Payment settings -> Account spending limit), OR 2) In Business Settings -> Ad accounts -> act_1362945322265533, grant the system user 'Admin' (full control) role, then re-run this pass. Until spend_cap=4000 is confirmed, no ads may be created or activated."
   }
 }
