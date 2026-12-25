@@ -1912,5 +1912,23 @@
       "priorVerified": "functions suite 240 pass; npm run build pass; live HTTP 200 on 12 paths (from prior pass, unchanged)."
     },
     "ownerActions": "1) (Optional) Submit Resumora to the 9 directories using docs/directory-launch-kit.md (no auto-posting). 2) (Optional) Supply browser tracking IDs (VITE_GA_MEASUREMENT_ID/VITE_GOOGLE_ADS_ID/VITE_GOOGLE_ADS_CONVERSION_LABEL/VITE_LINKEDIN_PARTNER_ID/CONVERSION_ID) + redeploy. 3) (Optional) Manually claim Google $500 + Meta $10 credits in the provider consoles. 4) (Optional) If owner-funded ads bootstrap is desired, POST /api/admin/ads-funding-mode then run ads-budget-guardrail --apply. 5) TikTok app review (optional). Paid ads remain PAUSED with $0 spend until tracking + explicit owner approval + safety-hold release."
+  },
+  "metaPaidActivationBlockedNoPrepaidBalance20261225": {
+    "recordedAt": "2026-12-25T17:20:00Z",
+    "verdict": "STOPPED before any Meta spend/mutation. Owner requested creating + activating a Facebook/Instagram campaign against a claimed $40 prepaid balance (Visa 5031), but the live Marketing API read of act_1362945322265533 contradicts that premise: balance=0, is_prepay_account=false, funding_source_details = VISA *4327 only (no *5031), spend_cap=0 (unset), amount_spent=5365 minor ($53.65 lifetime), min_daily_budget=100 ($1/day), currency=USD. Activating any campaign would therefore charge VISA *4327 (automatic payments), which the owner explicitly forbade. No spend_cap was set, no campaign/ad set/ad was created, and no spend occurred.",
+    "liveAccountRead": {
+      "account": "act_1362945322265533 (Resumora Ads)",
+      "currency": "USD",
+      "balance": 0,
+      "is_prepay_account": false,
+      "spend_cap": 0,
+      "amount_spent": "5365 (minor, = $53.65 lifetime)",
+      "min_daily_budget": 100,
+      "funding_source_details": "VISA *4327 (type 1) - no *5031 prepaid source visible",
+      "pixels": "1226961459895853 'Resumora Website' (last_fired 2026-12-25T16:02:32+0000)",
+      "campaigns": 0
+    },
+    "whyStopped": "The $40 prepaid balance does not exist on this account (balance=0, not prepaid). Setting spend_cap=4000 would NOT prevent VISA 4327 from being charged - it only caps lifetime spend at $40 after the card is already charged. The owner's constraint 'Visa 4327 must NOT be charged again' cannot be satisfied by the current account state.",
+    "ownerActions": "1) In Meta Ads Manager -> Billing -> Payment methods, confirm where the Dec 22 payment actually landed and whether a $40 prepaid balance exists (live API shows $0 balance and only Visa 4327). 2) Either add/verify a prepaid balance so spend draws from it (not Visa 4327), or explicitly authorize charging Visa 4327 up to $40. 3) Then re-run: set spend_cap=4000, create the PAUSED campaign/ad set/ad, sync owner_funded ($10/day, $40 cap), and activate. No spend was made and nothing was mutated this pass."
   }
 }

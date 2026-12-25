@@ -312,3 +312,11 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - Tracking: `trackPurchase`/attribution/`client_reference_id` wired; missing browser IDs = `VITE_GA_MEASUREMENT_ID`, `VITE_GOOGLE_ADS_ID`, `VITE_GOOGLE_ADS_CONVERSION_LABEL`, `VITE_LINKEDIN_PARTNER_ID`, `VITE_LINKEDIN_CONVERSION_ID`.
 - No code change (docs only) → no build/deploy. Paid ads PAUSED, $0 spend.
 - Ledger entry `organicAndTinyBudgetPrep20261225` added; committed and pushed.
+
+## 2026-12-25 - Meta paid activation blocked (no prepaid balance)
+
+- Read `act_1362945322265533` live via Marketing API v27.0: `balance=0`, `is_prepay_account=false`, `spend_cap=0`, `amount_spent=5365` minor ($53.65 lifetime), `min_daily_budget=100` ($1/day), funding source = *_VISA *4327*_ only (no *5031 prepaid source), Pixel `1226961459895853` last_fired 2026-12-25T16:02Z, 0 campaigns.
+- Owner's premise ($40 prepaid via Visa 5031) does **not** match the live account. Activating any campaign would charge **VISA 4327** (automatic payments), which the owner forbade. Setting `spend_cap=4000` would NOT prevent that (it only caps lifetime after the card is charged).
+- **Stopped before any mutation/spend**: no spend_cap set, no campaign/ad set/ad created, $0 spend.
+- Exact owner action: verify funding in Ads Manager → Billing, confirm the $40 prepaid balance (or explicitly authorize charging Visa 4327), then re-run.
+- Ledger entry `metaPaidActivationBlockedNoPrepaidBalance20261225` added; committed and pushed.
