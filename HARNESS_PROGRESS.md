@@ -286,3 +286,12 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - **Instagram `@resumora_global` correctly left unchanged** everywhere (that is the live, correct Instagram handle, not TikTok). `src/lib/reels.js` keeps `tiktok: null` (no public TikTok video URLs yet).
 - Verification: `npm run build` pass (17.8s); functions suite 240 pass; live HTTP 200 on 12 paths. Full `npm run typecheck` has pre-existing unrelated errors (ResetPasswordPage/StudioPage) — CI uses `typecheck:v6`. Frontend change → CI deploy-prod path on push (manual deploy fallback documented).
 - Ledger entry `tiktokHandleFix20261225` added; committed and pushed.
+
+## 2026-12-25 - TikTok video verification blocked (1 video, no URLs extractable)
+
+- Verified live profile `https://www.tiktok.com/@resumora.com` (uniqueId `resumora.com`, nickname "Resumora Gets you Hired"). Live stats: **`videoCount=1`** (not 3), 2 followers, 3 following, 3 likes.
+- The server-rendered HTML has `itemList: []` and no `aweme_id`/`/video/` IDs, so no video URLs can be extracted without TikTok's signed client-side web API (anti-bot). Stopped without bypassing/looping.
+- Owner's statement that all 3 EN/FR/ES videos are already uploaded does **not** match the live profile (1 video). **No TikTok URLs were fabricated and `src/lib/reels.js` was NOT modified.**
+- Exact owner action: confirm/upload the 3 videos, then for each video open it → Share → Copy link and provide the canonical `https://www.tiktok.com/@resumora.com/video/<id>` URLs so I can wire `reels.js` and deploy.
+- No code change this pass (no verified URLs); no deploy. Paid ads remain PAUSED, $0 spend.
+- Ledger entry `tiktokVideoVerifyBlocked20261225` added; committed and pushed.

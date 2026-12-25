@@ -1832,5 +1832,25 @@
     },
     "goldenBaselineNote": "artifacts/golden-baseline/*.json still contain the stale @latif1674 TikTok URL (generated snapshots, not source-of-truth config); regenerate via scripts/export-golden-baseline.ps1 if drift detection needs the new handle.",
     "ownerActions": "1) TikTok manual uploads: drag tailor-{en,fr,es}.mp4 into TikTok Studio for @resumora.com, copy the 3 public video URLs, then wire them into src/lib/reels.js (tiktok field per language). 2) TikTok app review: complete/resubmit 7598567792329377803 demo, then open https://resumora.net/auth/tiktok/start to store TIKTOK_ACCESS_TOKEN for API publishing. 3) Optional API tokens: Instagram OAuth, LINKEDIN_ACCESS_TOKEN/LINKEDIN_ORG_ID, THREADS/YouTube/WhatsApp. 4) Keep paid ads PAUSED; $0 spend until all safeguards + explicit owner approval."
+  },
+  "tiktokVideoVerifyBlocked20261225": {
+    "recordedAt": "2026-12-25T16:30:00Z",
+    "verdict": "Verified the live TikTok profile https://www.tiktok.com/@resumora.com (uniqueId resumora.com, nickname 'Resumora Gets you Hired'). The profile currently has videoCount=1 (NOT 3), and the server-rendered HTML has itemList=[] so no video URLs can be extracted without the signed client-side web API (anti-bot). The owner's statement that all 3 EN/FR/ES videos are already uploaded does not match the live profile (1 video). No TikTok video URLs were fabricated and src/lib/reels.js was NOT modified.",
+    "liveProfile": {
+      "url": "https://www.tiktok.com/@resumora.com",
+      "uniqueId": "resumora.com",
+      "nickname": "Resumora Gets you Hired",
+      "videoCount": 1,
+      "followerCount": 2,
+      "followingCount": 3,
+      "heartCount": 3,
+      "itemList": "empty (server HTML); video list loads client-side via signed web API"
+    },
+    "verificationAttempt": {
+      "method": "webfetch + curl (browser UA) on profile HTML; searched for aweme_id /video/ itemList SIGI_STATE/ItemModule",
+      "result": "videoCount=1 only; itemList empty; no video IDs/URLs present in server-rendered HTML; automated extraction blocked by TikTok anti-bot (client-side signed API), so stopped without bypassing/looping"
+    },
+    "whyNotWired": "No 3 confirmed public video URLs exist to wire. Wiring reels.js would require fabricating URLs (forbidden). The profile shows only 1 video, so 3 EN/FR/ES URLs cannot be sourced.",
+    "ownerActions": "1) Confirm how many videos are actually live on @resumora.com (live shows 1). 2) If 3 are intended, upload the missing FR + ES videos (and re-upload EN if needed) via TikTok Studio. 3) For each of the 3 videos, open it -> Share -> Copy link, and provide the exact canonical URLs (https://www.tiktok.com/@resumora.com/video/<id>) so I can wire them into src/lib/reels.js (tiktok field per language) and deploy. 4) TikTok app review 7598567792329377803 remains optional for API auto-publish. Paid ads stay PAUSED, $0 spend."
   }
 }
