@@ -218,3 +218,56 @@ html.light .v6-shell {
     transform: none;
   }
 }
+
+/* Keep shared navigation, controls and support text in sync on the homepage. */
+#root:has(.home-page) {
+  --font-sans: Inter, system-ui, sans-serif;
+  font-family: var(--font-sans);
+}
+
+.home-page :is(.v6-heading, .pricing-plan h3, .home-price, .v6-cta) {
+  font-family: var(--font-display);
+}
+
+.home-page .v6-heading {
+  font-size: clamp(2rem, 4.5vw, 3.25rem);
+  letter-spacing: 0.035em;
+  text-wrap: balance;
+}
+
+.home-page .v6-subhead {
+  letter-spacing: normal;
+  line-height: 1.55;
+  text-wrap: balance;
+}
+
+.home-page .pricing-plan h3 {
+  font-size: 1.375rem;
+  letter-spacing: 0.01em;
+}
+
+.home-page .home-price {
+  font-variant-numeric: lining-nums;
+}
+
+.home-page :is(.home-price span, .pricing-plan small) {
+  font-family: var(--font-sans);
+  letter-spacing: normal;
+}
+
+.home-page .pricing-plan p:last-child {
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+#root:has(.home-page) .site-header :is(nav a, button) {
+  font-family: var(--font-sans);
+  font-weight: 600;
+}
+
+#root:has(.home-page) .site-footer,
+#root:has(.home-page) .site-footer a,
+.home-page label {
+  font-family: var(--font-sans);
+  font-weight: 400;
+}

@@ -182,7 +182,7 @@ function HomePage() {
   ] as const;
 
   return (
-    <section className="v6-hero-panel flex flex-col items-center w-full px-4 py-16 mx-auto">
+    <section className="home-page v6-hero-panel flex flex-col items-center w-full px-4 py-16 mx-auto">
       <h1 className="v6-heading text-4xl md:text-5xl mb-4 text-center">
         {t(lang, 'home.heroTitle')}
       </h1>
@@ -207,7 +207,7 @@ function HomePage() {
                 </small>
               )}
             </h3>
-            <p className="text-3xl font-bold text-[color:var(--color-gold)]">
+            <p className="home-price text-3xl font-bold text-[color:var(--color-gold)]">
               {plan.price}{' '}
               <span className="text-sm font-normal opacity-70">
                 {t(lang, 'home.intervalOneTime')}
