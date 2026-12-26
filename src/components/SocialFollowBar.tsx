@@ -38,6 +38,7 @@ export default function SocialFollowBar({ lang = 'en' }: { lang?: string }) {
               key={profile.id}
               className="social-follow-bar__link"
               href={profile.href}
+              aria-label={name}
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -51,7 +52,6 @@ export default function SocialFollowBar({ lang = 'en' }: { lang?: string }) {
               >
                 <path d={SOCIAL_ICON_PATHS[profile.id]} />
               </svg>
-              <span className="social-follow-bar__label">{name}</span>
             </a>
           );
         })}
