@@ -27,13 +27,12 @@ export default function SocialFollowBar({ lang = 'en' }: { lang?: string }) {
   return (
     <section
       className="social-follow-bar"
-      aria-label={t(lang, 'footer.followUs')}
+      aria-label={t(lang, 'footer.socialNav')}
       data-ssot="social-follow-bar"
     >
-      <h2 className="social-follow-bar__heading">{t(lang, 'footer.followUs')}</h2>
       <div className="social-follow-bar__list">
         {profiles.map((profile) => {
-          const name = t(lang, profile.labelKey) || profile.label;
+          const name = profile.label;
           return (
             <a
               key={profile.id}
@@ -41,7 +40,6 @@ export default function SocialFollowBar({ lang = 'en' }: { lang?: string }) {
               href={profile.href}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={`${t(lang, 'footer.followUs')} — ${name}`}
             >
               <svg
                 viewBox="0 0 24 24"
