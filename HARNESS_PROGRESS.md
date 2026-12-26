@@ -358,3 +358,11 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - Fixed 4 parameter errors en route (budget-sharing field, `video_feeds` deprecated, `advantage_audience` flag, video thumbnail `image_url`). Orphan PAUSED campaign/ad set deleted; 0 campaigns, $0 spend.
 - Owner action: set app `2667063943813628` to Live (App Review for `ads_management`/`ads_read`), or create the campaign manually in Ads Manager (Canada-only, $10/day).
 - Ledger entry `metaCanadaLaunchBlockedDevMode20261225` added; committed and pushed.
+
+## 2026-12-26 - Homepage SocialFollowBar icons-only
+
+- `SocialFollowBar.tsx` now renders only 3 centered circular brand-logo icon buttons (Facebook/Instagram/TikTok) with no "Follow Resumora" heading and no visible "Resumora on ..." text labels. Each link keeps an accessible `aria-label` + `title` (localized via `footer.social.*`).
+- `SocialFollowBar.css` switched to 48px circular icon buttons, removed heading/label styles and the 480px label-hide media query; kept hover/focus/active/reduced-motion.
+- Removed the unused `footer.followUs` key from `locales/{en,fr,es}.json`. LinkedIn stays dropped.
+- `npm run build` pass (13.6s). Frontend change → CI deploy path.
+- Ledger entry `socialFollowBarIconsOnly20261226` added; committed and pushed.

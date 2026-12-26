@@ -1,6 +1,7 @@
 /**
- * SocialFollowBar — centered brand-logo follow links for the homepage.
+ * SocialFollowBar - centered brand-logo icon buttons for the homepage (icons only).
  * Active/reactive: hover scale + glow, focus-visible ring, active press, reduced-motion.
+ * No heading and no visible text labels; each link keeps an accessible aria-label/title.
  */
 import { SOCIAL_PROFILES, SOCIAL_ICON_PATHS } from '../lib/social.js';
 import { t } from '../lib/i18n.js';
@@ -32,15 +33,16 @@ export default function SocialFollowBar({ lang = 'en' }: { lang?: string }) {
     >
       <div className="social-follow-bar__list">
         {profiles.map((profile) => {
-          const name = profile.label;
+          const name = t(lang, profile.labelKey) || profile.label;
           return (
             <a
               key={profile.id}
               className="social-follow-bar__link"
               href={profile.href}
-              aria-label={name}
               target="_blank"
               rel="noopener noreferrer"
+              aria-label={name}
+              title={name}
             >
               <svg
                 viewBox="0 0 24 24"

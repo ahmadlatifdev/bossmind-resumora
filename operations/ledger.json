@@ -2298,5 +2298,16 @@
       "spend": "$0"
     },
     "ownerActions": "ONE of: 1) Meta Developer Console -> App 2667063943813628 -> App Review -> submit ads_management + ads_read for review, complete Business Verification, then set the app to Live mode; or 2) create the campaign manually in Ads Manager UI (Canada-only, Traffic/Link Clicks, $10/day, ages 22-54, video tailor-en.mp4 + tailor-fr.mp4, LAUNCH20 copy). No spend occurred; spend_cap=4000 still in place."
+  },
+  "socialFollowBarIconsOnly20261226": {
+    "recordedAt": "2026-12-26T00:10:00Z",
+    "verdict": "Homepage SocialFollowBar is now icons-only. Removed the 'Follow Resumora' heading and the 'Resumora on ...' text labels; the bar renders 3 centered circular brand-logo icon buttons (Facebook, Instagram, TikTok) with preserved hover/focus/active/reduced-motion states, >=44px tap targets, and accessible aria-label/title (localized via footer.social.*). Removed the now-unused footer.followUs key from locales en/fr/es.",
+    "changed": {
+      "src/components/SocialFollowBar.tsx": "removed <h2> heading + visible <span> label; icons-only <a> with aria-label/title; removed footer.followUs usage",
+      "src/components/SocialFollowBar.css": "circular 48px icon buttons, removed heading/label styles and the 480px label-hide media query; kept hover/focus/active/reduced-motion",
+      "locales/en.json|fr.json|es.json": "removed footer.followUs key"
+    },
+    "socials": ["Facebook", "Instagram", "TikTok"],
+    "verification": { "build": "npm run build pass (13.6s)" }
   }
 }
