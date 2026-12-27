@@ -834,5 +834,10 @@
   "account.job.responsibilities": "Key responsibilities from the posting",
   "account.job.requirements": "Employer requirements",
   "account.job.failed": "Job analysis failed. Please try again.",
-  "account.job.needResume": "Upload your resume in Resume Studio first for a personalized match."
+  "account.job.needResume": "Upload your resume in Resume Studio first for a personalized match.",
+  "studio.analysis.weaknesses": "Weaknesses detected",
+  "studio.analysis.atsTips": "ATS optimization tips",
+  "studio.analysis.grammarNotes": "Grammar & wording notes",
+  "studio.analysis.highlights": "Achievement highlights",
+  "studio.analysis.empty": "No structural issues found — great resume!"
 }

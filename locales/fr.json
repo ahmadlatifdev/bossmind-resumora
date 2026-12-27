@@ -686,5 +686,10 @@
   "account.job.responsibilities": "Responsabilités clés de l’offre",
   "account.job.requirements": "Exigences de l’employeur",
   "account.job.failed": "L’analyse de l’offre a échoué. Veuillez réessayer.",
-  "account.job.needResume": "Téléversez d’abord votre CV dans le Studio pour une comparaison personnalisée."
+  "account.job.needResume": "Téléversez d’abord votre CV dans le Studio pour une comparaison personnalisée.",
+  "studio.analysis.weaknesses": "Points faibles détectés",
+  "studio.analysis.atsTips": "Conseils d’optimisation ATS",
+  "studio.analysis.grammarNotes": "Notes de grammaire et de style",
+  "studio.analysis.highlights": "Réalisations clés",
+  "studio.analysis.empty": "Aucun problème structurel détecté — excellent CV !"
 }

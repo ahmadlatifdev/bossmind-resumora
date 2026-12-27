@@ -29,7 +29,12 @@ const { rateLimit } = require('./lib/rateLimit');
 const { initializeApp, getApps } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
-const { evaluateEditAllowance, canonicalPlanId, editConsumption } = require('./lib/editAllowance');
+const {
+  evaluateEditAllowance,
+  canonicalPlanId,
+  editConsumption,
+  resolveEditDecision,
+} = require('./lib/editAllowance');
 const { planSummary, getPlanCapabilities } = require('./lib/resumePlans');
 const {
   buildResumePdf,
@@ -188,6 +193,9 @@ const jobMatchSchema = z.object({
   matchedSkills: strArr(),
   missingSkills: strArr(),
   alignmentScore: z.number().catch(0),
+  transferableSkills: strArr(),
+  customizationSuggestions: strArr(),
+  achievementSuggestions: strArr(),
   tailoredSummary: z.string().catch(''),
 });
 const resumeSchema = z.object({
@@ -202,6 +210,14 @@ const resumeSchema = z.object({
   languages: strArr(),
   projects: strArr(),
   awards: strArr(),
+  notes: z
+    .object({
+      weaknesses: strArr(),
+      atsTips: strArr(),
+      grammarNotes: strArr(),
+      achievementHighlights: strArr(),
+    })
+    .catch(null),
 });
 
 // ---------------------------------------------------------------- persistence & audit
@@ -473,6 +489,17 @@ exports.parseResumeUpload = onRequest(
     }
 
     const final = intake.assembleFinal(aiJson, deterministic, text);
+    const notesFromAi =
+      aiJson && aiJson.notes && typeof aiJson.notes === 'object' ? aiJson.notes : null;
+    const analysis =
+      notesFromAi &&
+      (notesFromAi.weaknesses || []).length +
+        (notesFromAi.atsTips || []).length +
+        (notesFromAi.grammarNotes || []).length +
+        (notesFromAi.achievementHighlights || []).length >
+        0
+        ? notesFromAi
+        : intake.analyzeResumeNotes(final.parsed, text);
     if (aiFailed) {
       final.warnings.unshift('AI unavailable — draft built deterministically from your file.');
     }
@@ -496,8 +523,16 @@ exports.parseResumeUpload = onRequest(
         const freshEditsUsed = Number(uData.editsUsed || 0);
         const freshAllowance = evaluateEditAllowance(planId, freshEditsUsed);
 
-        // Dedup: this exact request was already processed → return saved state.
-        if (requestId && uData.lastEditRequestId === requestId) {
+        // Ordered decision: dedup → unchanged → gate → consume/save.
+        const decision = resolveEditDecision({
+          requestId,
+          lastRequestId: uData.lastEditRequestId,
+          unchanged: intake.draftUnchanged(final.parsed, dData.parsed),
+          hasDraft: dSnap.exists,
+          allowance: freshAllowance,
+        });
+
+        if (decision === 'dedupe') {
           return {
             kind: 'dedupe',
             parsed: dData.parsed || final.parsed,
@@ -505,8 +540,7 @@ exports.parseResumeUpload = onRequest(
           };
         }
 
-        // Unchanged content (normalized compare) → never charge a credit.
-        if (intake.draftUnchanged(final.parsed, dData.parsed)) {
+        if (decision === 'unchanged') {
           return {
             kind: 'unchanged',
             parsed: dData.parsed || final.parsed,
@@ -514,21 +548,20 @@ exports.parseResumeUpload = onRequest(
           };
         }
 
-        // Modification gate re-checked atomically against the fresh counter.
-        const freshConsumption = editConsumption(dSnap.exists, freshAllowance);
-        if (freshConsumption.gated) {
+        if (decision === 'gated') {
           return { kind: 'gated', editsUsed: freshEditsUsed, limit: freshAllowance.limit };
         }
 
+        const consumed = decision === 'consume';
         const editsRemainingNow = Math.max(
           0,
-          freshAllowance.limit - freshEditsUsed - (freshConsumption.consumed ? 1 : 0)
+          freshAllowance.limit - freshEditsUsed - (consumed ? 1 : 0)
         );
         const downloadsUsedNow = Number(uData.downloadsUsed || 0);
         const planInfoNow = {
           ...planSummary(planId, downloadsUsedNow),
           editsRemaining: editsRemainingNow,
-          editConsumed: freshConsumption.consumed,
+          editConsumed: consumed,
           initialCreation: !dSnap.exists,
         };
 
@@ -537,7 +570,7 @@ exports.parseResumeUpload = onRequest(
           {
             lastEditRequestId: requestId || null,
             lastEditContentHash: newContentHash,
-            ...(freshConsumption.consumed ? { editsUsed: freshEditsUsed + 1 } : {}),
+            ...(consumed ? { editsUsed: freshEditsUsed + 1 } : {}),
           },
           { merge: true }
         );
@@ -551,8 +584,8 @@ exports.parseResumeUpload = onRequest(
         });
         return {
           kind: 'saved',
-          consumed: freshConsumption.consumed,
-          editsUsed: freshEditsUsed + (freshConsumption.consumed ? 1 : 0),
+          consumed,
+          editsUsed: freshEditsUsed + (consumed ? 1 : 0),
         };
       });
     } catch (err) {
@@ -625,6 +658,7 @@ exports.parseResumeUpload = onRequest(
       plan: planInfo,
       warnings: final.warnings,
       flags: final.flags,
+      analysis,
     });
   }
 );
@@ -1017,6 +1051,14 @@ exports.analyzeJobMatch = onRequest(
         matchedSkills: fb.matchedSkills,
         missingSkills: fb.missingSkills,
         alignmentScore: fb.alignmentScore,
+        transferableSkills: fb.matchedSkills,
+        customizationSuggestions: [
+          fb.matchedSkills.length
+            ? 'Emphasize these matched keywords in your summary and experience bullets: ' +
+              fb.matchedSkills.slice(0, 5).join(', ')
+            : 'Tailor your summary to the posting language.',
+        ],
+        achievementSuggestions: intake.achievementSuggestions(jobDescription, draft),
         tailoredSummary: '',
       };
       source = 'fallback';
@@ -1048,6 +1090,158 @@ exports.analyzeJobMatch = onRequest(
         alignmentScore: Math.max(0, Math.min(100, Number(result.alignmentScore) || 0)),
       },
       tailoredSummary: result.tailoredSummary || '',
+      transferableSkills: result.transferableSkills || [],
+      customizationSuggestions: result.customizationSuggestions || [],
+      achievementSuggestions: result.achievementSuggestions || [],
+    });
+  }
+);
+
+// ---------------------------------------------------------------- Career services (Business / interview prep Pro)
+
+const CAREER_ACTIONS = Object.freeze([
+  'background_analysis',
+  'career_strategy',
+  'occupation_matching',
+  'alternative_careers',
+  'linkedin_optimization',
+  'interview_questions',
+  'interview_answers',
+  'difficult_questions',
+  'introduction_pitch',
+  'salary_negotiation',
+  'follow_up_email',
+  'thank_you_email',
+]);
+// interview_questions is a PRO entitlement (P13); everything else is Business-only.
+const PRO_CAREER_ACTIONS = new Set(['interview_questions', 'career_strategy']);
+
+const careerSchema = z.object({
+  sections: z
+    .array(
+      z.object({
+        title: z.string().catch(''),
+        lines: strArr(),
+      })
+    )
+    .catch([]),
+});
+
+/**
+ * careerServices - plan-gated personalized career development services.
+ * Pro: interview_questions. Business: all actions. Never invents facts;
+ * deterministic professional fallbacks when the AI is unavailable.
+ * No credit consumption.
+ */
+exports.careerServices = onRequest(
+  {
+    region: 'us-central1',
+    cors: false,
+    timeoutSeconds: 60,
+    memory: '512MiB',
+    secrets: [geminiApiKey],
+  },
+  async (req, res) => {
+    cors(res, req);
+    if (req.method === 'OPTIONS') {
+      res.status(204).send('');
+      return;
+    }
+    if (req.method !== 'POST') {
+      res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+    if (!rateLimit('career', req, { max: 15, windowMs: 60_000 })) {
+      sendError(res, 429, 'RATE_LIMITED', 'Too many requests. Please wait a minute and try again.');
+      return;
+    }
+    const decoded = await verifyIdToken(req);
+    if (!decoded) {
+      sendError(res, 401, 'AUTH_REQUIRED', 'Authentication required. Please sign in.');
+      return;
+    }
+    const planId = (await getPlanId(decoded.uid)) || 'basic';
+    const caps = getPlanCapabilities(planId);
+
+    const body = parseBody(req);
+    const action = String(body.action || '').toLowerCase();
+    if (!CAREER_ACTIONS.includes(action)) {
+      sendError(res, 400, 'INVALID_ACTION', 'Unknown career service action.');
+      return;
+    }
+    const isProAction = PRO_CAREER_ACTIONS.has(action);
+    if (isProAction && !caps.jobAssistant) {
+      sendError(
+        res,
+        403,
+        'PRO_PLAN_REQUIRED',
+        'Interview preparation is included in Pro and Business plans. Upgrade to unlock it.',
+        { plan: caps.label, nextPlan: 'Pro' }
+      );
+      return;
+    }
+    if (!isProAction && !caps.careerServices) {
+      sendError(
+        res,
+        403,
+        'BUSINESS_PLAN_REQUIRED',
+        'This career development service is included in the Business plan. Upgrade to unlock it.',
+        { plan: caps.label, nextPlan: 'Business' }
+      );
+      return;
+    }
+
+    const inputs = body.inputs && typeof body.inputs === 'object' ? body.inputs : {};
+    const lang = ['en', 'fr', 'es'].includes(String(body.lang)) ? String(body.lang) : 'en';
+
+    let draft = {};
+    try {
+      const snap = await db
+        .collection('users')
+        .doc(String(decoded.uid))
+        .collection('resumeDrafts')
+        .doc('latest')
+        .get();
+      if (snap.exists) draft = (snap.data() || {}).parsed || {};
+    } catch {
+      /* fallback works without a draft */
+    }
+    const draftText = JSON.stringify(draft);
+
+    let result = null;
+    let source = 'ai';
+    try {
+      const answer = await askGemini(intake.buildCareerPrompt(action, draftText, inputs, lang));
+      const json = extractJson(answer);
+      if (json && json.sections && json.sections.length) {
+        const parsed = careerSchema.parse(json);
+        if (parsed.sections.length) result = parsed;
+      }
+    } catch (err) {
+      console.warn('[careerServices] AI failed, deterministic fallback:', err && err.message);
+    }
+    if (!result) {
+      result = intake.careerServiceFallback(action, draft, inputs);
+      source = 'fallback';
+    }
+
+    writeAudit(decoded.uid, {
+      mime: 'application/json',
+      bytes: draftText.length,
+      plan: planId,
+      outcome: 'ok',
+      code: source === 'ai' ? 'CAREER_OK' : 'CAREER_FALLBACK',
+      found: [],
+      missing: [],
+    });
+
+    res.status(200).json({
+      ok: true,
+      code: 'OK',
+      source,
+      action,
+      lang,
+      sections: result.sections || [],
     });
   }
 );

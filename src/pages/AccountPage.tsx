@@ -156,7 +156,12 @@ export default function AccountPage() {
   const [jobBusy, setJobBusy] = useState(false);
   const [jobResult, setJobResult] = useState<any>(null);
   const [jobError, setJobError] = useState('');
+  const [careerRole, setCareerRole] = useState('');
+  const [careerBusy, setCareerBusy] = useState(false);
+  const [careerResult, setCareerResult] = useState<{ sections: any[] } | null>(null);
+  const [careerError, setCareerError] = useState('');
   const isProOrBusiness = ['balanced', 'professional', 'advanced'].includes(planId);
+  const isBusiness = ['professional', 'advanced'].includes(planId);
   const [toast, setToast] = useState(null);
   const [refunds, setRefunds] = useState([]);
   const [verificationBusy, setVerificationBusy] = useState(false);
@@ -423,6 +428,45 @@ export default function AccountPage() {
     }
   }
 
+  async function onCareerAction(action: string) {
+    if (careerBusy) return;
+    setCareerBusy(true);
+    setCareerError('');
+    setCareerResult(null);
+    try {
+      let token = '';
+      try {
+        token = user ? await user.getIdToken(true) : '';
+      } catch {
+        token = '';
+      }
+      const res = await fetch('/api/career-services', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ action, inputs: { targetRole: careerRole }, lang }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const code = data && data.code;
+        if (code === 'BUSINESS_PLAN_REQUIRED') setCareerError(t(lang, 'account.career.restricted'));
+        else if (code === 'PRO_PLAN_REQUIRED')
+          setCareerError(t(lang, 'account.interview.restricted'));
+        else if (code === 'AUTH_REQUIRED') setCareerError(t(lang, 'account.sessionExpired'));
+        else setCareerError((data && data.error) || t(lang, 'account.job.failed'));
+        return;
+      }
+      setCareerResult(data);
+    } catch (err) {
+      setCareerError(err instanceof Error ? err.message : t(lang, 'account.job.failed'));
+    } finally {
+      setCareerBusy(false);
+    }
+  }
+
   function openLuxModal(asset: 'cover_letter' | 'career_guide') {
     try {
       const saved = JSON.parse(localStorage.getItem('resumora_lux_inputs') || '{}');
@@ -675,6 +719,18 @@ export default function AccountPage() {
       ) : null}
 
       <section className="account-card">
+        <h2>{t(lang, 'studio.title')}</h2>
+        <p className="muted">{t(lang, 'account.docs.lead')}</p>
+        <a
+          href="/resume-studio"
+          className="primary"
+          style={{ display: 'inline-block', padding: '10px 18px', borderRadius: 999 }}
+        >
+          {t(lang, 'nav.studio')}
+        </a>
+      </section>
+
+      <section className="account-card">
         <h2>{t(lang, 'account.job.title')}</h2>
         {isProOrBusiness ? (
           <>
@@ -734,6 +790,141 @@ export default function AccountPage() {
         ) : (
           <p className="muted">{t(lang, 'account.job.restricted')}</p>
         )}
+      </section>
+
+      <section className="account-card">
+        <h2>{t(lang, 'account.interview.title')}</h2>
+        {isProOrBusiness ? (
+          <>
+            <p className="muted">{t(lang, 'account.career.roleLabel')}</p>
+            <input
+              value={careerRole}
+              onChange={(e) => setCareerRole(e.target.value)}
+              placeholder={t(lang, 'account.luxury.targetRole')}
+              style={{ width: '100%', maxWidth: 400, marginBottom: 8, display: 'block' }}
+            />
+            <button
+              type="button"
+              className="primary"
+              onClick={() => onCareerAction('interview_questions')}
+              disabled={careerBusy}
+            >
+              {careerBusy
+                ? t(lang, 'account.career.running')
+                : t(lang, 'account.career.actions.interview_questions')}
+            </button>
+          </>
+        ) : (
+          <p className="muted">{t(lang, 'account.interview.restricted')}</p>
+        )}
+      </section>
+
+      <section className="account-card">
+        <h2>{t(lang, 'account.career.title')}</h2>
+        {isBusiness ? (
+          <>
+            <p className="muted">{t(lang, 'account.career.roleLabel')}</p>
+            <div
+              className="luxury-pdf-list"
+              style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}
+            >
+              {[
+                'background_analysis',
+                'career_strategy',
+                'occupation_matching',
+                'alternative_careers',
+                'linkedin_optimization',
+                'interview_answers',
+                'difficult_questions',
+                'introduction_pitch',
+                'salary_negotiation',
+                'follow_up_email',
+                'thank_you_email',
+              ].map((action) => (
+                <button
+                  key={action}
+                  type="button"
+                  onClick={() => onCareerAction(action)}
+                  disabled={careerBusy}
+                  style={{
+                    border: '1px solid var(--color-gold)',
+                    borderRadius: 999,
+                    background: 'transparent',
+                    color: 'var(--color-navy)',
+                    cursor: careerBusy ? 'wait' : 'pointer',
+                    fontWeight: 600,
+                    padding: '8px 14px',
+                  }}
+                >
+                  {t(lang, `account.career.actions.${action}`) !==
+                  `account.career.actions.${action}`
+                    ? t(lang, `account.career.actions.${action}`)
+                    : action}
+                </button>
+              ))}
+            </div>
+            {careerError ? <p className="error-text">{careerError}</p> : null}
+            {careerResult && careerResult.sections ? (
+              <div className="job-match-results" role="status">
+                {careerResult.sections.map((sec, i) => (
+                  <div key={i} style={{ marginBottom: 10 }}>
+                    <strong>{sec.title}</strong>
+                    <ul>
+                      {(sec.lines || []).map((l: string, j: number) =>
+                        l ? <li key={j}>{l}</li> : <li key={j}>&nbsp;</li>
+                      )}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </>
+        ) : (
+          <p className="muted">{t(lang, 'account.career.restricted')}</p>
+        )}
+      </section>
+
+      <section className="account-card">
+        <h2>{t(lang, 'account.docs.title')}</h2>
+        <p className="muted">{t(lang, 'account.docs.lead')}</p>
+        {hasLuxuryPdfs ? (
+          <div className="luxury-pdf-list" style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            <button
+              type="button"
+              onClick={() =>
+                onGenerateLuxury('resume', {}, t(lang, 'account.luxuryAsset.resumeTemplates'))
+              }
+              disabled={pdfBusy}
+            >
+              {t(lang, 'account.luxuryAsset.resumeTemplates')}
+            </button>
+            <button type="button" onClick={() => openLuxModal('cover_letter')} disabled={pdfBusy}>
+              {t(lang, 'account.luxuryAsset.coverLetterGuide')}
+            </button>
+            <button type="button" onClick={() => openLuxModal('career_guide')} disabled={pdfBusy}>
+              {t(lang, 'account.luxuryAsset.careerGuide')}
+            </button>
+          </div>
+        ) : (
+          <p className="muted">{t(lang, 'account.luxuryAccessNo')}</p>
+        )}
+      </section>
+
+      <section className="account-card">
+        <h2>{t(lang, 'videos.title')}</h2>
+        <a
+          href="/videos"
+          className="primary"
+          style={{ display: 'inline-block', padding: '10px 18px', borderRadius: 999 }}
+        >
+          {t(lang, 'account.videos.open')}
+        </a>
+      </section>
+
+      <section className="account-card">
+        <h2>{t(lang, 'account.support.title')}</h2>
+        <p className="muted">{t(lang, 'account.support.lead')}</p>
+        <a href="/contact">{t(lang, 'nav.contact')}</a> · <a href="/faq">{t(lang, 'nav.faq')}</a>
       </section>
 
       <section className="account-card">

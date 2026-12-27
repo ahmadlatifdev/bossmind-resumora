@@ -686,5 +686,10 @@
   "account.job.responsibilities": "Responsabilidades clave de la oferta",
   "account.job.requirements": "Requisitos del empleador",
   "account.job.failed": "El análisis de la oferta falló. Inténtelo de nuevo.",
-  "account.job.needResume": "Suba primero su CV en el Estudio para una comparación personalizada."
+  "account.job.needResume": "Suba primero su CV en el Estudio para una comparación personalizada.",
+  "studio.analysis.weaknesses": "Debilidades detectadas",
+  "studio.analysis.atsTips": "Consejos de optimización ATS",
+  "studio.analysis.grammarNotes": "Notas de gramática y estilo",
+  "studio.analysis.highlights": "Logros destacados",
+  "studio.analysis.empty": "No se detectaron problemas estructurales — ¡excelente CV!"
 }

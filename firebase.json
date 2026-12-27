@@ -286,6 +286,10 @@
         "function": "analyzeJobMatch"
       },
       {
+        "source": "/api/career-services",
+        "function": "careerServices"
+      },
+      {
         "source": "/api/admin/master-projects",
         "function": "getMasterProjects"
       },

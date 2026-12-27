@@ -738,12 +738,368 @@ function buildJobPrompt(jdText, draftText, lang) {
     'responsibilities (array), requirements (array), keywords (array of job keywords), ' +
     'matchedSkills (array of resume skills matching the posting), missingSkills (array of posting ' +
     'requirements absent from the resume), alignmentScore (integer 0-100, a keyword-overlap estimate), ' +
+    'transferableSkills (array of resume skills applicable to this posting), ' +
+    'customizationSuggestions (array of short, honest tailoring tips referencing the resume content), ' +
     'tailoredSummary (one short professional summary paragraph tailored to THIS posting).' +
     '\n\nJob description:\n' +
     String(jdText).slice(0, 6000) +
     '\n\nResume text:\n' +
     String(draftText).slice(0, 6000)
   );
+}
+
+// ---------------------------------------------------------------- career services (Business)
+
+/** Common skill → occupation dictionary for honest, skills-based suggestions. */
+const SKILL_ROLES = Object.freeze({
+  sql: ['Data Analyst', 'Business Intelligence Developer'],
+  python: ['Software Engineer', 'Data Engineer'],
+  javascript: ['Frontend Developer', 'Full-Stack Developer'],
+  react: ['Frontend Developer'],
+  'project management': ['Project Manager', 'Program Manager'],
+  marketing: ['Marketing Manager', 'Growth Manager'],
+  sales: ['Account Executive', 'Sales Manager'],
+  finance: ['Financial Analyst'],
+  accounting: ['Accountant'],
+  design: ['Product Designer'],
+  figma: ['Product Designer', 'UX Designer'],
+  'customer service': ['Customer Success Manager'],
+  hr: ['HR Generalist'],
+});
+
+function clean(s) {
+  return String(s == null ? '' : s)
+    .replace(/[^\x20-\xFF]/g, '?')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function draftLines(draft) {
+  const out = [];
+  if (draft.name) out.push(clean(draft.name));
+  if (draft.summary) out.push(clean(draft.summary));
+  if (Array.isArray(draft.skills)) out.push(clean(draft.skills.join(', ')));
+  if (Array.isArray(draft.experience)) for (const e of draft.experience) out.push(clean(e));
+  if (Array.isArray(draft.education)) for (const e of draft.education) out.push(clean(e));
+  return out.filter(Boolean);
+}
+
+function skillsLower(draft) {
+  return (Array.isArray(draft.skills) ? draft.skills : [])
+    .map((x) => clean(x).toLowerCase())
+    .filter(Boolean);
+}
+
+/** Occupations whose key skill appears in the resume (honest dictionary match). */
+function matchOccupations(draft, requireAll = false) {
+  const skills = skillsLower(draft);
+  const summaryText = [clean(draft.summary), draftLines(draft).join(' ')].join(' ').toLowerCase();
+  const out = [];
+  for (const [key, roles] of Object.entries(SKILL_ROLES)) {
+    const hit = skills.some((s) => s.includes(key) || key.includes(s)) || summaryText.includes(key);
+    if (hit) out.push(...roles);
+  }
+  return [...new Set(out)].slice(0, requireAll ? 6 : 8);
+}
+
+/**
+ * Deterministic career-service builders: professional, personalized templates
+ * derived ONLY from the client's real draft data. No fabrication.
+ * Returns { sections: [{ title, lines: string[] }] }.
+ */
+function careerServiceFallback(action, draft, inputs) {
+  const name = clean(draft.name) || 'the client';
+  const firstName = name.split(' ')[0];
+  const skills = skillsLower(draft);
+  const topSkills = (Array.isArray(draft.skills) ? draft.skills : []).slice(0, 6);
+  const role = clean(inputs.targetRole || inputs.role) || 'your target role';
+  const bullets = draftLines(draft)
+    .filter((l) => /^\s*[-•]|\d+%|\$\d/i.test(l))
+    .slice(0, 3);
+  const S = (title, lines) => ({ title, lines: lines.filter(Boolean) });
+
+  switch (action) {
+    case 'background_analysis':
+      return {
+        sections: [
+          S('Professional background', [
+            `Experience: ${(Array.isArray(draft.experience) ? draft.experience : []).length} documented role(s).`,
+            `Core strengths: ${topSkills.join(', ') || '—'}.`,
+            `Education: ${(Array.isArray(draft.education) ? draft.education : []).slice(0, 2).join('; ') || '—'}.`,
+            `Profile: ${clean(draft.summary) || '—'}.`,
+          ]),
+          S('Career history pattern', [
+            'Roles are ordered from most recent to oldest.',
+            'Measurable outcomes are the strongest signals — keep quantifying them in every application.',
+          ]),
+        ],
+      };
+    case 'career_strategy':
+      return {
+        sections: [
+          S('30-60-90 day plan', [
+            `Days 1-30: refresh the resume around ${topSkills.slice(0, 3).join(', ') || role}, and submit 5 tailored applications weekly.`,
+            'Days 31-60: 3 recruiter conversations weekly; refine answers with quantified achievements.',
+            `Days 61-90: 2 mock interviews, then negotiate offers using your measurable results.`,
+          ]),
+          S('Search priorities', [
+            `Lead with roles that list: ${topSkills.slice(0, 4).join(', ') || 'your top skills'}.`,
+            'Apply to positions posted within 14 days first — response rates are highest.',
+          ]),
+        ],
+      };
+    case 'occupation_matching': {
+      const roles = matchOccupations(draft);
+      return {
+        sections: [
+          S(
+            'Recommended occupations (based on your listed skills)',
+            roles.length
+              ? roles.map((r) => `- ${r}`)
+              : ['- Add more skills to your resume to receive suggestions.']
+          ),
+          S('How these were derived', [
+            'Each recommendation maps directly to skills or experience you listed — no assumptions were invented.',
+          ]),
+        ],
+      };
+    }
+    case 'alternative_careers': {
+      const roles = matchOccupations(draft);
+      return {
+        sections: [
+          S(
+            'Realistic transition opportunities',
+            roles.slice(0, 6).map((r) => `- ${r} (leverages your existing skill set)`)
+          ),
+          S('Transition guidance', [
+            'Start with adjacent roles that share 2-3 of your current skills.',
+            'Use one achievement bullet per shared skill in applications.',
+          ]),
+        ],
+      };
+    }
+    case 'linkedin_optimization':
+      return {
+        sections: [
+          S('LinkedIn headline', [`${role} | ${topSkills.slice(0, 3).join(' | ')}`]),
+          S('About (first 3 lines)', [
+            `${clean(draft.summary) || 'Results-driven professional'} focused on ${role}. ${topSkills.slice(0, 3).join(', ')}.`,
+          ]),
+          S(
+            'Experience section tips',
+            bullets.length
+              ? bullets.map((b) => `- Lead with: ${b}`)
+              : ['- Lead each bullet with a strong verb and a measurable result.']
+          ),
+          S('Skills section', [`Feature the top 5: ${topSkills.join(', ')}.`]),
+        ],
+      };
+    case 'interview_questions':
+      return {
+        sections: [
+          S(`Interview questions for ${role}`, [
+            '1. Tell me about yourself — 2 minutes, focused on your strongest results.',
+            `2. Describe a challenge you solved using ${topSkills[0] || 'your core skill'}.`,
+            `3. How do you approach ${topSkills[1] || 'complex problems'}?`,
+            '4. Why this role and why now?',
+            '5. What questions do you have for us?',
+          ]),
+          S('Behavioral (STAR) questions', [
+            'Tell me about a time you improved a process.',
+            'Tell me about a conflict you resolved at work.',
+            'Tell me about a goal you missed and what you learned.',
+          ]),
+        ],
+      };
+    case 'interview_answers':
+      return {
+        sections: [
+          S(
+            'Suggested STAR answers (use your real results)',
+            bullets.length
+              ? bullets.map(
+                  (b, i) =>
+                    `${i + 1}. Situation/Task: describe the context. Action: what you did. Result: ${b}`
+                )
+              : ['1. Use the STAR structure with one real achievement from your experience.']
+          ),
+          S('Delivery tips', [
+            'Keep each answer under 90 seconds.',
+            'Close each answer by connecting it to the target role.',
+          ]),
+        ],
+      };
+    case 'difficult_questions':
+      return {
+        sections: [
+          S('Difficult interview questions — prepared responses', [
+            'Employment gap: state the true reason briefly, then pivot to what you built/learned and your readiness.',
+            `Greatest weakness: choose a real, fixable one and pair it with how you manage it — e.g. "I sometimes over-detail; I now timebox analysis to 30 minutes."`,
+            'Salary expectations: ask for the role budget first; anchor on your measurable achievements, never invent figures.',
+          ]),
+        ],
+      };
+    case 'introduction_pitch':
+      return {
+        sections: [
+          S('30-second professional introduction', [
+            `Hi, I'm ${firstName}. I'm a ${role} with ${clean(draft.summary) || 'a strong professional background'}.`,
+            `I specialize in ${topSkills.slice(0, 3).join(', ') || 'my core strengths'} and I deliver measurable results.`,
+          ]),
+        ],
+      };
+    case 'salary_negotiation':
+      return {
+        sections: [
+          S('Negotiation strategy', [
+            'Research the market range for the role and city before any number is spoken.',
+            'Anchor the conversation on value: cite 2-3 quantified achievements.',
+            'Negotiate the full package (base, bonus, leave, flexibility), not just salary.',
+          ]),
+          S('Suggested responses', [
+            '"I am excited about this role. Based on my experience and market data, I was expecting a range of [researched range]."',
+            '"Can we discuss the full package — including bonus and flexibility — together?"',
+          ]),
+        ],
+      };
+    case 'follow_up_email':
+      return {
+        sections: [
+          S('Follow-up email (4 business days after applying)', [
+            `Subject: Following up — ${role} application from ${firstName}`,
+            '',
+            `Dear Hiring Team,`,
+            `I'm following up on my application for the ${role} position. I remain very interested and would welcome the opportunity to discuss how my experience can contribute. Thank you for your consideration.`,
+            `Best regards, ${name}`,
+          ]),
+        ],
+      };
+    case 'thank_you_email':
+      return {
+        sections: [
+          S('Thank-you email (within 24h of the interview)', [
+            `Subject: Thank you — ${role} interview`,
+            '',
+            `Dear [Interviewer Name],`,
+            `Thank you for your time today. Our conversation reinforced my interest in the ${role} role, and I would be glad to bring my experience in ${topSkills.slice(0, 2).join(' and ') || 'my core areas'} to your team.`,
+            `Best regards, ${name}`,
+          ]),
+        ],
+      };
+    default:
+      return { sections: [S('Service unavailable', ['This action is not recognized.'])] };
+  }
+}
+
+/** Deterministic achievement selection most relevant to a job description. */
+function achievementSuggestions(jdText, draft) {
+  const kws = jdKeywords(jdText, 12);
+  const bullets = [];
+  for (const entry of Array.isArray(draft && draft.experience) ? draft.experience : []) {
+    for (const raw of String(entry).split('\n')) {
+      const line = raw.replace(/^\s*[•▪◦‣·*\-–—]\s+/, '').trim();
+      if (line) bullets.push(line);
+    }
+  }
+  const scored = bullets
+    .map((b) => ({ b, hits: kws.filter((k) => b.toLowerCase().includes(k)).length }))
+    .filter((x) => x.hits > 0)
+    .sort((a, b2) => b2.hits - a.hits)
+    .slice(0, 4)
+    .map((x) => x.b);
+  return scored.length ? scored : bullets.filter((b) => /\d|%/.test(b)).slice(0, 3);
+}
+
+/** Gemini prompt for career services (structure only, never invent). */
+function buildCareerPrompt(action, draftText, inputs, lang) {
+  return (
+    'You are a senior career development consultant. Language: ' +
+    (lang || 'en') +
+    ' — preserve the source language. Action: ' +
+    action +
+    '. HARD RULES: never invent employers, qualifications, figures or achievements; ' +
+    'base every line ONLY on the resume text and inputs below; outputs must be actionable and professional. ' +
+    'Return ONLY valid JSON: {"sections":[{"title":"...","lines":["..."]}]} with 1-3 sections.' +
+    '\n\nResume text:\n' +
+    String(draftText).slice(0, 6000) +
+    '\n\nInputs:\n' +
+    JSON.stringify(inputs).slice(0, 1500)
+  );
+}
+
+// ---------------------------------------------------------------- resume analysis notes (Basic)
+
+/**
+ * Deterministic resume analysis: weaknesses / ATS tips / grammar notes /
+ * achievement highlights — derived ONLY from the parsed content. B03/B05/B06/B09.
+ */
+function analyzeResumeNotes(parsed, sourceText) {
+  const weaknesses = [];
+  const atsTips = [];
+  const grammarNotes = [];
+  const achievements = [];
+
+  if (!(parsed && parsed.summary))
+    weaknesses.push('Add a professional summary — recruiters read it first.');
+  if (!(parsed && parsed.experience && parsed.experience.length)) {
+    weaknesses.push('No work experience detected — add your roles with dates and bullets.');
+  } else if (parsed.experience.length === 1) {
+    weaknesses.push('Only one role detected — add earlier positions to show career progression.');
+  }
+  if (!(parsed && parsed.education && parsed.education.length)) {
+    weaknesses.push('No education section detected — add degrees, diplomas or certifications.');
+  }
+  if (!(parsed && parsed.skills && parsed.skills.length)) {
+    weaknesses.push('No skills detected — list 5-10 concrete skills for ATS keyword matching.');
+  }
+  if (!(parsed && parsed.email))
+    weaknesses.push('Email address not detected — contact details are essential.');
+
+  const expText = ((parsed && parsed.experience) || []).join(' ');
+  const bullets = expText
+    .split('\n')
+    .filter((l) => /^\s*[-•▪◦]|\d/.test(l))
+    .slice(0, 6);
+  if (bullets.length === 0) {
+    atsTips.push(
+      'Start each experience bullet with a strong action verb (Led, Built, Shipped, Reduced).'
+    );
+  }
+  const metricBullets = bullets.filter((b) => /\d|%|\$/.test(b));
+  if (metricBullets.length < Math.min(3, Math.max(1, bullets.length))) {
+    atsTips.push(
+      'Quantify achievements (numbers, %, $) — ATS and recruiters both score them higher.'
+    );
+  }
+  atsTips.push(
+    'Use standard section headings (Summary, Experience, Education, Skills) so parsers read your file reliably.'
+  );
+  atsTips.push('Prefer a single-column layout without text boxes, tables or images.');
+
+  if (sourceText && /\blorem ipsum\b/i.test(sourceText)) {
+    grammarNotes.push(
+      'Placeholder text detected — replace it with real content before submitting.'
+    );
+  }
+  if (sourceText && /(develope|recieve|seperat|managment|occured)\b/i.test(sourceText)) {
+    grammarNotes.push('A common spelling issue was detected — review the flagged words.');
+  }
+
+  for (const b of bullets) {
+    const strong =
+      /led|launched|built|shipped|grew|increased|reduced|improved|delivered|managed|designed|created|\d/i.test(
+        b
+      );
+    if (strong) achievements.push(b.replace(/^\s*[•▪◦‣·*\-–—]\s+/, '').trim());
+  }
+
+  return {
+    weaknesses: [...new Set(weaknesses)].slice(0, 6),
+    atsTips: [...new Set(atsTips)].slice(0, 5),
+    grammarNotes: [...new Set(grammarNotes)].slice(0, 3),
+    achievementHighlights: [...new Set(achievements)].slice(0, 4),
+  };
 }
 
 const TIER_INSTRUCTIONS = Object.freeze({
@@ -777,7 +1133,8 @@ function buildPrompt(sourceText, plan, lang) {
     'If the source contains content for a section, that section MUST NOT be empty. ' +
     missingLine +
     ' Return ONLY valid JSON with fields: name, email, phone, summary, experience (array of entry strings), ' +
-    'education (array), skills (array), certifications (array), languages (array), projects (array), awards (array).' +
+    'education (array), skills (array), certifications (array), languages (array), projects (array), awards (array). ' +
+    'ALSO include notes (object) with arrays derived ONLY from the resume text: weaknesses, atsTips, grammarNotes, achievementHighlights.' +
     '\n\nResume text:\n' +
     String(sourceText).slice(0, 12000)
   );
@@ -815,4 +1172,9 @@ module.exports = {
   jdKeywords,
   jobMatchFallback,
   buildJobPrompt,
+  careerServiceFallback,
+  buildCareerPrompt,
+  matchOccupations,
+  analyzeResumeNotes,
+  achievementSuggestions,
 };

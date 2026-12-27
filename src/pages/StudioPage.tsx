@@ -68,6 +68,8 @@ export default function StudioPage() {
     };
   } | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
+  const [analysis, setAnalysis] = useState<any>(null);
+  const requestIdRef = useRef('');
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [toast, setToast] = useState<string | null>(() => consumeNextToast());
@@ -229,6 +231,12 @@ export default function StudioPage() {
   async function onUpload(event) {
     const file = event.target.files?.[0];
     if (!file) return;
+    // Stable request id per submission: reused across retries of the same file,
+    // regenerated when a different file is chosen. Server dedups delayed retries.
+    if (!requestIdRef.current) {
+      requestIdRef.current =
+        typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}`;
+    }
     setFileName(file.name);
     setError('');
     setMessage('');
@@ -244,7 +252,12 @@ export default function StudioPage() {
           Accept: 'application/json',
           ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
         },
-        body: JSON.stringify({ fileName: file.name, mimeType: file.type, data: base64 }),
+        body: JSON.stringify({
+          fileName: file.name,
+          mimeType: file.type,
+          data: base64,
+          requestId: requestIdRef.current,
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -255,6 +268,7 @@ export default function StudioPage() {
       setReview(data.review || null);
       setPlanInfo(data.plan || null);
       setWarnings(data.warnings || []);
+      setAnalysis(data.analysis || null);
       setMessage(t(lang, 'studio.parsedOk'));
       void recordClientServiceEvent('resume_uploaded', {
         fileName: file.name,
@@ -549,6 +563,55 @@ export default function StudioPage() {
                   {w}
                 </p>
               ))}
+            </div>
+          ) : null}
+          {analysis ? (
+            <div className="analysis" role="status">
+              {(analysis.weaknesses || []).length ? (
+                <div>
+                  <strong>{t(lang, 'studio.analysis.weaknesses')}</strong>
+                  <ul>
+                    {(analysis.weaknesses || []).map((w: string, i: number) => (
+                      <li key={i}>{w}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {(analysis.atsTips || []).length ? (
+                <div>
+                  <strong>{t(lang, 'studio.analysis.atsTips')}</strong>
+                  <ul>
+                    {(analysis.atsTips || []).map((w: string, i: number) => (
+                      <li key={i}>{w}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {(analysis.grammarNotes || []).length ? (
+                <div>
+                  <strong>{t(lang, 'studio.analysis.grammarNotes')}</strong>
+                  <ul>
+                    {(analysis.grammarNotes || []).map((w: string, i: number) => (
+                      <li key={i}>{w}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {(analysis.achievementHighlights || []).length ? (
+                <div>
+                  <strong>{t(lang, 'studio.analysis.highlights')}</strong>
+                  <ul>
+                    {(analysis.achievementHighlights || []).map((w: string, i: number) => (
+                      <li key={i}>{w}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {!analysis.weaknesses?.length &&
+              !analysis.atsTips?.length &&
+              !analysis.grammarNotes?.length ? (
+                <p className="muted">{t(lang, 'studio.analysis.empty')}</p>
+              ) : null}
             </div>
           ) : null}
         </div>
