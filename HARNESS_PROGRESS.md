@@ -455,3 +455,10 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - Rewrote `docs/growth-activation-strategy-2026-12-27.md` with the zero-budget earn-now playbook: P0 money-path proof (owner test purchase), P1 direct selling (network outreach 20/day, job-seeker communities, university career centers, Product Hunt launch), P2 conversion hardening (next session — 10-file cap reached), P3 compounding (SEO/referral/reviews). KPIs: 1–3 subs in 7 days, 5–10 subs / $50–150 MRR in 30 days.
 - Deploy progress: run `52132717211` — Test ✓, frontend built ✓, **hosting deployed ✓**, functions batch in progress (first pass beyond the old double-init failure). Run `52133376776` (FB link fix) queued behind it.
 - Ledger entry `earnNowPivot20261227` added.
+
+## 2026-12-27 - Social/outreach message pack drafted (EN/FR/ES); auto-send blocked on tokens
+
+- Drafted §5 in `docs/growth-activation-strategy-2026-12-27.md`: FB posts, IG story/captions, TikTok captions/hooks, WhatsApp warm-outreach templates (friend/career-changer/coach), community post — all EN/FR/ES, honest claims, documented UTM links.
+- Auto-sending is NOT possible yet: `FACEBOOK_PAGE_ACCESS_TOKEN`, `FACEBOOK_PAGE_ID`, `TIKTOK_ACCESS_TOKEN` absent in env; WhatsApp has no integration (manual or owner adds Business API). Nothing was sent and nothing is claimed as sent.
+- Once tokens exist: `scripts/publish-social.mjs` can auto-rotate FB/TikTok/IG posts EN→FR→ES daily.
+- Ledger entry `socialMessagePack20261227` added.

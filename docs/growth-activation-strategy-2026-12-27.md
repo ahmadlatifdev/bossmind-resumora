@@ -60,3 +60,54 @@ The fastest income for a resume tool is warm direct outreach, not ads:
 - [ ] 5. Provide `VITE_GA_MEASUREMENT_ID`
 - [ ] 6. Approve Phase-2 site copy changes (next session)
 - [ ] 7. AdSense: disable Auto Ads → wait → Request review (background revenue)
+
+## §5 — Ready-to-send message pack (EN/FR/ES)
+
+All copy is honest (real features only: ATS-safe tailoring, EN/FR/ES, secure Stripe checkout, LAUNCH20 = 20% off first 20). Use the documented UTM links; TikTok/WhatsApp use the DM link (utm_source=dm).
+
+### 5.1 Facebook post (page + personal)
+
+**EN:** Stop sending the same resume everywhere. Resumora tailors it to each job posting — honestly, ATS-safe, in English/French/Spanish. Launch week: 20% off the first 20 users with code `LAUNCH20`. → https://resumora.net/pricing?utm_source=facebook&utm_medium=social&utm_campaign=launch_first20
+
+**FR:** Arrêtez d'envoyer le même CV partout. Resumora l'adapte à chaque offre — sans rien inventer, compatible ATS, en français/anglais/espagnol. Lancement : -20 % pour les 20 premiers, code `LAUNCH20`. → https://resumora.net/pricing?utm_source=facebook&utm_medium=social&utm_campaign=launch_first20
+
+**ES:** Deja de enviar el mismo currículum a todos lados. Resumora lo adapta a cada oferta — sin inventar nada, apto para ATS, en español/inglés/francés. Lanzamiento: 20 % de descuento para los primeros 20, código `LAUNCH20`. → https://resumora.net/pricing?utm_source=facebook&utm_medium=social&utm_campaign=launch_first20
+
+### 5.2 Instagram story / caption
+
+**EN:** Your resume ≠ the job posting. Tailor it in 3 steps — EN/FR/ES, ATS-safe. 20% off first 20 · code `LAUNCH20`. (link sticker → https://resumora.net/pricing?utm_source=instagram&utm_medium=social&utm_campaign=launch_first20)
+
+**FR:** Votre CV ≠ l'offre d'emploi. Adaptez-le en 3 étapes — FR/EN/ES, compatible ATS. -20 % pour les 20 premiers · code `LAUNCH20`.
+
+**ES:** Tu CV ≠ la oferta de empleo. Adáptalo en 3 pasos — ES/EN/FR, apto para ATS. 20 % de descuento para los primeros 20 · código `LAUNCH20`.
+
+### 5.3 TikTok caption + hook
+
+**EN:** POV: you send the same resume to 50 jobs and get zero replies. Fix: paste resume + job description → Resumora tailors every bullet honestly, ATS-safe, EN/FR/ES. 20% off first 20 — code `LAUNCH20`. → https://resumora.net/pricing?utm_source=dm&utm_medium=direct&utm_campaign=launch_first20
+
+**FR:** Tu envoies le même CV à 50 offres et zéro réponse ? Colle ton CV + l'offre → Resumora adapte chaque ligne, sans rien inventer, ATS-safe. -20 % code `LAUNCH20`. → https://resumora.net/pricing?utm_source=dm&utm_medium=direct&utm_campaign=launch_first20
+
+**ES:** ¿Envías el mismo CV a 50 ofertas y cero respuestas? Pega tu CV + la oferta → Resumora adapta cada línea, sin inventar nada, apto ATS. 20 % de descuento, código `LAUNCH20`. → https://resumora.net/pricing?utm_source=dm&utm_medium=direct&utm_campaign=launch_first20
+
+### 5.4 WhatsApp warm outreach (friends / career changers / coaches — warm contacts only, never bulk cold)
+
+**Friend (EN):** Hey! I launched a resume tool — Resumora tailors your resume to each job posting (ATS-safe, EN/FR/ES). First 20 users get 20% off with `LAUNCH20`. Want me to run your resume through it? https://resumora.net/pricing?utm_source=dm&utm_medium=direct&utm_campaign=launch_first20
+
+**Career changer (FR):** Salut ! J'ai lancé Resumora — il adapte ton CV à chaque offre (compatible ATS, FR/EN/ES). -20 % pour les 20 premiers avec `LAUNCH20`. Je te fais un essai ? https://resumora.net/pricing?utm_source=dm&utm_medium=direct&utm_campaign=launch_first20
+
+**Coach/recruiter (ES):** Hola, lancé Resumora — adapta CVs a cada oferta de forma honesta y apta para ATS (ES/EN/FR). Tus clientes pueden probarlo con 20 % de descuento, código `LAUNCH20`. ¿Te comparto el enlace? https://resumora.net/pricing?utm_source=dm&utm_medium=direct&utm_campaign=launch_first20
+
+### 5.5 Community posts (Reddit r/resumes, FB groups — helpful-first, link only when asked)
+
+**EN:** I keep seeing the same resume mistake: people copy the job posting's wording into their resume, and recruiters spot it instantly. What worked for me: rewrite each bullet around your own measurable result, then match 2–3 skills from the posting. I built a small tool that does this automatically in EN/FR/ES — happy to share if anyone wants it.
+
+### 5.6 Automatic sending — exact blockers & unblock steps
+
+| Channel       | Auto-publish ready?                             | What's missing                                                                                              |
+| ------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Facebook Page | ✅ script exists (`scripts/publish-social.mjs`) | `FACEBOOK_PAGE_ACCESS_TOKEN` + `FACEBOOK_PAGE_ID` in env (absent now)                                       |
+| Instagram     | ⚠️ script path exists                           | FB Page token + IG business account linked to the page + long-lived IG token                                |
+| TikTok        | ⚠️ script path exists                           | `TIKTOK_ACCESS_TOKEN` — owner must finish OAuth at `/auth/tiktok/start` (app review resubmitted 2026-12-19) |
+| WhatsApp      | ❌ no integration in repo                       | Manual send, or owner sets up WhatsApp Business API (new credentials)                                       |
+
+**Auto-send plan:** once the owner provides the tokens above, the drafts in §5 can be published automatically through `scripts/publish-social.mjs` (FB/TikTok/IG) on a daily rotation — EN → FR → ES. WhatsApp stays manual (warm contacts only; bulk cold WhatsApp risks account bans).

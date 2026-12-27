@@ -2364,5 +2364,17 @@
       "approve Phase-2 site copy changes next session",
       "AdSense: disable Auto Ads -> Request review"
     ]
+  },
+  "socialMessagePack20261227": {
+    "recordedAt": "2026-12-27T17:00:00Z",
+    "verdict": "Drafted the ready-to-send social/outreach message pack (EN/FR/ES) in docs/growth-activation-strategy-2026-12-27.md §5: Facebook posts, Instagram story/captions, TikTok captions+hooks, WhatsApp warm-outreach templates (friend/career-changer/coach), and a helpful-first community post. All copy honest (real features only, LAUNCH20 = 20% off first 20), documented UTM links reused (no fabricated URLs). Automatic sending is NOT possible yet: FACEBOOK_PAGE_ACCESS_TOKEN/FACEBOOK_PAGE_ID/TIKTOK_ACCESS_TOKEN absent in env; WhatsApp has no integration (manual or owner adds Business API). No messages were sent and none will be claimed as sent until tokens exist.",
+    "drafts": "docs/growth-activation-strategy-2026-12-27.md §5 (FB/IG/TikTok/WhatsApp/community, EN/FR/ES)",
+    "autoSendBlockers": {
+      "facebook": "FACEBOOK_PAGE_ACCESS_TOKEN + FACEBOOK_PAGE_ID (scripts/publish-social.mjs)",
+      "instagram": "FB page token + IG business account linked + long-lived IG token",
+      "tiktok": "TIKTOK_ACCESS_TOKEN via /auth/tiktok/start OAuth (app review resubmitted 2026-12-19)",
+      "whatsapp": "no integration; manual or owner sets up WhatsApp Business API"
+    },
+    "sent": "NOTHING sent (no tokens). Status: drafts ready."
   }
 }
