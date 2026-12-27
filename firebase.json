@@ -282,6 +282,10 @@
         "function": "generateLuxuryPdf"
       },
       {
+        "source": "/api/job-match",
+        "function": "analyzeJobMatch"
+      },
+      {
         "source": "/api/admin/master-projects",
         "function": "getMasterProjects"
       },

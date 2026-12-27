@@ -2657,5 +2657,31 @@
       "Phase 6 security QA",
       "Phase 7 merge + deploy"
     ]
+  },
+  "phase23JobAssistant20261227": {
+    "recordedAt": "2026-12-28T00:20:00Z",
+    "verdict": "Phase 2-3 progress on feat/plan-entitlements. (1) Phase-1 hardening COMPLETE: normalized content compare (never charge unchanged submissions), atomic Firestore transaction for persistence + credit deduction, requestId dedup against retries/concurrent duplicates, DB read/write failures -> 503 DB_UNAVAILABLE (never treated as new creation), functional regression tests. (2) Pro Job Application Assistant shipped: analyzeJobMatch endpoint (POST /api/job-match) - Pro/Business gated (403 PRO_PLAN_REQUIRED), AI-structured analysis (responsibilities/requirements/keywords/matched/missing/alignment/tailored summary) validated against source with deterministic keyword-overlap fallback, never invents qualifications, no credit consumption, non-PII audit. AccountPage Job Application Assistant section with JD textarea + Match button + results (honest keyword-based alignment %), restricted notice for Basic, EN/FR/ES localized (+13 keys). Tests: 287 pass (job keywords/fallback/prompt/capability tests). Build pass.",
+    "commits": ["ab32d14 (atomic transactional edit credits)", "pending (job assistant)"],
+    "files": [
+      "functions/lib/resumeIntake.js",
+      "functions/lib/resumePlans.js",
+      "functions/resumeIngest.js",
+      "firebase.json",
+      "src/pages/AccountPage.tsx",
+      "locales/en.json",
+      "locales/fr.json",
+      "locales/es.json",
+      "functions/tests/resumeIntake.test.js"
+    ],
+    "tests": "287 pass, 0 fail; frontend build pass",
+    "nextPhases": [
+      "Business services BU01-BU16",
+      "Interview Prep section",
+      "Career Development section",
+      "My Documents section",
+      "9-section dashboard completion",
+      "Phase 6 QA + emulator tests",
+      "Phase 7 merge + deploy"
+    ]
   }
 }

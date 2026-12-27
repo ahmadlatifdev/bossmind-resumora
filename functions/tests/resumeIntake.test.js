@@ -684,6 +684,49 @@ test('parse persistence is transactional with requestId dedup + content hash', (
   );
 });
 
+// ---------------------------------------------------------------- job application assistant (Pro)
+
+test('jdKeywords ranks frequency-filtered keywords and jobMatchFallback computes honest overlap', () => {
+  const jd =
+    'We are hiring a Senior Data Engineer. Requirements: SQL, Python, Spark, Airflow, ' +
+    'data pipelines, ETL, cloud, AWS. You will build data pipelines with SQL and Python.';
+  const kws = intake.jdKeywords(jd);
+  assert.ok(
+    kws.includes('pipelines') || kws.includes('python') || kws.includes('data'),
+    'keywords extracted'
+  );
+
+  const draft = {
+    skills: ['SQL', 'Python', 'Figma'],
+    summary: 'Engineer with SQL and Python experience.',
+  };
+  const m = intake.jobMatchFallback(jd, draft);
+  assert.ok(
+    m.matchedSkills.includes('sql') || m.matchedSkills.includes('python'),
+    'overlap detected'
+  );
+  assert.ok(
+    m.missingSkills.includes('spark') || m.missingSkills.includes('airflow'),
+    'gaps detected'
+  );
+  assert.ok(m.alignmentScore >= 0 && m.alignmentScore <= 100, 'honest 0-100 heuristic');
+});
+
+test('buildJobPrompt enforces never-invent rules and preserves language', () => {
+  const p = intake.buildJobPrompt('Role: analyst with SQL', 'Resume: SQL skills', 'fr');
+  assert.ok(p.includes('never invent'));
+  assert.ok(p.includes('fr'));
+  assert.ok(p.includes('alignmentScore'));
+});
+
+test('job assistant capability: Pro/Business true, Basic false', () => {
+  const { PLAN_CAPABILITIES } = require('../lib/resumePlans');
+  assert.equal(PLAN_CAPABILITIES.basic.jobAssistant, false);
+  assert.equal(PLAN_CAPABILITIES.balanced.jobAssistant, true);
+  assert.equal(PLAN_CAPABILITIES.professional.jobAssistant, true);
+  assert.equal(PLAN_CAPABILITIES.advanced.jobAssistant, true);
+});
+
 test('glued single-line resume text still populates all four core sections', () => {
   const glued =
     'Jane Smith jane@example.com +1 555 010 0101 Summary Seasoned product manager with 8 years. Experience 2019 - Present Globex Inc - Led a team of six PMs 2016 - 2019 Initech - Shipped the mobile app Education 2012 - 2016 University of London, BSc Computer Science Skills Roadmapping, SQL, Figma';

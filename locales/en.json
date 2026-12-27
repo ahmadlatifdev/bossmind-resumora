@@ -821,5 +821,18 @@
   "account.luxury.jobDescription": "Job description (optional)",
   "account.luxury.targetRole": "Target role",
   "account.luxury.generate": "Generate PDF",
-  "account.noResumeDraft": "Upload a resume in Resume Studio first — then your luxury documents will be personalized."
+  "account.noResumeDraft": "Upload a resume in Resume Studio first — then your luxury documents will be personalized.",
+  "account.job.title": "Job Application Assistant",
+  "account.job.restricted": "Included in Pro and Business plans. Upgrade to analyze job postings and tailor your application.",
+  "account.job.placeholder": "Paste the full job description here (responsibilities, requirements, qualifications)…",
+  "account.job.analyze": "Match My Resume to This Job",
+  "account.job.analyzing": "Analyzing…",
+  "account.job.alignment": "Keyword-based job alignment: {score}%",
+  "account.job.matched": "Matched keywords",
+  "account.job.missing": "Missing requirements to highlight or learn",
+  "account.job.tailoredSummary": "Tailored professional summary",
+  "account.job.responsibilities": "Key responsibilities from the posting",
+  "account.job.requirements": "Employer requirements",
+  "account.job.failed": "Job analysis failed. Please try again.",
+  "account.job.needResume": "Upload your resume in Resume Studio first for a personalized match."
 }

@@ -20,6 +20,7 @@ const PLAN_CAPABILITIES = Object.freeze({
     luxuryPdfs: false,
     careerGuides: false,
     interviewTraining: false,
+    jobAssistant: false,
     formatting: 'basic', // ATS-safe plain template
   }),
   balanced: Object.freeze({
@@ -29,6 +30,7 @@ const PLAN_CAPABILITIES = Object.freeze({
     luxuryPdfs: true,
     careerGuides: true,
     interviewTraining: true,
+    jobAssistant: true,
     formatting: 'luxury',
   }),
   professional: Object.freeze({
@@ -38,6 +40,7 @@ const PLAN_CAPABILITIES = Object.freeze({
     luxuryPdfs: true,
     careerGuides: true,
     interviewTraining: true,
+    jobAssistant: true,
     formatting: 'luxury',
   }),
   advanced: Object.freeze({
@@ -47,6 +50,7 @@ const PLAN_CAPABILITIES = Object.freeze({
     luxuryPdfs: true,
     careerGuides: true,
     interviewTraining: true,
+    jobAssistant: true,
     formatting: 'luxury',
   }),
 });
@@ -122,6 +126,7 @@ function planSummary(planId, downloadsUsed = 0) {
       luxuryPdfs: caps.luxuryPdfs,
       careerGuides: caps.careerGuides,
       interviewTraining: caps.interviewTraining,
+      jobAssistant: caps.jobAssistant,
       formatting: caps.formatting,
       editsLimit: caps.edits,
     },
