@@ -380,3 +380,11 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - Domain URLs (`https://resumora.net`), canonical/OG, emails, legal, Stripe, social links, reels untouched.
 - `npm run build` pass (11.9s). Frontend change → CI deploy path.
 - Ledger entry `brandDisplayResumora20261226` added; committed and pushed.
+
+## 2026-12-27 - Brand + follow-bar deployed live (CI was stale)
+
+- Verified the live site was serving a STALE bundle (`main-BpSB_BLM.js` still had `RESUMORA.NET`). Both fixes (brand `RESUMORA` in `51d7373`, icons-only follow bar in `562572e`) were already in the code but not deployed.
+- Ran manual deploy `node scripts/deploy-hosting-api.mjs` → release `1798331072524000`; live bundle is now `main-ByZvR5gK.js`.
+- Live bundle verified: `RESUMORA.NET=0`, `RESUMORA=1`, `followUs=0`, `Follow Resumora=0`, `linkedin.com=0`, `resumora369=0`. All routes HTTP 200.
+- Accessibility: icon links use localized `footer.social.*` ("Resumora on Facebook" / "sur Facebook" / "en Facebook") as `aria-label`+`title` — no "Follow Resumora" phrase; `footer.followUs` removed from locales.
+- Ledger entry `brandDeployAndVerify20261227` added; committed and pushed.

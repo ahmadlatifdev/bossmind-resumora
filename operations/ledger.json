@@ -2086,5 +2086,32 @@
     },
     "untouched": "lowercase resumora.net domain references (pricing.backHome, auth.*, email.*, firebase.ts MARKETING_DOMAIN, billingApi.js, canonical/OG URLs, JSON-LD url) stay intact.",
     "verification": { "build": "npm run build pass (11.9s)" }
+  },
+  "brandDeployAndVerify20261227": {
+    "recordedAt": "2026-12-27T00:25:00Z",
+    "verdict": "Two live issues verified and resolved via a manual hosting deploy (CI/CD was stale). Live header still showed 'RESUMORA.NET' and the follow bar was confirmed icons-only (both code fixes existed in prior commits 51d7373 + 562572e but the live bundle was stale). Ran node scripts/deploy-hosting-api.mjs (release 1798331072524000); live bundle now main-ByZvR5gK.js with RESUMORA.NET=0, RESUMORA=1, followUs=0, linkedin.com=0, resumora369=0. All routes HTTP 200.",
+    "issue1HeaderBrand": {
+      "codeFix": "committed in 51d7373 (common.brand -> RESUMORA, common.brandHome -> RESUMORA - Home/Accueil/Inicio; aria-labels in AdminSystemHealth + InterviewSeriesPage)",
+      "liveBefore": "bundle main-BpSB_BLM.js had RESUMORA.NET=1",
+      "liveAfter": "bundle main-ByZvR5gK.js RESUMORA.NET=0, RESUMORA=1",
+      "staleCause": "CI deploy for HEAD not applied; manual deploy required"
+    },
+    "issue2FollowHeading": {
+      "codeFix": "committed in 562572e (removed <h2> footer.followUs heading + text labels; icons-only)",
+      "liveAfter": "followUs=0, 'Follow Resumora'=0, 'FOLLOW RESUMORA'=0",
+      "ariaLabel": "icon links use localized footer.social.* label ('Resumora on Facebook'/'sur Facebook'/'en Facebook') as aria-label + title - the 'Follow Resumora' phrase is NOT used; footer.followUs key removed from locales"
+    },
+    "deploy": {
+      "method": "manual node scripts/deploy-hosting-api.mjs (CI stale)",
+      "site": "client-resumora-live (resumora.net)",
+      "release": "projects/resumora-live/sites/client-resumora-live/releases/1798331072524000",
+      "bundle": "main-ByZvR5gK.js"
+    },
+    "verification": {
+      "liveBundle": "RESUMORA.NET=0, RESUMORA=1, followUs=0, Follow Resumora=0, linkedin.com=0, resumora369=0",
+      "routes200": "/, /fr, /es, /pricing, /login, /reels, /fr/reels, /es/reels, /privacy, /terms, /cookie-policy, /refund-policy, /admin/master, /admin/system-health all HTTP 200",
+      "guardTest": "no frontend component-test harness exists for header brand; verified via live bundle grep instead"
+    },
+    "note": "Stale 'RESUMORA.NET' remains only in docs/SOCIAL_ADS_BRIEF.md:24 and historical ledger/HARNESS notes (not rendered)."
   }
 }
