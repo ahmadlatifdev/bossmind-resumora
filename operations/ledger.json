@@ -2345,5 +2345,24 @@
     },
     "spend": 0,
     "adsStatus": "PAUSED"
+  },
+  "earnNowPivot20261227": {
+    "recordedAt": "2026-12-27T16:45:00Z",
+    "verdict": "Owner paused the paid-ads/20% activation pursuit and directed a pivot to the best zero-budget earn-now strategy. net20 guardrail stays ON as the permanent profit guardrail (ads remain PAUSED, $0). New playbook written in docs/growth-activation-strategy-2026-12-27.md: P0 money-path proof (owner test purchase), P1 direct selling (network outreach, job-seeker communities, university career centers, Product Hunt launch), P2 conversion hardening (next session, 10-file cap reached), P3 compounding (SEO, referral, reviews). Honest KPIs: 1-3 subs in 7 days via warm outreach, 5-10 subs / $50-150 MRR in 30 days.",
+    "deployProgressAtRecord": {
+      "run52132717211": "Test passed, frontend built, HOSTING DEPLOYED, functions batch in progress",
+      "run52133376776": "pending behind 52132717211 (FB link fix)",
+      "firstPassPastFailurePoint": true
+    },
+    "adsState": "PAUSED, 0 spend, activation pursuit paused",
+    "ownerChecklist": [
+      "test purchase on live checkout (own card, refundable)",
+      "send 20 personal outreach messages/day (drafts ready on request)",
+      "publish Product Hunt launch",
+      "post daily in 2-3 job-seeker communities",
+      "provide VITE_GA_MEASUREMENT_ID",
+      "approve Phase-2 site copy changes next session",
+      "AdSense: disable Auto Ads -> Request review"
+    ]
   }
 }

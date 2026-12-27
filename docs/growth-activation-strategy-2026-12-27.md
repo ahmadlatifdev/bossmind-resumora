@@ -1,63 +1,62 @@
 # Resumora.net — Income Activation Strategy (Modern Growth Playbook)
 
-**Created:** 2026-12-27
-**North star:** First paid subscriber, then $100 MRR within 60 days.
+**Created:** 2026-12-27 · **Revised:** 2026-12-27 (owner pivot — see §1)
+**North star:** First paid subscriber in ≤ 7 days, then $100 MRR within 60 days.
 **Guardrails (non-negotiable):** No paid spend without owner approval. Paid ads stay PAUSED until approved. EU DSA applies to EU targeting. Stripe LIVE code/prices, firestore.rules, legal pages, and secrets are never touched by the assistant. LinkedIn dropped forever.
 
-## Phase 0 — Unblock the pipeline (today, DONE)
+## §1 — PIVOT (2026-12-27): paid-ads activation PAUSED
 
-1. ✅ **Fixed CI deploy blocker:** `functions/index.js` + `functions/resumeIngest.js` both called bare `initializeApp()` → second load threw "default Firebase app already exists" → `deploy-prod` failed at functions batch 1/44 (non-retryable). Now guarded with `getApps().length`; functions suite **246 pass**.
-2. ✅ **Pushed fix** (`40d4b81`) → auto-triggered `deploy-prod` run `52132717211` (hosting + functions via Workload Identity Federation).
-3. ✅ **Confirmed deploy safety:** CI builds from the committed repo (the uncommitted local Auto Ads script is NOT shipped; live site stays at 0 ad code).
+Per owner decision, the paid-ads activation pursuit is **PAUSED**. The `net20` guardrail stays ON as the permanent profit guardrail (it is correct and will govern scaling once revenue exists), but the pre-sales `owner_funded` + Meta App Review path is deferred. New priority: **earn income NOW with zero ad spend.**
 
-## Phase 1 — Trust & conversion (hours, needs owner approvals)
+## §2 — "EARN NOW" playbook (best recommended for zero-budget SaaS)
 
-| #   | Action                                                                                                                      | Owner                          | Why                                                                   |
-| --- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | --------------------------------------------------------------------- |
-| 1   | Fix Facebook link: `social.js:22`, `SiteFooter.tsx:29`, JSON-LD → `facebook.com/people/Resumora/61581318818344/` + redeploy | Approve (assistant does it)    | Vanity `facebook.com/resumora` is login-walled publicly — leaks trust |
-| 2   | End-to-end Stripe checkout test (test mode)                                                                                 | Owner approves test            | Never verified a real purchase path                                   |
-| 3   | Add GA4: set `VITE_GA_MEASUREMENT_ID` GitHub secret (already wired in CI)                                                   | Owner provides ID              | Zero visibility into traffic/conversion today                         |
-| 4   | Trust signals on pricing: refund policy snippet + "Secure Stripe checkout" (copy only, no Stripe code)                      | Assistant (no approval needed) | Removes last-friction objections                                      |
+Ranked by time-to-first-dollar:
 
-## Phase 2 — Organic acquisition engine (days 1–14, zero spend)
+### P0 — Make the money path bulletproof (hours)
 
-The modern zero-budget growth stack for a resume SaaS in 2026:
+1. ✅ CI deploys unblocked (`40d4b81`) — functions + hosting deploying (runs `52132717211` → `52133376776`).
+2. ⚠️ **Owner: one real checkout test purchase** (own card, ~$29 Basic) — the only proof the money path works. Refundable, so net cost $0.
+3. ⚠️ Owner: confirm plan-edit enforcement live after deploy (1/2/3 free edits).
 
-1. **Programmatic SEO (highest ROI):** publish EN/FR/ES job-title landing pages ("ATS Resume for [Role]") targeting long-tail transactional keywords; interlink to `/pricing`. Start with 10 roles × 3 languages.
-2. **Schema.org:** `SoftwareApplication` + `offers` + `aggregateRating` JSON-LD for Google rich results (after owner resolves the uncommitted `index.html` Auto Ads script — deploying must not ship ad code).
-3. **Social engine (daily, organic):** rotate EN/FR/ES `LAUNCH20` copy on FB + IG; TikTok: 3 short verticals/week from existing `public/social-ready/*.mp4` clips; engage 3–5 job-seeker posts/day.
-4. **Lead magnet:** free ATS-score checker → email capture → 3-email nurture → pricing (needs an email provider key from owner; code lives in `functions/`).
-5. **Community channels:** helpful (non-salesy) answers on Reddit r/resumes, Quora, Hacker News — no link spam.
-6. **Directory listings:** add resumora.net to resume-builder/ATS-tool directories for backlinks + direct traffic.
+### P1 — Direct selling (days 1–3, owner executes with drafted assets)
 
-## Phase 3 — Paid acceleration (post-owner-approval only)
+The fastest income for a resume tool is warm direct outreach, not ads:
 
-1. **Meta:** App `2667063943813628` must leave Development mode (App Review) → then capped test: **$5/day, 7 days**, US/CA/UK/AU only (EU DSA blocks FR/ES targeting), kill rule: pause if CAC > $40.
-2. **Google Search Ads:** only after AdSense review is requested and page-level ads are stable; start $5/day on "resume builder" intent keywords.
-3. **Retargeting:** Pixel `1226961459895853` warm-audience campaign after first 1k visits.
+1. **Personal network blast:** 20 contacts/day — friends, ex-colleagues, career changers. Personal note + `LAUNCH20` link. Expect 3–5% conversion → 1 sale in week one.
+2. **Job-seeker communities (daily, helpful-first):** Reddit r/resumes, Facebook job groups, Telegram/WhatsApp job groups. Give free resume advice; drop the `pricing?utm_source=community` link only when asked or in your own post.
+3. **University career centers:** 10 email template (draft for owner) — offer free demo + discount code for students.
+4. **Product Hunt launch:** prep tagline, first comment, 3 screenshots (owner publishes with their account). Classic 24–48h traffic spike for SaaS tools.
 
-## Phase 4 — Retention & compounding (weeks 3+)
+### P2 — Conversion hardening (next session — site code, 10-file cap reached today)
 
-1. Post-purchase email: welcome → ATS tips → referral offer.
-2. Referral: "give 20%, get 20%" (code-level only; no Stripe config changes).
-3. Reviews: Trustpilot/G2 seeding from real customers only (never fabricate).
+1. Pricing trust copy: refund note, "Secure Stripe checkout", ATS-optimization guarantee language (copy only).
+2. Sticky pricing CTA + FAQ objection answers above the fold.
+3. GA4 (`VITE_GA_MEASUREMENT_ID` — owner provides) to measure everything.
+4. Testimonial slots (fill after first 3 real customers — never fabricated).
 
-## KPIs (honest targets)
+### P3 — Compounding (weeks 2–4)
 
-| Metric               | Now | 14 days | 60 days           |
-| -------------------- | --- | ------- | ----------------- |
-| Organic sessions/day | ~0  | 20–50   | 150+              |
-| Paid subscribers     | 0   | 1–3     | 10–15 ($100+ MRR) |
-| CAC (paid only)      | —   | —       | ≤ $40             |
+1. Programmatic SEO (EN/FR/ES job-title pages) — slow burn, wins months 2–6.
+2. Referral: "give 20%, get 20%" (code-level only).
+3. Reviews: Trustpilot/G2 from real customers only.
+4. Revisit paid ads via `owner_funded` only after checkout + tracking are proven (see §1).
 
-**Realistic timeline:** first sale in 1–3 weeks via organic/pricing-SEO **if** Phase 1 + 2 execute this week. Paid ads compress this to days — but require the Meta App Review + owner spend approval.
+## §3 — KPIs (honest targets)
 
-## Owner approval checklist (blocking items)
+| Metric           | Now     | 7 days                     | 30 days            |
+| ---------------- | ------- | -------------------------- | ------------------ |
+| Paid subscribers | 0       | 1–3 (direct outreach)      | 5–10 ($50–150 MRR) |
+| Checkout test    | pending | ✅ done                    | —                  |
+| Traffic          | ~0      | 20–50/day (community + PH) | 100+/day           |
 
-- [ ] Fix Facebook link + redeploy (assistant executes on approval)
-- [ ] Provide `VITE_GA_MEASUREMENT_ID` (GA4)
-- [ ] AdSense: disable Auto Ads → wait → "Request review"
-- [ ] Meta App Review → make app Live
-- [ ] Approve $5/day × 7-day capped paid test (after Meta Live)
-- [ ] Email provider API key (lead-magnet funnel)
-- [ ] Resolve uncommitted `index.html` Auto Ads script (keep live site ad-free)
+**Realistic:** first sale within 7 days via warm outreach if the owner sends the daily batches. SEO compounds afterward. Ads re-enter only after the money path is proven.
+
+## §4 — Owner checklist (priority order)
+
+- [ ] 1. Test purchase on the live checkout (own card, refundable)
+- [ ] 2. Send 20 personal outreach messages/day (drafts ready on request)
+- [ ] 3. Publish Product Hunt launch (assets ready on request)
+- [ ] 4. Post daily in 2–3 job-seeker communities (helpful-first)
+- [ ] 5. Provide `VITE_GA_MEASUREMENT_ID`
+- [ ] 6. Approve Phase-2 site copy changes (next session)
+- [ ] 7. AdSense: disable Auto Ads → wait → Request review (background revenue)

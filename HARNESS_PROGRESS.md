@@ -448,3 +448,10 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - Zero spend occurred. Deploys: run `52132717211` (functions fix) in progress; run `52133376776` (FB link fix) queued behind it.
 - Social visibility re-confirmed publicly: IG 36 posts/22 followers, TikTok "Resumora Gets You Hired" 1 video, FB page 2 followers/6 talking; website JSON-LD = IG/FB/TikTok only.
 - Ledger entry `paidAdsActivationAttempt20261227` added.
+
+## 2026-12-27 - PIVOT: paid-ads pursuit paused; earn-now playbook applied
+
+- Owner paused the paid-ads/20% activation pursuit. `net20` stays as the permanent guardrail; ads remain PAUSED, $0.
+- Rewrote `docs/growth-activation-strategy-2026-12-27.md` with the zero-budget earn-now playbook: P0 money-path proof (owner test purchase), P1 direct selling (network outreach 20/day, job-seeker communities, university career centers, Product Hunt launch), P2 conversion hardening (next session — 10-file cap reached), P3 compounding (SEO/referral/reviews). KPIs: 1–3 subs in 7 days, 5–10 subs / $50–150 MRR in 30 days.
+- Deploy progress: run `52132717211` — Test ✓, frontend built ✓, **hosting deployed ✓**, functions batch in progress (first pass beyond the old double-init failure). Run `52133376776` (FB link fix) queued behind it.
+- Ledger entry `earnNowPivot20261227` added.
