@@ -2516,5 +2516,29 @@
     ],
     "tests": "272 pass, 0 fail; frontend build pass",
     "runbookNote": "RUNBOOK update deferred to live-verification follow-up (10-file phase cap)"
+  },
+  "accountPlanProcesses20261227": {
+    "recordedAt": "2026-12-27T21:00:00Z",
+    "verdict": "Activated the full plan process across My Account + product. Luxury PDF endpoint hardened: rate limit 20/min (429 RATE_LIMITED), non-PII audit rows to admin_audit (action luxury_pdf_download, uid-tag/asset/status only), plus the streaming + whitelist + 403 LUXURY_TEMPLATE_UPGRADE_REQUIRED from b0f9261. AccountPage: plan card now shows one-time purchase note, remaining edits (lifetime editsUsed), remaining downloads (lifetime downloadsUsed), luxury access (display-only - enforcement server-side); Luxury PDFs section fully localized EN/FR/ES (title, lead, asset names via account.luxuryAsset.*); invoices section carries a localized Stripe receipts note; Cancel Plan / Request Refund / Refund history keep existing server-verified flows (no dead buttons - one-time purchase note explains no subscription). Pricing copy already plan-correct (edits 1/2/3, downloads 3/5/inf, luxury + guides Pro/Business). Studio gates (403 EDIT_LIMIT_REACHED / DOWNLOAD_LIMIT_REACHED / LUXURY_TEMPLATE_UPGRADE_REQUIRED) unchanged and server-enforced. Tests: 273 pass, 0 fail (+locale-key coverage EN/FR/ES); build pass. Live: /api/resume/parse already returns 401 AUTH_REQUIRED (hardened pipeline live); homepage 200.",
+    "endpointMap": {
+      "/api/resume/parse": "parseResumeUpload - 401 AUTH_REQUIRED, 403 EDIT_LIMIT_REACHED, 422 NOT_A_RESUME/SCANNED_PDF_OCR_NEEDED/ENCRYPTED_PDF/FILE_TOO_LARGE/CORRUPT_OR_EMPTY",
+      "/api/resume/pdf": "generateResumePDF - 401, 403 DOWNLOAD_LIMIT_REACHED, 403 LUXURY_TEMPLATE_UPGRADE_REQUIRED, 422 EMPTY_DRAFT",
+      "/api/luxury-pdf-url": "getLuxuryPdfUrl - 401, 403 LUXURY_TEMPLATE_UPGRADE_REQUIRED, 400 INVALID_FILE_NAME, 404 PDF_NOT_FOUND, 429 RATE_LIMITED (streams PDF; GCS primary + bundled fallback)"
+    },
+    "files": [
+      "src/pages/AccountPage.tsx",
+      "src/lib/luxuryPdf.js",
+      "functions/index.js",
+      "locales/en.json",
+      "locales/fr.json",
+      "locales/es.json",
+      "functions/tests/resumeIntake.test.js",
+      "docs/RUNBOOK.md"
+    ],
+    "tests": "273 pass, 0 fail; frontend build pass",
+    "liveVerified": {
+      "parseEndpoint": "401 AUTH_REQUIRED (new pipeline live)",
+      "homepage": 200
+    }
   }
 }

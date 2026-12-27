@@ -803,5 +803,16 @@
   "studio.featDownloads": "{n} downloads",
   "studio.featEdits": "{n} free edits",
   "studio.featLuxury": "Luxury PDF templates",
-  "studio.featGuides": "Career guides"
+  "studio.featGuides": "Career guides",
+  "account.oneTime": "One-time purchase — no subscription to cancel.",
+  "account.remainingEdits": "Remaining free edits: {n}",
+  "account.remainingDownloads": "Remaining downloads: {n}",
+  "account.luxuryAccessYes": "Luxury PDFs included",
+  "account.luxuryAccessNo": "Luxury PDFs not included (Pro/Business)",
+  "account.luxuryPdfsTitle": "Luxury PDFs",
+  "account.luxuryPdfsLead": "Download your premium branded templates and career guides.",
+  "account.luxuryAsset.resumeTemplates": "Luxury Resume Templates",
+  "account.luxuryAsset.coverLetterGuide": "Luxury Cover Letter Guide",
+  "account.luxuryAsset.careerGuide": "Luxury Career Guide",
+  "account.invoicesNote": "Receipts are emailed by Stripe after each payment. Contact support if you need a receipt resent."
 }

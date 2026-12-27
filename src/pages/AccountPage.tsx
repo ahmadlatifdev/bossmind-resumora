@@ -7,7 +7,8 @@ import { getRefundPreview, processClientRefund, listRefundHistory } from '../lib
 import { readSelectedPlan, getPlanById, localize, getTierLimits } from '../lib/plans.js';
 import { requestEmailVerification } from '../lib/authActions';
 import { fetchLuxuryPdf, LUXURY_PDFS } from '../lib/luxuryPdf.js';
-import { auth } from '../lib/firebase';
+import { auth, db } from '../lib/firebase';
+import { doc, getDoc } from 'firebase/firestore';
 import { useUserJourney } from '../lib/useUserJourney';
 import './account.css';
 
@@ -142,6 +143,10 @@ export default function AccountPage() {
   const [refunds, setRefunds] = useState([]);
   const [verificationBusy, setVerificationBusy] = useState(false);
   const [emailVerified, setEmailVerified] = useState(user?.emailVerified ?? true);
+  const [counters, setCounters] = useState<{ editsUsed: number; downloadsUsed: number }>({
+    editsUsed: 0,
+    downloadsUsed: 0,
+  });
   const plan = getPlanById(planId) || getPlanById(readSelectedPlan()) || getPlanById('basic');
 
   const hasActivePaidPlan =
@@ -169,6 +174,28 @@ export default function AccountPage() {
     });
     return unsubscribe;
   }, []);
+
+  // Read the lifetime plan counters (display only — enforcement stays server-side).
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const snap = await getDoc(doc(db, 'users', user.uid));
+        if (cancelled || !snap.exists()) return;
+        const data = snap.data() || {};
+        setCounters({
+          editsUsed: Number(data.editsUsed || 0),
+          downloadsUsed: Number(data.downloadsUsed || 0),
+        });
+      } catch {
+        /* keep zeros */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   async function openCancelModal() {
     setModalOpen(true);
@@ -416,6 +443,29 @@ export default function AccountPage() {
             ? t(lang, 'account.planStatusActive')
             : t(lang, 'account.planStatusInactive')}
         </p>
+        {subscriptionActive ? (
+          <>
+            <p className="muted">{t(lang, 'account.oneTime')}</p>
+            <p className="muted">
+              {tFormat(lang, 'account.remainingEdits', {
+                n: Math.max(0, tierLimits.editsLimit - counters.editsUsed),
+              })}
+            </p>
+            <p className="muted">
+              {tFormat(lang, 'account.remainingDownloads', {
+                n:
+                  tierLimits.maxDownloads === Infinity
+                    ? t(lang, 'studio.unlimited')
+                    : Math.max(0, tierLimits.maxDownloads - counters.downloadsUsed),
+              })}
+            </p>
+            <p className="muted">
+              {tierLimits.hasLuxuryPdfs
+                ? t(lang, 'account.luxuryAccessYes')
+                : t(lang, 'account.luxuryAccessNo')}
+            </p>
+          </>
+        ) : null}
         <button type="button" className="btn-cancel-plan" onClick={openCancelModal}>
           {t(lang, 'cancel.button')}
         </button>
@@ -433,8 +483,8 @@ export default function AccountPage() {
 
       {hasLuxuryPdfs ? (
         <section className="account-card">
-          <h2>Luxury PDFs</h2>
-          <p className="muted">Download your premium branded templates and career guides.</p>
+          <h2>{t(lang, 'account.luxuryPdfsTitle')}</h2>
+          <p className="muted">{t(lang, 'account.luxuryPdfsLead')}</p>
           <div className="luxury-pdf-list" style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
             {LUXURY_PDFS.map((item) => (
               <button
@@ -453,7 +503,9 @@ export default function AccountPage() {
                   padding: '10px 18px',
                 }}
               >
-                {item.label}
+                {t(lang, `account.luxuryAsset.${item.key}`) !== `account.luxuryAsset.${item.key}`
+                  ? t(lang, `account.luxuryAsset.${item.key}`)
+                  : item.label}
               </button>
             ))}
           </div>
@@ -463,6 +515,7 @@ export default function AccountPage() {
       <section className="account-card">
         <h2>{t(lang, 'account.tabInvoices')}</h2>
         <p className="muted">{t(lang, 'account.invoicesHint')}</p>
+        <p className="muted">{t(lang, 'account.invoicesNote')}</p>
       </section>
 
       <section className="account-card">

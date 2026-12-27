@@ -708,14 +708,38 @@ exports.getLuxuryPdfUrl = onRequest(
       res.status(405).json({ error: 'Method not allowed' });
       return;
     }
+    // Abuse guard for premium asset streaming.
+    if (!rateLimit('luxury', req, { max: 20, windowMs: 60_000 })) {
+      res
+        .status(429)
+        .json({ error: 'Too many requests. Please wait a minute.', code: 'RATE_LIMITED' });
+      return;
+    }
     try {
       const decoded = await verifyIdToken(req);
       if (!decoded) {
         res.status(401).json({ error: 'Authentication required', code: 'AUTH_REQUIRED' });
         return;
       }
+      const uidTag = String(decoded.uid || '').slice(0, 8) + '*';
+      const audit = (status, asset) => {
+        try {
+          db.collection('admin_audit')
+            .add({
+              at: new Date().toISOString(),
+              action: 'luxury_pdf_download',
+              uid: uidTag,
+              asset,
+              status,
+            })
+            .catch(() => {});
+        } catch {
+          /* ignore */
+        }
+      };
       const hasPdfs = await hasLuxuryPdfAccess(decoded.uid);
       if (!hasPdfs) {
+        audit('denied_plan', '');
         res.status(403).json({
           error: 'Pro or Business plan required for Luxury PDFs',
           code: 'LUXURY_TEMPLATE_UPGRADE_REQUIRED',
@@ -726,6 +750,7 @@ exports.getLuxuryPdfUrl = onRequest(
       const fileName = String(body.fileName || body.file || '').trim();
       const v = validateLuxuryAsset(fileName);
       if (!v.ok) {
+        audit('invalid_name', '');
         res.status(400).json({ error: v.error, code: 'INVALID_FILE_NAME' });
         return;
       }
@@ -737,6 +762,7 @@ exports.getLuxuryPdfUrl = onRequest(
       try {
         const [exists] = await file.exists();
         if (exists) {
+          audit('ok_storage', fileName);
           res.set('Content-Type', 'application/pdf');
           res.set('Content-Disposition', `attachment; filename="${fileName}"`);
           file.createReadStream().pipe(res);
@@ -749,12 +775,14 @@ exports.getLuxuryPdfUrl = onRequest(
 
       const bundled = path.join(__dirname, 'assets', 'luxury-pdfs', fileName);
       if (fs.existsSync(bundled)) {
+        audit('ok_bundled', fileName);
         res.set('Content-Type', 'application/pdf');
         res.set('Content-Disposition', `attachment; filename="${fileName}"`);
         res.status(200).send(fs.readFileSync(bundled));
         return;
       }
 
+      audit('not_found', fileName);
       res
         .status(404)
         .json({ error: 'PDF not found in storage', objectPath, code: 'PDF_NOT_FOUND' });

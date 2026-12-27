@@ -655,5 +655,16 @@
   "studio.featDownloads": "{n} descargas",
   "studio.featEdits": "{n} ediciones gratuitas",
   "studio.featLuxury": "Plantillas PDF premium",
-  "studio.featGuides": "Guías de carrera"
+  "studio.featGuides": "Guías de carrera",
+  "account.oneTime": "Compra única — sin suscripción que cancelar.",
+  "account.remainingEdits": "Ediciones gratuitas restantes: {n}",
+  "account.remainingDownloads": "Descargas restantes: {n}",
+  "account.luxuryAccessYes": "PDF premium incluidos",
+  "account.luxuryAccessNo": "PDF premium no incluidos (Pro/Business)",
+  "account.luxuryPdfsTitle": "PDF premium",
+  "account.luxuryPdfsLead": "Descargue sus plantillas premium y guías de carrera.",
+  "account.luxuryAsset.resumeTemplates": "Plantillas de CV premium",
+  "account.luxuryAsset.coverLetterGuide": "Guía de carta de presentación premium",
+  "account.luxuryAsset.careerGuide": "Guía de carrera premium",
+  "account.invoicesNote": "Stripe envía los recibos por correo tras cada pago. Contacte a soporte si necesita reenviar un recibo."
 }

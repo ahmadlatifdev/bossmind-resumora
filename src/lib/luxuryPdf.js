@@ -5,9 +5,17 @@
 import { auth } from './firebase';
 
 export const LUXURY_PDFS = Object.freeze([
-  { fileName: 'luxury-resume-templates.pdf', label: 'Luxury Resume Templates' },
-  { fileName: 'luxury-cover-letter-guide.pdf', label: 'Luxury Cover Letter Guide' },
-  { fileName: 'luxury-career-guide.pdf', label: 'Luxury Career Guide' },
+  {
+    key: 'resumeTemplates',
+    fileName: 'luxury-resume-templates.pdf',
+    label: 'Luxury Resume Templates',
+  },
+  {
+    key: 'coverLetterGuide',
+    fileName: 'luxury-cover-letter-guide.pdf',
+    label: 'Luxury Cover Letter Guide',
+  },
+  { key: 'careerGuide', fileName: 'luxury-career-guide.pdf', label: 'Luxury Career Guide' },
 ]);
 
 /** POST the asset name; returns the raw fetch Response (PDF bytes on success). */

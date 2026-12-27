@@ -655,5 +655,16 @@
   "studio.featDownloads": "{n} téléchargements",
   "studio.featEdits": "{n} modifications gratuites",
   "studio.featLuxury": "Modèles PDF premium",
-  "studio.featGuides": "Guides carrière"
+  "studio.featGuides": "Guides carrière",
+  "account.oneTime": "Achat unique — aucun abonnement à annuler.",
+  "account.remainingEdits": "Modifications gratuites restantes : {n}",
+  "account.remainingDownloads": "Téléchargements restants : {n}",
+  "account.luxuryAccessYes": "PDF premium inclus",
+  "account.luxuryAccessNo": "PDF premium non inclus (Pro/Business)",
+  "account.luxuryPdfsTitle": "PDF premium",
+  "account.luxuryPdfsLead": "Téléchargez vos modèles premium et guides carrière.",
+  "account.luxuryAsset.resumeTemplates": "Modèles de CV premium",
+  "account.luxuryAsset.coverLetterGuide": "Guide de lettre de motivation premium",
+  "account.luxuryAsset.careerGuide": "Guide carrière premium",
+  "account.invoicesNote": "Les reçus sont envoyés par e-mail par Stripe après chaque paiement. Contactez le support pour un nouvel envoi."
 }

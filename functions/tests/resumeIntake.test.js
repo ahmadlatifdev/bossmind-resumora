@@ -506,6 +506,35 @@ test('luxury entitlement: Pro/Business allowed, Basic blocked (upgrade path)', (
   assert.equal(planSummary('advanced', 0).capabilities.luxuryPdfs, true);
 });
 
+// ---------------------------------------------------------------- localization coverage
+
+test('account plan-process localization keys exist in EN/FR/ES', () => {
+  const REQUIRED = [
+    'account.oneTime',
+    'account.remainingEdits',
+    'account.remainingDownloads',
+    'account.luxuryAccessYes',
+    'account.luxuryAccessNo',
+    'account.luxuryPdfsTitle',
+    'account.luxuryPdfsLead',
+    'account.luxuryAsset.resumeTemplates',
+    'account.luxuryAsset.coverLetterGuide',
+    'account.luxuryAsset.careerGuide',
+    'account.invoicesNote',
+    'studio.editLimitReached',
+    'studio.downloadLimitReached',
+    'studio.luxuryUpgradeRequired',
+    'studio.notAResume',
+    'studio.scannedPdfOcr',
+  ];
+  for (const lang of ['en', 'fr', 'es']) {
+    const dict = require(`../../locales/${lang}.json`);
+    for (const key of REQUIRED) {
+      assert.ok(dict[key] && String(dict[key]).trim().length > 0, `${lang}: missing ${key}`);
+    }
+  }
+});
+
 // ---------------------------------------------------------------- real-file regression
 
 test('glued single-line resume text still populates all four core sections', () => {
