@@ -15,12 +15,12 @@ const { onRequest } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
 const { z } = require('zod');
 const { rateLimit } = require('./lib/rateLimit');
-const { initializeApp } = require('firebase-admin/app');
+const { initializeApp, getApps } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { evaluateEditAllowance, canonicalPlanId } = require('./lib/editAllowance');
 
-initializeApp();
+if (!getApps().length) initializeApp();
 const db = getFirestore();
 try {
   db.settings({ ignoreUndefinedProperties: true });

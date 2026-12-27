@@ -7,13 +7,13 @@ const path = require('path');
 const { onRequest } = require('firebase-functions/v2/https');
 const { onObjectFinalized } = require('firebase-functions/v2/storage');
 const { defineSecret } = require('firebase-functions/params');
-const { initializeApp } = require('firebase-admin/app');
+const { initializeApp, getApps } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
 const { getStorage } = require('firebase-admin/storage');
 const { rateLimit } = require('./lib/rateLimit');
 const { verifyAppCheck } = require('./lib/appCheck');
 
-initializeApp();
+if (!getApps().length) initializeApp();
 const db = getFirestore();
 try {
   db.settings({ ignoreUndefinedProperties: true });
