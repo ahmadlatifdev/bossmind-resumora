@@ -19,6 +19,9 @@ import AccountPage from './pages/AccountPage';
 import InterviewSeriesPage from './pages/InterviewSeriesPage';
 import BlogPage from './pages/BlogPage';
 import BlogPostPage from './pages/BlogPostPage';
+import AboutPage from './pages/AboutPage';
+import FaqPage from './pages/FaqPage';
+import ContactPage from './pages/ContactPage';
 import PrivacyPolicy from './pages/PrivacyPolicy';
 import TermsOfService from './pages/TermsOfService';
 import CookiePolicy from './pages/CookiePolicy';
@@ -302,6 +305,15 @@ function AppRoutes() {
           <Route path="/terms" element={<TermsOfService />} />
           <Route path="/cookie-policy" element={<CookiePolicy />} />
           <Route path="/refund-policy" element={<RefundPolicy />} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/faq" element={<FaqPage />} />
+          <Route path="/contact" element={<ContactPage />} />
+          <Route path="/fr/about" element={<AboutPage />} />
+          <Route path="/es/about" element={<AboutPage />} />
+          <Route path="/fr/faq" element={<FaqPage />} />
+          <Route path="/es/faq" element={<FaqPage />} />
+          <Route path="/fr/contact" element={<ContactPage />} />
+          <Route path="/es/contact" element={<ContactPage />} />
           <Route path="/fr/privacy" element={<PrivacyPolicy />} />
           <Route path="/es/privacy" element={<PrivacyPolicy />} />
           <Route path="/fr/terms" element={<TermsOfService />} />
