@@ -30,7 +30,7 @@ const { initializeApp, getApps } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { evaluateEditAllowance, canonicalPlanId, editConsumption } = require('./lib/editAllowance');
-const { planSummary } = require('./lib/resumePlans');
+const { planSummary, getPlanCapabilities } = require('./lib/resumePlans');
 const {
   buildResumePdf,
   buildResumeTwoPage,
@@ -181,6 +181,15 @@ function extractJson(text) {
 }
 
 const strArr = () => z.array(z.string().catch('')).catch([]);
+const jobMatchSchema = z.object({
+  responsibilities: strArr(),
+  requirements: strArr(),
+  keywords: strArr(),
+  matchedSkills: strArr(),
+  missingSkills: strArr(),
+  alignmentScore: z.number().catch(0),
+  tailoredSummary: z.string().catch(''),
+});
 const resumeSchema = z.object({
   name: z.string().catch(''),
   email: z.string().catch(''),
@@ -905,5 +914,140 @@ exports.generateLuxuryPdf = onRequest(
     res.set('Content-Type', 'application/pdf');
     res.set('Content-Disposition', `attachment; filename="${fileName}"`);
     res.status(200).send(pdfBuffer);
+  }
+);
+
+// ---------------------------------------------------------------- Job Application Assistant (Pro/Business)
+
+/**
+ * analyzeJobMatch - analyzes a target job description against the client saved
+ * resume. Pro/Business only (403 PRO_PLAN_REQUIRED for Basic). No credit
+ * consumption. AI structured output validated against the source; deterministic
+ * keyword-overlap fallback on AI failure. Never invents qualifications.
+ */
+exports.analyzeJobMatch = onRequest(
+  {
+    region: 'us-central1',
+    cors: false,
+    timeoutSeconds: 60,
+    memory: '512MiB',
+    secrets: [geminiApiKey],
+  },
+  async (req, res) => {
+    cors(res, req);
+    if (req.method === 'OPTIONS') {
+      res.status(204).send('');
+      return;
+    }
+    if (req.method !== 'POST') {
+      res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+    if (!rateLimit('jobmatch', req, { max: 10, windowMs: 60_000 })) {
+      sendError(res, 429, 'RATE_LIMITED', 'Too many requests. Please wait a minute and try again.');
+      return;
+    }
+    const decoded = await verifyIdToken(req);
+    if (!decoded) {
+      sendError(res, 401, 'AUTH_REQUIRED', 'Authentication required. Please sign in.');
+      return;
+    }
+    const planId = (await getPlanId(decoded.uid)) || 'basic';
+    const caps = getPlanCapabilities(planId);
+    if (!caps.jobAssistant) {
+      sendError(
+        res,
+        403,
+        'PRO_PLAN_REQUIRED',
+        'The Job Application Assistant is included in Pro and Business plans. Upgrade to unlock it.',
+        { plan: caps.label, nextPlan: 'Pro' }
+      );
+      return;
+    }
+    const body = parseBody(req);
+    const jobDescription = String(body.jobDescription || '').trim();
+    if (jobDescription.length < 40) {
+      sendError(
+        res,
+        400,
+        'JOB_DESCRIPTION_REQUIRED',
+        'Please paste the job description (at least a few sentences) to analyze.'
+      );
+      return;
+    }
+    const lang = ['en', 'fr', 'es'].includes(String(body.lang)) ? String(body.lang) : 'en';
+
+    let draft = {};
+    try {
+      const snap = await db
+        .collection('users')
+        .doc(String(decoded.uid))
+        .collection('resumeDrafts')
+        .doc('latest')
+        .get();
+      if (snap.exists) draft = (snap.data() || {}).parsed || {};
+    } catch {
+      /* fallback matching still works from the JD alone */
+    }
+    const draftText = JSON.stringify({
+      summary: draft.summary || '',
+      skills: draft.skills || [],
+      experience: draft.experience || [],
+      education: draft.education || [],
+    });
+
+    let result = null;
+    let source = 'ai';
+    try {
+      const answer = await askGemini(intake.buildJobPrompt(jobDescription, draftText, lang));
+      const json = extractJson(answer);
+      if (json && typeof json === 'object') {
+        const parsed = jobMatchSchema.parse(json);
+        if ((parsed.keywords || []).length > 0) result = parsed;
+      }
+    } catch (err) {
+      console.warn('[analyzeJobMatch] AI failed, deterministic fallback:', err && err.message);
+    }
+    if (!result) {
+      const fb = intake.jobMatchFallback(jobDescription, draft);
+      result = {
+        responsibilities: [],
+        requirements: [],
+        keywords: fb.keywords,
+        matchedSkills: fb.matchedSkills,
+        missingSkills: fb.missingSkills,
+        alignmentScore: fb.alignmentScore,
+        tailoredSummary: '',
+      };
+      source = 'fallback';
+    }
+
+    writeAudit(decoded.uid, {
+      mime: 'application/json',
+      bytes: jobDescription.length,
+      plan: planId,
+      outcome: 'ok',
+      code: source === 'ai' ? 'JOB_MATCH_OK' : 'JOB_MATCH_FALLBACK',
+      found: [],
+      missing: [],
+    });
+
+    res.status(200).json({
+      ok: true,
+      code: 'OK',
+      source,
+      lang,
+      job: {
+        responsibilities: result.responsibilities || [],
+        requirements: result.requirements || [],
+        keywords: result.keywords || [],
+      },
+      match: {
+        matchedSkills: result.matchedSkills || [],
+        missingSkills: result.missingSkills || [],
+        alignmentScore: Math.max(0, Math.min(100, Number(result.alignmentScore) || 0)),
+      },
+      tailoredSummary: result.tailoredSummary || '',
+    });
   }
 );

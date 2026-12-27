@@ -673,5 +673,18 @@
   "account.luxury.jobDescription": "Description du poste (facultatif)",
   "account.luxury.targetRole": "Poste cible",
   "account.luxury.generate": "Générer le PDF",
-  "account.noResumeDraft": "Téléversez d’abord un CV dans le Studio — vos documents premium seront ensuite personnalisés."
+  "account.noResumeDraft": "Téléversez d’abord un CV dans le Studio — vos documents premium seront ensuite personnalisés.",
+  "account.job.title": "Assistant candidature",
+  "account.job.restricted": "Inclus dans les plans Pro et Business. Passez au niveau supérieur pour analyser les offres et personnaliser votre candidature.",
+  "account.job.placeholder": "Collez ici la description complète du poste (responsabilités, exigences, qualifications)…",
+  "account.job.analyze": "Comparer mon CV à cette offre",
+  "account.job.analyzing": "Analyse en cours…",
+  "account.job.alignment": "Correspondance par mots-clés : {score} %",
+  "account.job.matched": "Mots-clés correspondants",
+  "account.job.missing": "Exigences absentes à mettre en avant ou à développer",
+  "account.job.tailoredSummary": "Résumé professionnel personnalisé",
+  "account.job.responsibilities": "Responsabilités clés de l’offre",
+  "account.job.requirements": "Exigences de l’employeur",
+  "account.job.failed": "L’analyse de l’offre a échoué. Veuillez réessayer.",
+  "account.job.needResume": "Téléversez d’abord votre CV dans le Studio pour une comparaison personnalisée."
 }

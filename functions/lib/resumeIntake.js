@@ -676,7 +676,75 @@ function assembleFinal(aiJson, deterministic, sourceText) {
   return { parsed, missing, warnings, flags };
 }
 
-// ---------------------------------------------------------------- AI prompt (plan tiers)
+// ---------------------------------------------------------------- job match (Pro feature)
+
+const JD_STOPWORDS = new Set(
+  (
+    'a an the and or but if then else for with without within about above below into onto ' +
+    'we our you your they their this that these those have has had will would should could ' +
+    'must can may might do does did is are was were be been being it its of to in on at by ' +
+    'from as not no nor so than too very just only also such who whom whose which what when ' +
+    'where why how all any both each few more most other some s t able '
+  ).split(/\s+/)
+);
+
+/** Deterministic keyword extraction from a job description (frequency-ranked). */
+function jdKeywords(jdText, limit = 25) {
+  const counts = new Map();
+  for (const raw of String(jdText || '')
+    .toLowerCase()
+    .split(/[^a-zà-ÿ0-9+#./-]+/)) {
+    const word = raw.replace(/[^a-zà-ÿ0-9+#.-]/g, '');
+    if (word.length < 3 || JD_STOPWORDS.has(word)) continue;
+    counts.set(word, (counts.get(word) || 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([w]) => w);
+}
+
+/**
+ * Deterministic fallback match: overlap between JD keywords and the resume.
+ * Honest keyword-overlap heuristic — never presented as an ATS score.
+ */
+function jobMatchFallback(jdText, draft) {
+  const resumeText = JSON.stringify({
+    summary: draft && draft.summary,
+    skills: draft && draft.skills,
+    experience: draft && draft.experience,
+  }).toLowerCase();
+  const kws = jdKeywords(jdText);
+  const matchedSkills = kws.filter((k) => resumeText.includes(k)).slice(0, 15);
+  const missingSkills = kws.filter((k) => !resumeText.includes(k)).slice(0, 15);
+  const alignmentScore = kws.length ? Math.round((matchedSkills.length / kws.length) * 100) : 0;
+  return {
+    keywords: kws.slice(0, 15),
+    matchedSkills,
+    missingSkills,
+    alignmentScore,
+    summary: '',
+  };
+}
+
+/** Gemini prompt for job-match analysis (structure only, never invent). */
+function buildJobPrompt(jdText, draftText, lang) {
+  return (
+    'You are a job-application analyst. Language: ' +
+    (lang || 'en') +
+    ' — preserve the source language. ' +
+    'HARD RULES: never invent qualifications, employers or achievements; base every output ONLY on the ' +
+    'job description and the resume text below. Return ONLY valid JSON with fields: ' +
+    'responsibilities (array), requirements (array), keywords (array of job keywords), ' +
+    'matchedSkills (array of resume skills matching the posting), missingSkills (array of posting ' +
+    'requirements absent from the resume), alignmentScore (integer 0-100, a keyword-overlap estimate), ' +
+    'tailoredSummary (one short professional summary paragraph tailored to THIS posting).' +
+    '\n\nJob description:\n' +
+    String(jdText).slice(0, 6000) +
+    '\n\nResume text:\n' +
+    String(draftText).slice(0, 6000)
+  );
+}
 
 const TIER_INSTRUCTIONS = Object.freeze({
   basic:
@@ -744,4 +812,7 @@ module.exports = {
   normalizeDraftForHash,
   hashString,
   draftUnchanged,
+  jdKeywords,
+  jobMatchFallback,
+  buildJobPrompt,
 };

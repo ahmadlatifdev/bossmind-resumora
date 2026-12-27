@@ -152,6 +152,11 @@ export default function AccountPage() {
     targetRole: '',
   });
   const [luxBusy, setLuxBusy] = useState(false);
+  const [jobDesc, setJobDesc] = useState('');
+  const [jobBusy, setJobBusy] = useState(false);
+  const [jobResult, setJobResult] = useState<any>(null);
+  const [jobError, setJobError] = useState('');
+  const isProOrBusiness = ['balanced', 'professional', 'advanced'].includes(planId);
   const [toast, setToast] = useState(null);
   const [refunds, setRefunds] = useState([]);
   const [verificationBusy, setVerificationBusy] = useState(false);
@@ -376,6 +381,45 @@ export default function AccountPage() {
     } finally {
       setPdfBusy(false);
       setLuxBusy(false);
+    }
+  }
+
+  async function onAnalyzeJob() {
+    if (jobBusy || !jobDesc.trim()) return;
+    setJobBusy(true);
+    setJobError('');
+    setJobResult(null);
+    try {
+      let token = '';
+      try {
+        token = user ? await user.getIdToken(true) : '';
+      } catch {
+        token = '';
+      }
+      const res = await fetch('/api/job-match', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ jobDescription: jobDesc, lang }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const code = data && data.code;
+        if (code === 'PRO_PLAN_REQUIRED') setJobError(t(lang, 'account.job.restricted'));
+        else if (code === 'AUTH_REQUIRED') setJobError(t(lang, 'account.sessionExpired'));
+        else if (code === 'JOB_DESCRIPTION_REQUIRED')
+          setJobError(t(lang, 'account.job.placeholder'));
+        else setJobError((data && data.error) || t(lang, 'account.job.failed'));
+        return;
+      }
+      setJobResult(data);
+    } catch (err) {
+      setJobError(err instanceof Error ? err.message : t(lang, 'account.job.failed'));
+    } finally {
+      setJobBusy(false);
     }
   }
 
@@ -629,6 +673,68 @@ export default function AccountPage() {
           </div>
         </section>
       ) : null}
+
+      <section className="account-card">
+        <h2>{t(lang, 'account.job.title')}</h2>
+        {isProOrBusiness ? (
+          <>
+            <p className="muted">{t(lang, 'account.job.needResume')}</p>
+            <textarea
+              rows={6}
+              value={jobDesc}
+              onChange={(e) => setJobDesc(e.target.value)}
+              placeholder={t(lang, 'account.job.placeholder')}
+              style={{ width: '100%', maxWidth: 640, display: 'block', marginBottom: 10 }}
+            />
+            <button
+              type="button"
+              className="primary"
+              onClick={onAnalyzeJob}
+              disabled={jobBusy || !jobDesc.trim()}
+            >
+              {jobBusy ? t(lang, 'account.job.analyzing') : t(lang, 'account.job.analyze')}
+            </button>
+            {jobError ? <p className="error-text">{jobError}</p> : null}
+            {jobResult ? (
+              <div className="job-match-results" role="status">
+                <p className="muted">
+                  {tFormat(lang, 'account.job.alignment', {
+                    score: jobResult.match && jobResult.match.alignmentScore,
+                  })}
+                </p>
+                <p className="muted">
+                  <strong>{t(lang, 'account.job.matched')}:</strong>{' '}
+                  {(jobResult.match && jobResult.match.matchedSkills.join(', ')) || '—'}
+                </p>
+                <p className="muted">
+                  <strong>{t(lang, 'account.job.missing')}:</strong>{' '}
+                  {(jobResult.match && jobResult.match.missingSkills.join(', ')) || '—'}
+                </p>
+                {jobResult.tailoredSummary ? (
+                  <p className="muted">
+                    <strong>{t(lang, 'account.job.tailoredSummary')}:</strong>{' '}
+                    {jobResult.tailoredSummary}
+                  </p>
+                ) : null}
+                {jobResult.job && jobResult.job.responsibilities.length ? (
+                  <p className="muted">
+                    <strong>{t(lang, 'account.job.responsibilities')}:</strong>{' '}
+                    {jobResult.job.responsibilities.slice(0, 5).join('; ')}
+                  </p>
+                ) : null}
+                {jobResult.job && jobResult.job.requirements.length ? (
+                  <p className="muted">
+                    <strong>{t(lang, 'account.job.requirements')}:</strong>{' '}
+                    {jobResult.job.requirements.slice(0, 5).join('; ')}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </>
+        ) : (
+          <p className="muted">{t(lang, 'account.job.restricted')}</p>
+        )}
+      </section>
 
       <section className="account-card">
         <h2>{t(lang, 'account.tabInvoices')}</h2>

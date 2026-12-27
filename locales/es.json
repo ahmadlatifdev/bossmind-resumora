@@ -673,5 +673,18 @@
   "account.luxury.jobDescription": "Descripción del puesto (opcional)",
   "account.luxury.targetRole": "Puesto objetivo",
   "account.luxury.generate": "Generar PDF",
-  "account.noResumeDraft": "Suba primero un CV en el Estudio — sus documentos premium se personalizarán."
+  "account.noResumeDraft": "Suba primero un CV en el Estudio — sus documentos premium se personalizarán.",
+  "account.job.title": "Asistente de solicitud de empleo",
+  "account.job.restricted": "Incluido en los planes Pro y Business. Actualice para analizar ofertas y personalizar su solicitud.",
+  "account.job.placeholder": "Pegue aquí la descripción completa del puesto (responsabilidades, requisitos, cualificaciones)…",
+  "account.job.analyze": "Comparar mi CV con esta oferta",
+  "account.job.analyzing": "Analizando…",
+  "account.job.alignment": "Alineación por palabras clave: {score}%",
+  "account.job.matched": "Palabras clave coincidentes",
+  "account.job.missing": "Requisitos ausentes para destacar o desarrollar",
+  "account.job.tailoredSummary": "Resumen profesional personalizado",
+  "account.job.responsibilities": "Responsabilidades clave de la oferta",
+  "account.job.requirements": "Requisitos del empleador",
+  "account.job.failed": "El análisis de la oferta falló. Inténtelo de nuevo.",
+  "account.job.needResume": "Suba primero su CV en el Estudio para una comparación personalizada."
 }
