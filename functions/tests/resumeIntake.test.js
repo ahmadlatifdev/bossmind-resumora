@@ -369,3 +369,93 @@ test('edit allowance limits remain Basic 1 / Pro 2 / Business 3 (regression guar
   assert.equal(evaluateEditAllowance('professional', 3).allowed, false);
   assert.equal(evaluateEditAllowance('professional', 2).allowed, true);
 });
+
+// ---------------------------------------------------------------- plan matrix + PDF
+
+test('plan capabilities matrix: downloads 3/5/unlimited, edits 1/2/3, luxury Pro/Business only', () => {
+  const { PLAN_CAPABILITIES } = require('../lib/resumePlans');
+  assert.equal(PLAN_CAPABILITIES.basic.downloads, 3);
+  assert.equal(PLAN_CAPABILITIES.balanced.downloads, 5);
+  assert.equal(PLAN_CAPABILITIES.professional.downloads, Infinity);
+  assert.equal(PLAN_CAPABILITIES.basic.edits, 1);
+  assert.equal(PLAN_CAPABILITIES.balanced.edits, 2);
+  assert.equal(PLAN_CAPABILITIES.professional.edits, 3);
+  assert.equal(PLAN_CAPABILITIES.basic.luxuryPdfs, false);
+  assert.equal(PLAN_CAPABILITIES.balanced.luxuryPdfs, true);
+  assert.equal(PLAN_CAPABILITIES.professional.luxuryPdfs, true);
+  assert.equal(PLAN_CAPABILITIES.basic.careerGuides, false);
+  assert.equal(PLAN_CAPABILITIES.professional.careerGuides, true);
+  assert.equal(PLAN_CAPABILITIES.basic.formatting, 'basic');
+  assert.equal(PLAN_CAPABILITIES.balanced.formatting, 'luxury');
+});
+
+test('evaluateDownloads enforces per-plan limits and upgrade paths', () => {
+  const { evaluateDownloads } = require('../lib/resumePlans');
+  assert.equal(evaluateDownloads('basic', 3).allowed, false);
+  assert.equal(evaluateDownloads('basic', 2).allowed, true);
+  assert.equal(evaluateDownloads('balanced', 5).allowed, false);
+  assert.equal(evaluateDownloads('balanced', 4).allowed, true);
+  assert.equal(evaluateDownloads('professional', 9999).allowed, true, 'Business is unlimited');
+  assert.equal(evaluateDownloads('basic', 3).nextPlan.id, 'balanced');
+  assert.equal(evaluateDownloads('balanced', 5).nextPlan.id, 'professional');
+  assert.equal(evaluateDownloads('professional', 0).nextPlan, null);
+});
+
+test('planSummary returns remaining downloads and entitlements', () => {
+  const { planSummary } = require('../lib/resumePlans');
+  const s = planSummary('balanced', 2);
+  assert.equal(s.label, 'Pro');
+  assert.equal(s.capabilities.downloadsRemaining, 3);
+  assert.equal(s.capabilities.luxuryPdfs, true);
+  assert.equal(s.capabilities.careerGuides, true);
+  assert.equal(s.capabilities.editsLimit, 2);
+  const b = planSummary('basic', 0);
+  assert.equal(b.capabilities.downloadsRemaining, 3);
+  assert.equal(b.capabilities.luxuryPdfs, false);
+  assert.equal(b.capabilities.editsLimit, 1);
+});
+
+test('buildResumePdf produces a valid PDF with localized FR headings and escaping', () => {
+  const { buildResumePdf } = require('../lib/resumePdf');
+  const draft = {
+    name: 'Jean Martin',
+    email: 'jean@exemple.fr',
+    summary: 'Résumé de profil.',
+    experience: ['2020 - Présent  Alpha', '- Fait des choses (parenthèses)'],
+    education: ['2016  Université de Lyon'],
+    skills: ['JavaScript', 'React'],
+  };
+  const pdf = buildResumePdf(draft, 'fr');
+  assert.ok(pdf.length > 500);
+  assert.equal(pdf.toString('latin1', 0, 5), '%PDF-');
+  const text = pdf.toString('latin1');
+  assert.ok(text.includes('EXPÉRIENCE PROFESSIONNELLE'));
+  assert.ok(text.includes('FORMATION'));
+  assert.ok(text.includes('COMPÉTENCES'));
+  assert.ok(text.includes('Jean Martin'));
+  assert.ok(text.includes('Fait des choses \\(parenth'));
+});
+
+test('buildResumePdf luxury variant draws rules; clean variant does not', () => {
+  const { buildResumePdf } = require('../lib/resumePdf');
+  const draft = {
+    name: 'Ana Lopez',
+    summary: 'Profile.',
+    experience: ['2021  Beta'],
+    skills: ['SQL'],
+  };
+  const luxury = buildResumePdf(draft, 'en', { luxury: true }).toString('latin1');
+  assert.ok(luxury.includes('SUMMARY'));
+  assert.ok(luxury.includes('re f'), 'luxury rules drawn');
+  const clean = buildResumePdf(draft, 'en').toString('latin1');
+  assert.ok(clean.includes('SUMMARY'));
+  assert.ok(!clean.includes('re f'), 'clean template has no rules');
+});
+
+test('buildResumePdf rejects an empty draft with EMPTY_DRAFT', () => {
+  const { buildResumePdf } = require('../lib/resumePdf');
+  assert.throws(
+    () => buildResumePdf({}, 'en'),
+    (e) => e && e.code === 'EMPTY_DRAFT'
+  );
+});

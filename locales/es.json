@@ -641,5 +641,19 @@
   "studio.fileTooLarge": "Este archivo es demasiado grande. Tamaño máximo: 10 MB.",
   "studio.corruptFile": "No pudimos leer este archivo: parece corrupto o vacío. Pruebe con otro archivo.",
   "studio.unsupportedType": "Tipo de archivo no compatible. Suba un PDF, DOCX, DOC o TXT.",
-  "studio.editLimitReached": "Ha usado sus {limit} edición(es) gratuita(s) del plan {plan}. Actualice a Pro (2) o Business (3) para más."
+  "studio.editLimitReached": "Ha usado sus {limit} edición(es) gratuita(s) del plan {plan}. Actualice a Pro (2) o Business (3) para más.",
+  "studio.downloadOk": "La descarga de su PDF ha comenzado.",
+  "studio.downloadLimitReached": "Ha usado sus {limit} descarga(s) del plan {plan}. Actualice a {next} para más descargas.",
+  "studio.luxuryUpgradeRequired": "Las plantillas PDF premium están incluidas en los planes Pro y Business. Actualice para desbloquearlas.",
+  "studio.downloadsRemaining": "{n} descarga(s) restante(s)",
+  "studio.planIncludes": "Incluido en su plan: {features}",
+  "studio.generateAtsPdf": "Descargar PDF apto para ATS",
+  "studio.generateLuxuryPdf": "Descargar PDF premium",
+  "studio.filledFromFile": "Completado desde su archivo",
+  "studio.pdfFailed": "La generación del PDF falló. Inténtelo de nuevo.",
+  "studio.unlimited": "Ilimitado",
+  "studio.featDownloads": "{n} descargas",
+  "studio.featEdits": "{n} ediciones gratuitas",
+  "studio.featLuxury": "Plantillas PDF premium",
+  "studio.featGuides": "Guías de carrera"
 }

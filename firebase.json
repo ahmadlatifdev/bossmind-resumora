@@ -274,6 +274,10 @@
         "function": "parseResumeUpload"
       },
       {
+        "source": "/api/resume/pdf",
+        "function": "generateResumePDF"
+      },
+      {
         "source": "/api/admin/master-projects",
         "function": "getMasterProjects"
       },

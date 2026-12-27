@@ -2440,5 +2440,44 @@
       "download limits",
       "edit allowance values"
     ]
+  },
+  "planAwareResumePipeline20261227": {
+    "recordedAt": "2026-12-27T19:20:00Z",
+    "verdict": "Unified plan-aware EN/FR/ES resume pipeline shipped. Server: functions/lib/resumePlans.js (single capability matrix - downloads 3/5/unlimited, edits 1/2/3, luxuryPdfs Pro/Business only, careerGuides/interviewTraining Pro/Business, formatting basic|luxury; evaluateDownloads with upgrade path; planSummary with remaining counters) + functions/lib/resumePdf.js (dependency-free ATS-safe PDF writer: Helvetica/WinAnsi, EN/FR/ES localized section headings, escaping, line wrap, multi-page, luxury rules variant) + resumeIngest.js (parse response now carries content lang + full plan capabilities incl. downloadsUsed/downloadsRemaining/editsLimit; NEW generateResumePDF endpoint: 401 AUTH_REQUIRED, 403 LUXURY_TEMPLATE_UPGRADE_REQUIRED for Basic luxury, 403 DOWNLOAD_LIMIT_REACHED beyond 3/5, unlimited for Business, 422 EMPTY_DRAFT; lifetime downloadsUsed counter, application/pdf + Content-Disposition). firebase.json adds /api/resume/pdf rewrite. Client: StudioPage.tsx plan-aware buttons (Download ATS-safe PDF always; Download Luxury PDF only when entitled), \"Included in your plan\" summary (downloads/edits/luxury/guides), downloads-remaining display, \"Filled from your file\" warning badges, new localized error codes, content-language preserved in draft and PDF. Locales: +14 keys x EN/FR/ES. Tests: functions suite 267 pass (0 fail) incl. plan matrix, download limits, luxury gating, FR/ES PDF heading localization, escaping, EMPTY_DRAFT. Build pass. Edit limits (1/2/3) and download limits (3/5/inf) preserved - now single-sourced in resumePlans.js.",
+    "files": [
+      "functions/lib/resumePlans.js",
+      "functions/lib/resumePdf.js",
+      "functions/resumeIngest.js",
+      "firebase.json",
+      "src/pages/StudioPage.tsx",
+      "locales/en.json",
+      "locales/fr.json",
+      "locales/es.json",
+      "functions/tests/resumeIntake.test.js"
+    ],
+    "errorCodes": [
+      "AUTH_REQUIRED(401)",
+      "DOWNLOAD_LIMIT_REACHED(403)",
+      "LUXURY_TEMPLATE_UPGRADE_REQUIRED(403)",
+      "EDIT_LIMIT_REACHED(403)",
+      "EMPTY_DRAFT(422)",
+      "RATE_LIMITED(429)",
+      "NOT_A_RESUME(422)",
+      "SCANNED_PDF_OCR_NEEDED(422)",
+      "ENCRYPTED_PDF(422)",
+      "FILE_TOO_LARGE(413)",
+      "CORRUPT_OR_EMPTY(422)"
+    ],
+    "tests": "267 pass, 0 fail; frontend build pass",
+    "unchanged": [
+      "Stripe payment links/prices/webhook/HMAC/idempotency/refund revocation",
+      "GCP alerts",
+      "legal pages",
+      "Meta/Google ads",
+      "social links/reels",
+      "TikTok",
+      "AdSense",
+      "edit/download limit VALUES"
+    ]
   }
 }

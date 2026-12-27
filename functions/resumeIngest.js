@@ -30,6 +30,8 @@ const { initializeApp, getApps } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { evaluateEditAllowance, canonicalPlanId } = require('./lib/editAllowance');
+const { planSummary } = require('./lib/resumePlans');
+const { buildResumePdf } = require('./lib/resumePdf');
 const intake = require('./lib/resumeIntake');
 
 if (!getApps().length) initializeApp();
@@ -439,7 +441,8 @@ exports.parseResumeUpload = onRequest(
     // ---- Stage 6: persist structured draft + non-PII audit.
     const editsRemaining = Math.max(0, allowance.limit - editsUsed - 1);
     await userRef.set({ editsUsed: FieldValue.increment(1) }, { merge: true });
-    const planInfo = { id: planId, label: PLAN_LABELS[planId] || planId, editsRemaining };
+    const downloadsUsed = Number((userSnap.data() || {}).downloadsUsed || 0);
+    const planInfo = { ...planSummary(planId, downloadsUsed), editsRemaining };
 
     await persistDraft(decoded.uid, {
       parsed: final.parsed,
@@ -464,6 +467,7 @@ exports.parseResumeUpload = onRequest(
       code: 'OK',
       fileName,
       mimeType,
+      lang,
       parsed: final.parsed,
       review: {
         confidence: review.confidence,
@@ -475,5 +479,112 @@ exports.parseResumeUpload = onRequest(
       warnings: final.warnings,
       flags: final.flags,
     });
+  }
+);
+
+// ---------------------------------------------------------------- PDF generation
+
+/**
+ * generateResumePDF — plan-aware final PDF.
+ * - Auth required (401 AUTH_REQUIRED).
+ * - template 'luxury' → 403 LUXURY_TEMPLATE_UPGRADE_REQUIRED for Basic.
+ * - downloads counted per plan → 403 DOWNLOAD_LIMIT_REACHED beyond limit
+ *   (Basic 3 / Pro 5 / Business ∞), lifetime counter, never reset on reload.
+ * - Returns an ATS-safe, text-selectable PDF in the draft's content language
+ *   (EN/FR/ES localized section headings).
+ */
+exports.generateResumePDF = onRequest(
+  {
+    region: 'us-central1',
+    cors: false,
+    timeoutSeconds: 60,
+    memory: '512MiB',
+  },
+  async (req, res) => {
+    cors(res, req);
+    if (req.method === 'OPTIONS') {
+      res.status(204).send('');
+      return;
+    }
+    if (req.method !== 'POST') {
+      res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+    if (!rateLimit('resume', req, { max: 10, windowMs: 60_000 })) {
+      sendError(res, 429, 'RATE_LIMITED', 'Too many requests. Please wait a minute and try again.');
+      return;
+    }
+
+    const decoded = await verifyIdToken(req);
+    if (!decoded) {
+      sendError(res, 401, 'AUTH_REQUIRED', 'Authentication required. Please sign in.');
+      return;
+    }
+    const planId = (await getPlanId(decoded.uid)) || 'basic';
+    const userRef = db.collection('users').doc(String(decoded.uid));
+    const userSnap = await userRef.get();
+    const downloadsUsed = Number((userSnap.data() || {}).downloadsUsed || 0);
+    const summary = planSummary(planId, downloadsUsed);
+
+    const body = parseBody(req);
+    const draft = body.draft && typeof body.draft === 'object' ? body.draft : {};
+    const template = String(body.template || 'clean').toLowerCase();
+    const lang = ['en', 'fr', 'es'].includes(String(body.lang)) ? String(body.lang) : 'en';
+
+    if (template === 'luxury' && !summary.capabilities.luxuryPdfs) {
+      sendError(
+        res,
+        403,
+        'LUXURY_TEMPLATE_UPGRADE_REQUIRED',
+        'Luxury PDF templates are included in Pro and Business plans. Upgrade to unlock them.',
+        { plan: summary.label, nextPlan: 'Pro' }
+      );
+      return;
+    }
+
+    const downloads = planSummary ? summary.capabilities : { downloadsLimit: 5 };
+    if (downloads.downloadsLimit !== Infinity && downloadsUsed >= downloads.downloadsLimit) {
+      sendError(
+        res,
+        403,
+        'DOWNLOAD_LIMIT_REACHED',
+        `You've used all ${downloads.downloadsLimit} download(s) included with your plan. ` +
+          'Upgrade to Pro (5 downloads) or Business (unlimited) for more.',
+        {
+          downloadsUsed,
+          downloadsLimit: downloads.downloadsLimit,
+          nextPlan: summary.capabilities.downloadsLimit === 3 ? 'Pro' : 'Business',
+        }
+      );
+      return;
+    }
+
+    let pdfBuffer;
+    try {
+      pdfBuffer = buildResumePdf(draft, lang, { luxury: template === 'luxury' });
+    } catch (err) {
+      sendError(
+        res,
+        422,
+        (err && err.code) || 'EMPTY_DRAFT',
+        'Your draft is empty. Review the sections and try again.'
+      );
+      return;
+    }
+
+    await userRef.set({ downloadsUsed: FieldValue.increment(1) }, { merge: true });
+    writeAudit(decoded.uid, {
+      mime: 'application/pdf',
+      bytes: pdfBuffer.length,
+      plan: planId,
+      outcome: 'ok',
+      code: 'PDF_OK',
+      found: [],
+      missing: [],
+    });
+
+    res.set('Content-Type', 'application/pdf');
+    res.set('Content-Disposition', `attachment; filename="resumora-resume-${lang}.pdf"`);
+    res.status(200).send(pdfBuffer);
   }
 );

@@ -56,7 +56,18 @@ export default function StudioPage() {
     id: string;
     label: string;
     editsRemaining: number;
+    capabilities?: {
+      downloadsLimit: number;
+      downloadsUsed: number;
+      downloadsRemaining: number;
+      luxuryPdfs: boolean;
+      careerGuides: boolean;
+      interviewTraining: boolean;
+      formatting: string;
+      editsLimit: number;
+    };
   } | null>(null);
+  const [warnings, setWarnings] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [toast, setToast] = useState<string | null>(() => consumeNextToast());
@@ -159,6 +170,7 @@ export default function StudioPage() {
       experience: p.experience || [],
       education: p.education || [],
       skills: p.skills || [],
+      lang: p.lang || 'en',
     };
     setParsed(draft);
     saveResumeDraft(draft);
@@ -197,6 +209,16 @@ export default function StudioPage() {
         return t(lang, 'studio.corruptFile');
       case 'UNSUPPORTED_TYPE':
         return t(lang, 'studio.unsupportedType');
+      case 'DOWNLOAD_LIMIT_REACHED':
+        return tFormat(lang, 'studio.downloadLimitReached', {
+          limit: String(data && data.downloadsLimit != null ? data.downloadsLimit : ''),
+          plan: String(planInfo && planInfo.label ? planInfo.label : ''),
+          next: String(data && data.nextPlan ? data.nextPlan : ''),
+        });
+      case 'LUXURY_TEMPLATE_UPGRADE_REQUIRED':
+        return t(lang, 'studio.luxuryUpgradeRequired');
+      case 'EMPTY_DRAFT':
+        return t(lang, 'studio.pdfFailed');
       default:
         return (
           (data && typeof data.error === 'string' && data.error) || `Upload failed (${status})`
@@ -229,9 +251,10 @@ export default function StudioPage() {
         setError(localizedUploadError(data, res.status));
         return;
       }
-      applyParsed(data.parsed || {});
+      applyParsed({ ...(data.parsed || {}), lang: data.lang });
       setReview(data.review || null);
       setPlanInfo(data.plan || null);
+      setWarnings(data.warnings || []);
       setMessage(t(lang, 'studio.parsedOk'));
       void recordClientServiceEvent('resume_uploaded', {
         fileName: file.name,
@@ -262,9 +285,10 @@ export default function StudioPage() {
           setError(localizedUploadError(data, 422));
           return;
         }
-        applyParsed(data.parsed || {});
+        applyParsed({ ...(data.parsed || {}), lang: data.lang });
         setReview(data.review || null);
         setPlanInfo(data.plan || null);
+        setWarnings(data.warnings || []);
         setMessage(t(lang, 'studio.parsedOk'));
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'Structuring failed.'))
@@ -302,6 +326,60 @@ export default function StudioPage() {
     const completed = { ...(parsed || {}), completed: true };
     setParsed(completed);
     saveResumeDraft(completed);
+  }
+
+  async function onGeneratePdf(template: 'clean' | 'luxury') {
+    if (!user) return;
+    setError('');
+    setBusy(true);
+    try {
+      const idToken = await user.getIdToken();
+      const draft = parsed || {};
+      const draftLang = (draft as any).lang || 'en';
+      const res = await fetch('/api/resume/pdf', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/pdf, application/json',
+          ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+        },
+        body: JSON.stringify({ draft, lang: draftLang, template }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(localizedUploadError(data, res.status));
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `resumora-resume-${draftLang}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setMessage(t(lang, 'studio.downloadOk'));
+      if (planInfo && planInfo.capabilities) {
+        const used = planInfo.capabilities.downloadsUsed + 1;
+        const limit = planInfo.capabilities.downloadsLimit;
+        setPlanInfo({
+          ...planInfo,
+          capabilities: {
+            ...planInfo.capabilities,
+            downloadsUsed: used,
+            downloadsRemaining: limit === Infinity ? Infinity : Math.max(0, limit - used),
+          },
+        });
+      }
+      const completed = { ...(parsed || {}), completed: true };
+      setParsed(completed);
+      saveResumeDraft(completed);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t(lang, 'studio.pdfFailed'));
+    } finally {
+      setBusy(false);
+    }
   }
 
   const tourSteps: Step[] = useMemo(() => {
@@ -421,6 +499,33 @@ export default function StudioPage() {
               })}
             </p>
           ) : null}
+          {planInfo && planInfo.capabilities ? (
+            <p className="muted">
+              {tFormat(lang, 'studio.planIncludes', {
+                features: [
+                  tFormat(lang, 'studio.featDownloads', {
+                    n:
+                      planInfo.capabilities.downloadsLimit === Infinity
+                        ? t(lang, 'studio.unlimited')
+                        : planInfo.capabilities.downloadsLimit,
+                  }),
+                  tFormat(lang, 'studio.featEdits', { n: planInfo.capabilities.editsLimit }),
+                  ...(planInfo.capabilities.luxuryPdfs ? [t(lang, 'studio.featLuxury')] : []),
+                  ...(planInfo.capabilities.careerGuides ? [t(lang, 'studio.featGuides')] : []),
+                ].join(', '),
+              })}
+            </p>
+          ) : null}
+          {planInfo && planInfo.capabilities ? (
+            <p className="muted">
+              {tFormat(lang, 'studio.downloadsRemaining', {
+                n:
+                  planInfo.capabilities.downloadsRemaining === Infinity
+                    ? t(lang, 'studio.unlimited')
+                    : planInfo.capabilities.downloadsRemaining,
+              })}
+            </p>
+          ) : null}
           {review ? (
             <p className="muted">
               {tFormat(lang, 'studio.sectionsFound', { found: review.found.length })}
@@ -434,6 +539,16 @@ export default function StudioPage() {
                 </span>
               ) : null}
             </p>
+          ) : null}
+          {warnings && warnings.length ? (
+            <div role="status">
+              {warnings.map((w, i) => (
+                <p key={i} className="muted">
+                  {w.includes('AI omitted') ? `${t(lang, 'studio.filledFromFile')} — ` : ''}
+                  {w}
+                </p>
+              ))}
+            </div>
           ) : null}
         </div>
       ) : null}
@@ -541,9 +656,24 @@ export default function StudioPage() {
               />
             </label>
           </div>
-          <button type="button" className="primary" onClick={onDownloadDraft}>
-            Review &amp; Generate PDF
-          </button>
+          <div className="actions">
+            <button
+              type="button"
+              className="primary"
+              onClick={() => onGeneratePdf('clean')}
+              disabled={busy}
+            >
+              {t(lang, 'studio.generateAtsPdf')}
+            </button>
+            {planInfo && planInfo.capabilities && planInfo.capabilities.luxuryPdfs ? (
+              <button type="button" onClick={() => onGeneratePdf('luxury')} disabled={busy}>
+                {t(lang, 'studio.generateLuxuryPdf')}
+              </button>
+            ) : null}
+            <button type="button" className="ghost" onClick={onDownloadDraft}>
+              {t(lang, 'studio.downloadDraft')}
+            </button>
+          </div>
         </div>
       ) : null}
     </div>

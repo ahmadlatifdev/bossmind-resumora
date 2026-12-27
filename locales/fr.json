@@ -641,5 +641,19 @@
   "studio.fileTooLarge": "Ce fichier est trop volumineux. Taille maximale : 10 Mo.",
   "studio.corruptFile": "Impossible de lire ce fichier — il semble corrompu ou vide. Essayez un autre fichier.",
   "studio.unsupportedType": "Type de fichier non pris en charge. Téléversez un PDF, DOCX, DOC ou TXT.",
-  "studio.editLimitReached": "Vous avez utilisé vos {limit} modification(s) gratuite(s) du plan {plan}. Passez à Pro (2) ou Business (3) pour plus."
+  "studio.editLimitReached": "Vous avez utilisé vos {limit} modification(s) gratuite(s) du plan {plan}. Passez à Pro (2) ou Business (3) pour plus.",
+  "studio.downloadOk": "Le téléchargement de votre PDF a commencé.",
+  "studio.downloadLimitReached": "Vous avez utilisé vos {limit} téléchargement(s) du plan {plan}. Passez à {next} pour plus de téléchargements.",
+  "studio.luxuryUpgradeRequired": "Les modèles PDF premium sont inclus dans les plans Pro et Business. Passez au niveau supérieur pour les débloquer.",
+  "studio.downloadsRemaining": "{n} téléchargement(s) restant(s)",
+  "studio.planIncludes": "Inclus dans votre plan : {features}",
+  "studio.generateAtsPdf": "Télécharger le PDF ATS",
+  "studio.generateLuxuryPdf": "Télécharger le PDF premium",
+  "studio.filledFromFile": "Rempli à partir de votre fichier",
+  "studio.pdfFailed": "La génération du PDF a échoué. Veuillez réessayer.",
+  "studio.unlimited": "Illimité",
+  "studio.featDownloads": "{n} téléchargements",
+  "studio.featEdits": "{n} modifications gratuites",
+  "studio.featLuxury": "Modèles PDF premium",
+  "studio.featGuides": "Guides carrière"
 }

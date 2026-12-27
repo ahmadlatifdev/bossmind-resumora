@@ -789,5 +789,19 @@
   "studio.fileTooLarge": "This file is too large. Maximum size is 10 MB.",
   "studio.corruptFile": "We couldn’t read this file — it appears corrupted or empty. Please try another file.",
   "studio.unsupportedType": "Unsupported file type. Please upload a PDF, DOCX, DOC, or TXT.",
-  "studio.editLimitReached": "You’ve used all {limit} free edit(s) on your {plan} plan. Upgrade to Pro (2 edits) or Business (3 edits) for more."
+  "studio.editLimitReached": "You’ve used all {limit} free edit(s) on your {plan} plan. Upgrade to Pro (2 edits) or Business (3 edits) for more.",
+  "studio.downloadOk": "Your PDF download started.",
+  "studio.downloadLimitReached": "You’ve used all {limit} download(s) on your {plan} plan. Upgrade to {next} for more downloads.",
+  "studio.luxuryUpgradeRequired": "Luxury PDF templates are included in Pro and Business plans. Upgrade to unlock them.",
+  "studio.downloadsRemaining": "{n} download(s) remaining",
+  "studio.planIncludes": "Included in your plan: {features}",
+  "studio.generateAtsPdf": "Download ATS-safe PDF",
+  "studio.generateLuxuryPdf": "Download Luxury PDF",
+  "studio.filledFromFile": "Filled from your file",
+  "studio.pdfFailed": "PDF generation failed. Please try again.",
+  "studio.unlimited": "Unlimited",
+  "studio.featDownloads": "{n} downloads",
+  "studio.featEdits": "{n} free edits",
+  "studio.featLuxury": "Luxury PDF templates",
+  "studio.featGuides": "Career guides"
 }
