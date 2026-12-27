@@ -26,7 +26,9 @@ function httpHref(value: string | undefined): string | null {
 const SOCIAL_DEFS: SocialLink[] = [
   {
     id: 'facebook',
-    href: import.meta.env.VITE_SOCIAL_FACEBOOK || 'https://www.facebook.com/resumora',
+    href:
+      import.meta.env.VITE_SOCIAL_FACEBOOK ||
+      'https://www.facebook.com/people/Resumora/61581318818344/',
     labelKey: 'footer.social.facebook',
   },
   {
