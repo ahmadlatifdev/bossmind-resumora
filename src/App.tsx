@@ -249,13 +249,6 @@ function HomePage() {
         >
           <span id="checkout-button-text">{checkoutButtonText}</span>
         </button>
-        <a
-          id="create-resume-cta"
-          href="/studio"
-          className="text-center font-semibold underline underline-offset-4 opacity-90 hover:opacity-100"
-        >
-          {t(lang, 'home.createResume')}
-        </a>
       </div>
       <SocialFollowBar lang={lang} />
     </section>

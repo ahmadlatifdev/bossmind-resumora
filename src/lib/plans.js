@@ -58,18 +58,21 @@ export const SERVICE_PLANS = Object.freeze([
         'ATS optimization',
         '3 video downloads',
         'EN / FR / ES delivery',
+        '1 free edit',
       ],
       fr: [
         'Studio CV — brouillon de CV structuré',
         'Optimisation ATS',
         '3 téléchargements vidéo',
         'Livraison EN / FR / ES',
+        '1 modification gratuite',
       ],
       es: [
         'Estudio de CV — borrador de CV estructurado',
         'Optimización ATS',
         '3 descargas de video',
         'Entrega EN / FR / ES',
+        '1 edición gratuita',
       ],
     },
     servicesBreakdown: {
@@ -116,16 +119,23 @@ export const SERVICE_PLANS = Object.freeze([
     badge: { en: 'Most Popular', fr: 'Le plus populaire', es: 'Más popular' },
     highlighted: true,
     features: {
-      en: ['Everything in Basic', '5 video downloads', 'Luxury PDF templates & career guides'],
+      en: [
+        'Everything in Basic',
+        '5 video downloads',
+        'Luxury PDF templates & career guides',
+        '2 free edits',
+      ],
       fr: [
         'Tout le plan Basic',
         '5 téléchargements vidéo',
         'Modèles PDF premium et guides carrière',
+        '2 modifications gratuites',
       ],
       es: [
         'Todo el plan Básico',
         '5 descargas de video',
         'Plantillas PDF premium y guías de carrera',
+        '2 ediciones gratuitas',
       ],
     },
     servicesBreakdown: {
@@ -174,9 +184,9 @@ export const SERVICE_PLANS = Object.freeze([
     badge: null,
     highlighted: false,
     features: {
-      en: ['Everything in Pro', 'Unlimited video downloads'],
-      fr: ['Tout le plan Pro', 'Téléchargements vidéo illimités'],
-      es: ['Todo el plan Pro', 'Descargas de video ilimitadas'],
+      en: ['Everything in Pro', 'Unlimited video downloads', '3 free edits'],
+      fr: ['Tout le plan Pro', 'Téléchargements vidéo illimités', '3 modifications gratuites'],
+      es: ['Todo el plan Pro', 'Descargas de video ilimitadas', '3 ediciones gratuitas'],
     },
     servicesBreakdown: {
       en: [
@@ -418,10 +428,10 @@ export function getExpectedCentsForPlan(planId) {
 // Per-tier delivery limits — Basic / Pro / Business deliver different amounts.
 // `advanced` (Enterprise) is Coming Soon; its limits mirror Pro until launch.
 export const TIER_LIMITS = Object.freeze({
-  basic: { maxDownloads: 3, hasLuxuryPdfs: false },
-  balanced: { maxDownloads: 5, hasLuxuryPdfs: true },
-  professional: { maxDownloads: Infinity, hasLuxuryPdfs: true },
-  advanced: { maxDownloads: 5, hasLuxuryPdfs: true },
+  basic: { maxDownloads: 3, hasLuxuryPdfs: false, editsLimit: 1 },
+  balanced: { maxDownloads: 5, hasLuxuryPdfs: true, editsLimit: 2 },
+  professional: { maxDownloads: Infinity, hasLuxuryPdfs: true, editsLimit: 3 },
+  advanced: { maxDownloads: 5, hasLuxuryPdfs: true, editsLimit: 3 },
 });
 
 export function getTierLimits(planId) {
@@ -430,6 +440,11 @@ export function getTierLimits(planId) {
 
 export function getMaxDownloads(planId) {
   return getTierLimits(planId).maxDownloads;
+}
+
+// Number of free AI edits included per plan (lifetime per one-time purchase).
+export function getMaxEdits(planId) {
+  return getTierLimits(planId).editsLimit;
 }
 
 export function getStripePublishableKey() {

@@ -15,8 +15,42 @@ const { onRequest } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
 const { z } = require('zod');
 const { rateLimit } = require('./lib/rateLimit');
+const { initializeApp } = require('firebase-admin/app');
+const { getAuth } = require('firebase-admin/auth');
+const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const { evaluateEditAllowance, canonicalPlanId } = require('./lib/editAllowance');
+
+initializeApp();
+const db = getFirestore();
+try {
+  db.settings({ ignoreUndefinedProperties: true });
+} catch {
+  /* settings already applied */
+}
 
 const geminiApiKey = defineSecret('GEMINI_API_KEY');
+
+async function verifyIdToken(req) {
+  const header = String(req.get('authorization') || req.get('Authorization') || '');
+  const match = header.match(/^Bearer\s+(.+)$/i);
+  if (!match) return null;
+  try {
+    return await getAuth().verifyIdToken(match[1]);
+  } catch {
+    return null;
+  }
+}
+
+async function getPlanId(uid) {
+  if (!uid) return '';
+  try {
+    const snap = await db.collection('users').doc(String(uid)).get();
+    if (!snap.exists) return '';
+    return canonicalPlanId((snap.data() || {}).planId);
+  } catch {
+    return '';
+  }
+}
 
 const GEMINI_URL =
   'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
@@ -232,6 +266,33 @@ exports.parseResumeUpload = onRequest(
       res.status(429).json({ error: 'Too many uploads. Please wait a minute and try again.' });
       return;
     }
+
+    // Edit allowance enforcement: identify the user, enforce the per-plan free edit
+    // limit, and increment the lifetime edit counter (never resets on page reload).
+    const decoded = await verifyIdToken(req);
+    if (!decoded) {
+      res
+        .status(401)
+        .json({ error: 'Authentication required to edit your resume. Please sign in.' });
+      return;
+    }
+    const planId = (await getPlanId(decoded.uid)) || 'basic';
+    const userRef = db.collection('users').doc(String(decoded.uid));
+    const userSnap = await userRef.get();
+    const editsUsed = Number((userSnap.data() || {}).editsUsed || 0);
+    const allowance = evaluateEditAllowance(planId, editsUsed);
+    if (!allowance.allowed) {
+      res.status(403).json({
+        error:
+          `You've used all ${allowance.limit} free edit(s) included with your plan. ` +
+          'Upgrade to Pro (2 edits) or Business (3 edits) for more.',
+        code: 'EDIT_LIMIT_REACHED',
+        editsUsed,
+        editsLimit: allowance.limit,
+      });
+      return;
+    }
+    await userRef.set({ editsUsed: FieldValue.increment(1) }, { merge: true });
 
     const body = parseBody(req);
     const fileName = String(body.fileName || '').trim();

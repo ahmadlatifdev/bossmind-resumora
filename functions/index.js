@@ -179,9 +179,22 @@ const TIER_MAX_DOWNLOADS = {
   advanced: 5,
 };
 
+// Per-tier free AI edit allowance (lifetime per one-time purchase; mirrors src/lib/plans.js).
+const TIER_MAX_EDITS = {
+  basic: 1,
+  balanced: 2,
+  professional: 3,
+  advanced: 3,
+};
+
 async function getMaxDownloads(uid) {
   const planId = await getPlanId(uid);
   return TIER_MAX_DOWNLOADS[planId] !== undefined ? TIER_MAX_DOWNLOADS[planId] : 5;
+}
+
+async function getMaxEdits(uid) {
+  const planId = await getPlanId(uid);
+  return TIER_MAX_EDITS[planId] !== undefined ? TIER_MAX_EDITS[planId] : 1;
 }
 
 // Luxury PDFs are a Pro/Business entitlement (Basic is excluded).

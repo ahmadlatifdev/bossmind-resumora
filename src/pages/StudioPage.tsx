@@ -175,9 +175,14 @@ export default function StudioPage() {
     try {
       const dataUrl = await readFileAsDataUrl(file);
       const base64 = dataUrl.split(',')[1] || dataUrl;
+      const idToken = user ? await user.getIdToken() : '';
       const res = await fetch('/api/resume/parse', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+        },
         body: JSON.stringify({ fileName: file.name, mimeType: file.type, data: base64 }),
       });
       const data = await res.json().catch(() => ({}));
