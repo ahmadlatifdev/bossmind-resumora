@@ -2406,5 +2406,39 @@
       "52133376776": "deployed OK (ledger-push failed at final step)"
     },
     "editEnforcementNowLive": true
+  },
+  "resumeStudioPipeline20261227": {
+    "recordedAt": "2026-12-27T18:10:00Z",
+    "verdict": "Production-grade Resume Studio intake pipeline shipped. New functions/lib/resumeIntake.js (deterministic validation/extraction/review/canonical-parse/quality-gates; zero external deps beyond existing pdf-parse/mammoth/word-extractor) + rewritten functions/resumeIngest.js (6-stage pipeline) + 15 fixture-based tests (generated DOCX with tables/text boxes/headers/footers; generated text-layer + scanned PDFs; EN/FR/ES headings; non-resume freight doc; plan tiers; quality gates). Fixed latent bug: old code called pdf-parse v2 incorrectly (pdf(buffer) - v2 exports a PDFParse class), so PDF extraction was broken. New behavior: every upload is validated (type/size/magic/encrypted), reviewed for resume confidence before AI (422 NOT_A_RESUME with missingSections), scanned PDFs get SCANNED_PDF_OCR_NEEDED (never empty drafts), AI output validated against source with deterministic fallback (zero-blank guarantee), invented years/placeholders/duplicates flagged, missing sections surfaced explicitly. Structured drafts persisted server-side (users/{uid}/resumeDrafts/latest); non-PII audit in resume_parse_audit; no raw resume/JD content ever logged. UI (StudioPage.tsx) shows Upload/Review/Download pipeline, sections found/missing, plan tier + remaining edits, localized EN/FR/ES error messages (14 new locale keys). Edit allowances (Basic 1/Pro 2/Business 3, lifetime 403 EDIT_LIMIT_REACHED) and download limits (3/5/inf) unchanged and still server-enforced.",
+    "files": [
+      "functions/lib/resumeIntake.js",
+      "functions/resumeIngest.js",
+      "functions/tests/resumeIntake.test.js",
+      "src/pages/StudioPage.tsx",
+      "locales/en.json",
+      "locales/fr.json",
+      "locales/es.json",
+      "docs/RUNBOOK.md"
+    ],
+    "errorCodes": [
+      "CORRUPT_OR_EMPTY",
+      "FILE_TOO_LARGE(413)",
+      "ENCRYPTED_PDF",
+      "SCANNED_PDF_OCR_NEEDED",
+      "NOT_A_RESUME",
+      "EDIT_LIMIT_REACHED(403)",
+      "AUTH_REQUIRED(401)",
+      "RATE_LIMITED(429)"
+    ],
+    "tests": "functions suite 261 pass, 0 fail (+15 new); frontend build pass",
+    "unchanged": [
+      "Stripe payment links/prices/webhook",
+      "GCP alerts",
+      "legal pages",
+      "ads",
+      "social links",
+      "download limits",
+      "edit allowance values"
+    ]
   }
 }

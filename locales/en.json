@@ -775,5 +775,19 @@
   "reels.watchOnInstagram": "Watch on Instagram",
   "reels.watchOnTikTok": "Watch on TikTok",
   "legal.agreeTerms": "I agree to the Terms of Service and Privacy Policy",
-  "legal.agreeRequired": "You must agree to the Terms of Service and Privacy Policy to continue."
+  "legal.agreeRequired": "You must agree to the Terms of Service and Privacy Policy to continue.",
+  "studio.pipelineUpload": "Step 1 — Upload",
+  "studio.pipelineReview": "Step 2 — Review AI draft",
+  "studio.pipelineDownload": "Step 3 — Download final PDF",
+  "studio.sectionsFound": "Sections found in your file: {found}",
+  "studio.sectionsMissing": "Not found in your file: {missing}",
+  "studio.missingHint": "Add them manually or ask the AI to draft them.",
+  "studio.planApplied": "Plan applied: {plan} · {edits} free edit(s) remaining",
+  "studio.notAResume": "This file does not appear to be a resume. Missing sections: {sections}. Upload a resume or continue manually.",
+  "studio.scannedPdfOcr": "This PDF is scanned (image-only) and needs OCR. Please upload a text-based PDF or DOCX.",
+  "studio.encryptedPdf": "This PDF is password-protected. Please remove the password and try again.",
+  "studio.fileTooLarge": "This file is too large. Maximum size is 10 MB.",
+  "studio.corruptFile": "We couldn’t read this file — it appears corrupted or empty. Please try another file.",
+  "studio.unsupportedType": "Unsupported file type. Please upload a PDF, DOCX, DOC, or TXT.",
+  "studio.editLimitReached": "You’ve used all {limit} free edit(s) on your {plan} plan. Upgrade to Pro (2 edits) or Business (3 edits) for more."
 }

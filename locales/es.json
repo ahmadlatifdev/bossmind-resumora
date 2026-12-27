@@ -627,5 +627,19 @@
   "reels.watchOnInstagram": "Ver en Instagram",
   "reels.watchOnTikTok": "Ver en TikTok",
   "legal.agreeTerms": "Acepto los Términos del servicio y la Política de privacidad",
-  "legal.agreeRequired": "Debes aceptar los Términos del servicio y la Política de privacidad para continuar."
+  "legal.agreeRequired": "Debes aceptar los Términos del servicio y la Política de privacidad para continuar.",
+  "studio.pipelineUpload": "Paso 1 — Subir",
+  "studio.pipelineReview": "Paso 2 — Revisar el borrador IA",
+  "studio.pipelineDownload": "Paso 3 — Descargar el PDF final",
+  "studio.sectionsFound": "Secciones encontradas en su archivo: {found}",
+  "studio.sectionsMissing": "No encontradas en su archivo: {missing}",
+  "studio.missingHint": "Añádalas manualmente o pida a la IA que las redacte.",
+  "studio.planApplied": "Plan aplicado: {plan} · {edits} edición(es) gratuita(s) restante(s)",
+  "studio.notAResume": "Este archivo no parece ser un currículum. Secciones faltantes: {sections}. Suba un CV o continúe manualmente.",
+  "studio.scannedPdfOcr": "Este PDF está escaneado (solo imagen) y requiere OCR. Suba un PDF con texto o un DOCX.",
+  "studio.encryptedPdf": "Este PDF está protegido con contraseña. Retírela e inténtelo de nuevo.",
+  "studio.fileTooLarge": "Este archivo es demasiado grande. Tamaño máximo: 10 MB.",
+  "studio.corruptFile": "No pudimos leer este archivo: parece corrupto o vacío. Pruebe con otro archivo.",
+  "studio.unsupportedType": "Tipo de archivo no compatible. Suba un PDF, DOCX, DOC o TXT.",
+  "studio.editLimitReached": "Ha usado sus {limit} edición(es) gratuita(s) del plan {plan}. Actualice a Pro (2) o Business (3) para más."
 }

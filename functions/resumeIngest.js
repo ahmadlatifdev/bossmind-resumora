@@ -1,13 +1,24 @@
 /**
- * Universal Document Ingestion Pipeline — Resume Studio.
+ * Universal Document Ingestion Pipeline — Resume Studio (production grade).
  *
- * Accepts a resume file (base64) of any common type, routes text extraction by
- * MIME type + extension (strategy pattern), structures the text into a JSON
- * schema via Gemini, validates/sanitizes with Zod, and returns the structured
- * draft (or a specific 422 for unreadable files).
+ * Stage 0: auth + rate limit + per-plan edit allowance (403 EDIT_LIMIT_REACHED).
+ * Stage 1: upload validation (type / size / magic bytes / encrypted PDF).
+ * Stage 2: full-text extraction — DOCX incl. tables, headers/footers, text
+ *          boxes (zip+XML walk), PDF text layer (scanned → OCR-needed error),
+ *          DOC (word-extractor), TXT (normalized).
+ * Stage 3: resume confidence review — low confidence → NOT_A_RESUME with the
+ *          exact missing sections (never silently empty).
+ * Stage 4: deterministic canonical parsing (EN/FR/ES headings) as the
+ *          zero-blank fallback.
+ * Stage 5: plan-tiered AI structuring (Basic/Pro/Business) validated against
+ *          the source; quality gates guarantee no section present in the file
+ *          is ever returned empty and no fact is invented.
+ * Stage 6: structured draft persisted server-side (users/{uid}/resumeDrafts/
+ *          latest — structured JSON only, never the raw file). Non-PII audit
+ *          record written for observability. No raw resume/JD content is ever
+ *          logged.
  *
- * Supported: PDF (pdf-parse), DOCX (mammoth), DOC (word-extractor), TXT/RTF/MD (buffer).
- * Images (JPG/PNG OCR) are reserved as a bonus — not wired yet.
+ * Supported: PDF, DOCX, DOC, TXT (+ RTF/MD/CSV as text).
  */
 'use strict';
 
@@ -19,6 +30,7 @@ const { initializeApp, getApps } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { evaluateEditAllowance, canonicalPlanId } = require('./lib/editAllowance');
+const intake = require('./lib/resumeIntake');
 
 if (!getApps().length) initializeApp();
 const db = getFirestore();
@@ -30,27 +42,12 @@ try {
 
 const geminiApiKey = defineSecret('GEMINI_API_KEY');
 
-async function verifyIdToken(req) {
-  const header = String(req.get('authorization') || req.get('Authorization') || '');
-  const match = header.match(/^Bearer\s+(.+)$/i);
-  if (!match) return null;
-  try {
-    return await getAuth().verifyIdToken(match[1]);
-  } catch {
-    return null;
-  }
-}
-
-async function getPlanId(uid) {
-  if (!uid) return '';
-  try {
-    const snap = await db.collection('users').doc(String(uid)).get();
-    if (!snap.exists) return '';
-    return canonicalPlanId((snap.data() || {}).planId);
-  } catch {
-    return '';
-  }
-}
+const PLAN_LABELS = Object.freeze({
+  basic: 'Basic',
+  balanced: 'Pro',
+  professional: 'Business',
+  advanced: 'Enterprise',
+});
 
 const GEMINI_URL =
   'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
@@ -75,6 +72,28 @@ function cors(res, req) {
   res.set('Vary', 'Origin');
 }
 
+async function verifyIdToken(req) {
+  const header = String(req.get('authorization') || req.get('Authorization') || '');
+  const match = header.match(/^Bearer\s+(.+)$/i);
+  if (!match) return null;
+  try {
+    return await getAuth().verifyIdToken(match[1]);
+  } catch {
+    return null;
+  }
+}
+
+async function getPlanId(uid) {
+  if (!uid) return '';
+  try {
+    const snap = await db.collection('users').doc(String(uid)).get();
+    if (!snap.exists) return '';
+    return canonicalPlanId((snap.data() || {}).planId);
+  } catch {
+    return '';
+  }
+}
+
 function parseBody(req) {
   let body = req.body;
   if (typeof body === 'string') {
@@ -85,66 +104,6 @@ function parseBody(req) {
     }
   }
   return body || {};
-}
-
-// ---------------------------------------------------------------- Text extraction (strategy pattern)
-
-async function extractPdf(buffer) {
-  const pdf = require('pdf-parse');
-  const data = await pdf(buffer);
-  return String(data && data.text ? data.text : '').trim();
-}
-
-async function extractDocx(buffer) {
-  const mammoth = require('mammoth');
-  const result = await mammoth.extractRawText({ buffer });
-  return String(result && result.value ? result.value : '').trim();
-}
-
-async function extractDoc(buffer) {
-  const WordExtractor = require('word-extractor');
-  const extractor = new WordExtractor();
-  const doc = await extractor.extract(buffer);
-  return String(doc && doc.getBody ? doc.getBody() : '').trim();
-}
-
-function extractText(buffer) {
-  return buffer.toString('utf8').trim();
-}
-
-const MIME_EXTRACTORS = {
-  'application/pdf': extractPdf,
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': extractDocx,
-  'application/msword': extractDoc,
-  'text/plain': extractText,
-  'text/rtf': extractText,
-  'application/rtf': extractText,
-  'text/markdown': extractText,
-  'text/csv': extractText,
-};
-
-const EXT_EXTRACTORS = {
-  '.pdf': extractPdf,
-  '.docx': extractDocx,
-  '.doc': extractDoc,
-  '.txt': extractText,
-  '.rtf': extractText,
-  '.md': extractText,
-  '.csv': extractText,
-};
-
-function resolveExtractor(mimeType, fileName) {
-  const mime = String(mimeType || '')
-    .toLowerCase()
-    .trim();
-  if (MIME_EXTRACTORS[mime]) return MIME_EXTRACTORS[mime];
-  const ext = String(fileName || '').toLowerCase();
-  const lastDot = ext.lastIndexOf('.');
-  if (lastDot >= 0) {
-    const key = ext.slice(lastDot);
-    if (EXT_EXTRACTORS[key]) return EXT_EXTRACTORS[key];
-  }
-  return null;
 }
 
 // ---------------------------------------------------------------- AI structuring
@@ -159,7 +118,6 @@ async function askGemini(question) {
 
   let lastStatus = 0;
   let lastData = {};
-  // Retry transient failures (429 quota / 5xx server) up to 3 attempts, small backoff.
   for (let attempt = 1; attempt <= 3; attempt++) {
     const res = await fetch(`${GEMINI_URL}?key=${encodeURIComponent(key)}`, {
       method: 'POST',
@@ -187,7 +145,6 @@ async function askGemini(question) {
   throw new Error(`Gemini ${lastStatus}: ${JSON.stringify(lastData).slice(0, 200)}`);
 }
 
-/** Pull a JSON object out of a model response (handles ``` fences + surrounding text). */
 function extractJson(text) {
   const str = String(text || '').trim();
   if (!str) return null;
@@ -216,26 +173,67 @@ function extractJson(text) {
   return null;
 }
 
-// Lenient schema — missing/wrong fields fall back to empty strings / arrays.
+const strArr = () => z.array(z.string().catch('')).catch([]);
 const resumeSchema = z.object({
   name: z.string().catch(''),
   email: z.string().catch(''),
   phone: z.string().catch(''),
   summary: z.string().catch(''),
-  experience: z.array(z.string().catch('')).catch([]),
-  education: z.array(z.string().catch('')).catch([]),
-  skills: z.array(z.string().catch('')).catch([]),
+  experience: strArr(),
+  education: strArr(),
+  skills: strArr(),
+  certifications: strArr(),
+  languages: strArr(),
+  projects: strArr(),
+  awards: strArr(),
 });
 
-const EMPTY_RESUME = {
-  name: '',
-  email: '',
-  phone: '',
-  summary: '',
-  experience: [],
-  education: [],
-  skills: [],
-};
+// ---------------------------------------------------------------- persistence & audit
+
+async function persistDraft(uid, draft) {
+  try {
+    await db.collection('users').doc(String(uid)).collection('resumeDrafts').doc('latest').set({
+      parsed: draft.parsed,
+      review: draft.review,
+      plan: draft.plan,
+      missing: draft.missing,
+      updatedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    console.warn('[resumeIngest] draft persist failed:', err && err.code);
+  }
+}
+
+/** Non-PII audit record only: codes, sizes, plans, counts. Never content. */
+function writeAudit(uid, entry) {
+  try {
+    const record = {
+      at: new Date().toISOString(),
+      uid: String(uid || '').slice(0, 12) + (uid ? '*' : ''),
+      mime: entry.mime || '',
+      bytes: Number(entry.bytes || 0),
+      plan: entry.plan || '',
+      outcome: entry.outcome || '',
+      code: entry.code || '',
+      confidence: entry.confidence || null,
+      score: entry.score || null,
+      sectionsFound: entry.found || [],
+      sectionsMissing: entry.missing || [],
+    };
+    // Fire-and-forget; audit must never block the client or log PII.
+    db.collection('resume_parse_audit')
+      .add(record)
+      .catch(() => {});
+  } catch {
+    /* ignore */
+  }
+}
+
+// ---------------------------------------------------------------- error responses
+
+function sendError(res, status, code, message, extra = {}) {
+  res.status(status).json({ ok: false, code, error: message, ...extra });
+}
 
 const UNREADABLE_MESSAGE =
   "We couldn't read this file. Please ensure it is not password-protected and try uploading a PDF or DOCX.";
@@ -261,19 +259,20 @@ exports.parseResumeUpload = onRequest(
       return;
     }
 
-    // Abuse guard: cap resume-parsing calls (expensive text extraction + Gemini).
     if (!rateLimit('resume', req, { max: 10, windowMs: 60_000 })) {
-      res.status(429).json({ error: 'Too many uploads. Please wait a minute and try again.' });
+      sendError(res, 429, 'RATE_LIMITED', 'Too many uploads. Please wait a minute and try again.');
       return;
     }
 
-    // Edit allowance enforcement: identify the user, enforce the per-plan free edit
-    // limit, and increment the lifetime edit counter (never resets on page reload).
+    // ---- Stage 0: auth + per-plan edit allowance (unchanged enforcement).
     const decoded = await verifyIdToken(req);
     if (!decoded) {
-      res
-        .status(401)
-        .json({ error: 'Authentication required to edit your resume. Please sign in.' });
+      sendError(
+        res,
+        401,
+        'AUTH_REQUIRED',
+        'Authentication required to edit your resume. Please sign in.'
+      );
       return;
     }
     const planId = (await getPlanId(decoded.uid)) || 'basic';
@@ -282,17 +281,20 @@ exports.parseResumeUpload = onRequest(
     const editsUsed = Number((userSnap.data() || {}).editsUsed || 0);
     const allowance = evaluateEditAllowance(planId, editsUsed);
     if (!allowance.allowed) {
-      res.status(403).json({
-        error:
-          `You've used all ${allowance.limit} free edit(s) included with your plan. ` +
+      sendError(
+        res,
+        403,
+        'EDIT_LIMIT_REACHED',
+        `You've used all ${allowance.limit} free edit(s) included with your plan. ` +
           'Upgrade to Pro (2 edits) or Business (3 edits) for more.',
-        code: 'EDIT_LIMIT_REACHED',
-        editsUsed,
-        editsLimit: allowance.limit,
-      });
+        {
+          editsUsed,
+          editsLimit: allowance.limit,
+          plan: PLAN_LABELS[allowance.plan] || allowance.plan,
+        }
+      );
       return;
     }
-    await userRef.set({ editsUsed: FieldValue.increment(1) }, { merge: true });
 
     const body = parseBody(req);
     const fileName = String(body.fileName || '').trim();
@@ -300,7 +302,7 @@ exports.parseResumeUpload = onRequest(
     const data = String(body.data || body.base64 || '').trim();
 
     if (!data) {
-      res.status(400).json({ error: 'No file data provided.' });
+      sendError(res, 400, 'NO_FILE_DATA', 'No file data provided.');
       return;
     }
 
@@ -310,61 +312,168 @@ exports.parseResumeUpload = onRequest(
       buffer = Buffer.from(clean, 'base64');
       if (!buffer.length) throw new Error('empty buffer');
     } catch {
-      res.status(422).json({ error: UNREADABLE_MESSAGE });
+      sendError(res, 422, 'CORRUPT_OR_EMPTY', UNREADABLE_MESSAGE);
       return;
     }
 
-    const extractor = resolveExtractor(mimeType, fileName);
-    if (!extractor) {
-      res.status(422).json({
-        error: 'Unsupported file type. Please upload a PDF, DOCX, DOC, TXT, or RTF file.',
+    // ---- Stage 1: validation (type / size / magic bytes / encryption).
+    const v = intake.validateUpload(buffer, mimeType, fileName);
+    if (!v.ok) {
+      writeAudit(decoded.uid, {
+        mime: mimeType,
+        bytes: buffer.length,
+        plan: planId,
+        outcome: 'rejected',
+        code: v.code,
       });
-      return;
-    }
-
-    let text = '';
-    try {
-      text = await extractor(buffer);
-    } catch (err) {
-      console.error('[resumeIngest] extraction failed:', err && err.message);
-      res.status(422).json({ error: UNREADABLE_MESSAGE });
-      return;
-    }
-
-    if (!text || text.length < 2) {
-      res.status(422).json({
-        error:
-          "We couldn't extract any text from this file. It may be a scanned image or empty — please try a text-based PDF or DOCX.",
-      });
-      return;
-    }
-
-    let structured = EMPTY_RESUME;
-    try {
-      const prompt =
-        'Extract the following resume text into a JSON object with these fields: ' +
-        'name, email, phone, summary, experience (array), education (array), skills (array). ' +
-        'Return ONLY valid JSON.\n\nResume text:\n' +
-        text.slice(0, 12000);
-      const answer = await askGemini(prompt);
-      const json = extractJson(answer);
-      if (json && typeof json === 'object') {
-        structured = resumeSchema.parse(json);
+      if (v.code === 'FILE_TOO_LARGE') {
+        sendError(res, 413, 'FILE_TOO_LARGE', v.error, { maxBytes: intake.MAX_BYTES });
+      } else {
+        sendError(res, 422, v.code, v.error);
       }
+      return;
+    }
+
+    // ---- Stage 2: extraction.
+    let extracted;
+    try {
+      extracted = await intake.extractByKind(v.kind, buffer);
     } catch (err) {
+      console.error('[resumeIngest] extraction failed:', (err && err.code) || (err && err.message));
+      writeAudit(decoded.uid, {
+        mime: mimeType,
+        bytes: buffer.length,
+        plan: planId,
+        outcome: 'rejected',
+        code: 'CORRUPT_OR_EMPTY',
+      });
+      sendError(res, 422, 'CORRUPT_OR_EMPTY', UNREADABLE_MESSAGE);
+      return;
+    }
+
+    if (extracted.scanned) {
+      writeAudit(decoded.uid, {
+        mime: mimeType,
+        bytes: buffer.length,
+        plan: planId,
+        outcome: 'rejected',
+        code: 'SCANNED_PDF_OCR_NEEDED',
+      });
+      sendError(
+        res,
+        422,
+        'SCANNED_PDF_OCR_NEEDED',
+        'This PDF is scanned (image-only) and needs OCR. Please upload a text-based PDF or DOCX.'
+      );
+      return;
+    }
+
+    const text = extracted.text;
+    if (!text || text.length < 2) {
+      writeAudit(decoded.uid, {
+        mime: mimeType,
+        bytes: buffer.length,
+        plan: planId,
+        outcome: 'rejected',
+        code: 'CORRUPT_OR_EMPTY',
+      });
+      sendError(
+        res,
+        422,
+        'CORRUPT_OR_EMPTY',
+        "We couldn't extract any text from this file. It may be a scanned image or empty — please try a text-based PDF or DOCX."
+      );
+      return;
+    }
+
+    // ---- Stage 3: resume confidence review (before any AI call).
+    const review = intake.scoreResume(text);
+    if (review.confidence === 'low' && !review.contact) {
+      const missing = review.missing.length ? review.missing : intake.CORE_SECTIONS.slice();
+      writeAudit(decoded.uid, {
+        mime: mimeType,
+        bytes: buffer.length,
+        plan: planId,
+        outcome: 'rejected',
+        code: 'NOT_A_RESUME',
+        confidence: review.confidence,
+        score: review.score,
+        missing,
+      });
+      sendError(
+        res,
+        422,
+        'NOT_A_RESUME',
+        'This file does not appear to be a resume. Missing sections: ' +
+          missing.join(', ') +
+          '. Upload a resume or continue manually.',
+        { confidence: review.confidence, score: review.score, missingSections: missing }
+      );
+      return;
+    }
+
+    // ---- Stage 4: deterministic canonical parse (zero-blank fallback).
+    const deterministic = intake.parseCanonical(text);
+    const lang = intake.detectLanguage(text);
+
+    // ---- Stage 5: plan-tiered AI structuring + quality gates.
+    let aiJson = {};
+    let aiFailed = false;
+    try {
+      const answer = await askGemini(intake.buildPrompt(text, planId, lang));
+      const json = extractJson(answer);
+      if (json && typeof json === 'object') aiJson = resumeSchema.parse(json);
+    } catch (err) {
+      aiFailed = true;
       console.warn(
-        '[resumeIngest] AI structuring failed, returning raw text fallback:',
+        '[resumeIngest] AI structuring failed (deterministic fallback):',
         err && err.message
       );
-      structured = { ...EMPTY_RESUME, summary: text.slice(0, 300) };
     }
+
+    const final = intake.assembleFinal(aiJson, deterministic, text);
+    if (aiFailed) {
+      final.warnings.unshift('AI unavailable — draft built deterministically from your file.');
+    }
+
+    // ---- Stage 6: persist structured draft + non-PII audit.
+    const editsRemaining = Math.max(0, allowance.limit - editsUsed - 1);
+    await userRef.set({ editsUsed: FieldValue.increment(1) }, { merge: true });
+    const planInfo = { id: planId, label: PLAN_LABELS[planId] || planId, editsRemaining };
+
+    await persistDraft(decoded.uid, {
+      parsed: final.parsed,
+      review,
+      plan: planInfo,
+      missing: final.missing,
+    });
+    writeAudit(decoded.uid, {
+      mime: mimeType,
+      bytes: buffer.length,
+      plan: planId,
+      outcome: 'ok',
+      code: 'OK',
+      confidence: review.confidence,
+      score: review.score,
+      found: review.found,
+      missing: final.missing,
+    });
 
     res.status(200).json({
       ok: true,
+      code: 'OK',
       fileName,
       mimeType,
-      parsed: structured,
-      rawText: text.slice(0, 12000),
+      parsed: final.parsed,
+      review: {
+        confidence: review.confidence,
+        score: review.score,
+        found: review.found,
+        missing: final.missing,
+      },
+      plan: planInfo,
+      warnings: final.warnings,
+      flags: final.flags,
     });
   }
 );

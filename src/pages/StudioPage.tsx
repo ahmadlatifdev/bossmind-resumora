@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { t } from '../lib/i18n.js';
+import { t, tFormat } from '../lib/i18n.js';
 import { useLangOptional } from '../i18n/LangContext';
 import { useAuth } from '../auth/AuthContext';
 import { doc, getDoc } from 'firebase/firestore';
@@ -47,6 +47,16 @@ export default function StudioPage() {
   const [parsed, setParsed] = useState(() => loadResumeDraft());
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [review, setReview] = useState<{
+    confidence: string;
+    found: string[];
+    missing: string[];
+  } | null>(null);
+  const [planInfo, setPlanInfo] = useState<{
+    id: string;
+    label: string;
+    editsRemaining: number;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [toast, setToast] = useState<string | null>(() => consumeNextToast());
@@ -165,6 +175,35 @@ export default function StudioPage() {
     window.setTimeout(() => setJustParsed(false), 1600);
   }
 
+  function localizedUploadError(data: any, status: number) {
+    const code = data && typeof data.code === 'string' ? data.code : '';
+    const missing =
+      data && Array.isArray(data.missingSections) ? data.missingSections.join(', ') : '';
+    switch (code) {
+      case 'EDIT_LIMIT_REACHED':
+        return tFormat(lang, 'studio.editLimitReached', {
+          limit: String(data && data.editsLimit != null ? data.editsLimit : ''),
+          plan: String(data && data.plan ? data.plan : ''),
+        });
+      case 'NOT_A_RESUME':
+        return tFormat(lang, 'studio.notAResume', { sections: missing });
+      case 'SCANNED_PDF_OCR_NEEDED':
+        return t(lang, 'studio.scannedPdfOcr');
+      case 'ENCRYPTED_PDF':
+        return t(lang, 'studio.encryptedPdf');
+      case 'FILE_TOO_LARGE':
+        return t(lang, 'studio.fileTooLarge');
+      case 'CORRUPT_OR_EMPTY':
+        return t(lang, 'studio.corruptFile');
+      case 'UNSUPPORTED_TYPE':
+        return t(lang, 'studio.unsupportedType');
+      default:
+        return (
+          (data && typeof data.error === 'string' && data.error) || `Upload failed (${status})`
+        );
+    }
+  }
+
   async function onUpload(event) {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -187,10 +226,12 @@ export default function StudioPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || `Upload failed (${res.status})`);
+        setError(localizedUploadError(data, res.status));
         return;
       }
       applyParsed(data.parsed || {});
+      setReview(data.review || null);
+      setPlanInfo(data.plan || null);
       setMessage(t(lang, 'studio.parsedOk'));
       void recordClientServiceEvent('resume_uploaded', {
         fileName: file.name,
@@ -218,10 +259,12 @@ export default function StudioPage() {
       .then((res) => res.json().catch(() => ({})))
       .then((data) => {
         if (!data.ok) {
-          setError(data.error || 'Structuring failed.');
+          setError(localizedUploadError(data, 422));
           return;
         }
         applyParsed(data.parsed || {});
+        setReview(data.review || null);
+        setPlanInfo(data.plan || null);
         setMessage(t(lang, 'studio.parsedOk'));
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'Structuring failed.'))
@@ -359,6 +402,40 @@ export default function StudioPage() {
             {localize(selectedPlan.name, lang)} ({selectedPlan.priceLabel})
           </strong>
         </p>
+      ) : null}
+
+      {planInfo || review ? (
+        <div className="panel pipeline-status" aria-live="polite">
+          <p className="muted">
+            {t(lang, 'studio.pipelineUpload')} ✓ →{' '}
+            {parsed && (parsed.name || parsed.summary)
+              ? `${t(lang, 'studio.pipelineReview')} ✓`
+              : t(lang, 'studio.pipelineReview')}{' '}
+            → {t(lang, 'studio.pipelineDownload')}
+          </p>
+          {planInfo ? (
+            <p className="muted">
+              {tFormat(lang, 'studio.planApplied', {
+                plan: planInfo.label,
+                edits: planInfo.editsRemaining,
+              })}
+            </p>
+          ) : null}
+          {review ? (
+            <p className="muted">
+              {tFormat(lang, 'studio.sectionsFound', { found: review.found.length })}
+              {review.missing && review.missing.length ? (
+                <span>
+                  {' · '}
+                  {tFormat(lang, 'studio.sectionsMissing', {
+                    missing: review.missing.join(', '),
+                  })}{' '}
+                  {t(lang, 'studio.missingHint')}
+                </span>
+              ) : null}
+            </p>
+          ) : null}
+        </div>
       ) : null}
 
       <div className="mode-tabs" role="tablist">

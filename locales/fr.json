@@ -627,5 +627,19 @@
   "reels.watchOnInstagram": "Regarder sur Instagram",
   "reels.watchOnTikTok": "Regarder sur TikTok",
   "legal.agreeTerms": "J’accepte les Conditions d’utilisation et la Politique de confidentialité",
-  "legal.agreeRequired": "Vous devez accepter les Conditions d’utilisation et la Politique de confidentialité pour continuer."
+  "legal.agreeRequired": "Vous devez accepter les Conditions d’utilisation et la Politique de confidentialité pour continuer.",
+  "studio.pipelineUpload": "Étape 1 — Téléverser",
+  "studio.pipelineReview": "Étape 2 — Vérifier le brouillon IA",
+  "studio.pipelineDownload": "Étape 3 — Télécharger le PDF final",
+  "studio.sectionsFound": "Sections trouvées dans votre fichier : {found}",
+  "studio.sectionsMissing": "Absentes de votre fichier : {missing}",
+  "studio.missingHint": "Ajoutez-les manuellement ou demandez à l’IA de les rédiger.",
+  "studio.planApplied": "Plan appliqué : {plan} · {edits} modification(s) gratuite(s) restante(s)",
+  "studio.notAResume": "Ce fichier ne semble pas être un CV. Sections manquantes : {sections}. Téléversez un CV ou continuez manuellement.",
+  "studio.scannedPdfOcr": "Ce PDF est numérisé (image seule) et nécessite une OCR. Téléversez un PDF texte ou un DOCX.",
+  "studio.encryptedPdf": "Ce PDF est protégé par mot de passe. Retirez le mot de passe et réessayez.",
+  "studio.fileTooLarge": "Ce fichier est trop volumineux. Taille maximale : 10 Mo.",
+  "studio.corruptFile": "Impossible de lire ce fichier — il semble corrompu ou vide. Essayez un autre fichier.",
+  "studio.unsupportedType": "Type de fichier non pris en charge. Téléversez un PDF, DOCX, DOC ou TXT.",
+  "studio.editLimitReached": "Vous avez utilisé vos {limit} modification(s) gratuite(s) du plan {plan}. Passez à Pro (2) ou Business (3) pour plus."
 }

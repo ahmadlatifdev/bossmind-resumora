@@ -1,0 +1,670 @@
+/**
+ * resumeIntake — deterministic Resume Studio intake pipeline.
+ *
+ * Stage 1: upload validation (type / size / magic bytes / encryption).
+ * Stage 2: full-text extraction (DOCX incl. tables, headers/footers, text
+ *          boxes via dependency-free zip+XML walk; PDF text layer; DOC; TXT).
+ * Stage 3: resume confidence review (is this actually a resume?).
+ * Stage 4: canonical section normalization (EN/FR/ES heading heuristics).
+ * Stage 5: quality gates (zero-blank guarantee, placeholder/invention flags).
+ *
+ * Pure functions only — no Firebase, no network, no PII logging.
+ */
+'use strict';
+
+const zlib = require('zlib');
+
+const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
+
+const CORE_SECTIONS = Object.freeze(['summary', 'experience', 'education', 'skills']);
+const OPTIONAL_SECTIONS = Object.freeze(['certifications', 'languages', 'projects', 'awards']);
+const ALL_SECTIONS = Object.freeze([...CORE_SECTIONS, ...OPTIONAL_SECTIONS]);
+
+// ---------------------------------------------------------------- heading heuristics (EN/FR/ES)
+
+const HEADINGS = Object.freeze({
+  summary: {
+    en: /\b(summary|professional summary|profile|objective|about me|career objective)\b/i,
+    fr: /\b(r[ée]sum[ée]|profil|objectif|à propos|à propos de moi)\b/i,
+    es: /\b(perfil|resumen|objetivo|acerca de m[íi])\b/i,
+  },
+  experience: {
+    en: /\b(work experience|professional experience|experience|employment|work history|career history)\b/i,
+    fr: /\b(exp[ée]rience|exp[ée]rience professionnelle|parcours professionnel|emplois?|historique)\b/i,
+    es: /\b(experiencia|experiencia laboral|historial laboral|empleos?|trayectoria)\b/i,
+  },
+  education: {
+    en: /\b(education|academic background|qualifications)\b/i,
+    fr: /\b(formation|formations|[ée]ducation|etudes|[ée]tudes|dipl[ôo]mes)\b/i,
+    es: /\b(educaci[óo]n|formaci[óo]n|estudios|titulaci[óo]n)\b/i,
+  },
+  skills: {
+    en: /\b(skills|competencies|technical skills|core skills|expertise|technologies)\b/i,
+    fr: /\b(comp[ée]tences|aptitudes|savoir-faire|technologies|outils)\b/i,
+    es: /\b(habilidades|competencias|aptitudes|destrezas|tecnolog[íi]as)\b/i,
+  },
+  certifications: {
+    en: /\b(certifications?|certificates?|licenses?)\b/i,
+    fr: /\b(certifications?|certificats?)\b/i,
+    es: /\b(certificaciones?|certificados?)\b/i,
+  },
+  languages: {
+    en: /\b(languages?)\b/i,
+    fr: /\b(langues?)\b/i,
+    es: /\b(idiomas?|lenguas?)\b/i,
+  },
+  projects: {
+    en: /\b(projects?|personal projects|portfolio)\b/i,
+    fr: /\b(projets?|r[ée]alisations)\b/i,
+    es: /\b(proyectos?|portafolio)\b/i,
+  },
+  awards: {
+    en: /\b(awards?|honors?|achievements?)\b/i,
+    fr: /\b(prix|distinctions?|r[ée]compenses?)\b/i,
+    es: /\b(premios?|honores?|reconocimientos?)\b/i,
+  },
+});
+
+const LANG_KEYS = Object.freeze(['en', 'fr', 'es']);
+
+function detectLanguage(text) {
+  const scores = { en: 0, fr: 0, es: 0 };
+  for (const key of ALL_SECTIONS) {
+    for (const lang of LANG_KEYS) {
+      if (HEADINGS[key][lang].test(text)) scores[lang] += 1;
+    }
+  }
+  let best = 'en';
+  for (const lang of LANG_KEYS) {
+    if (scores[lang] > scores[best]) best = lang;
+  }
+  return scores[best] > 0 ? best : 'en';
+}
+
+// ---------------------------------------------------------------- contact heuristics
+
+const EMAIL_RE = /\b[\w.+-]+@[\w-]+\.[A-Za-z]{2,}\b/;
+const PHONE_RE =
+  /\b(?:\+?\d{1,3}[\s().-]?)?(?:\(\d{2,4}\)[\s.-]?)?\d{3}[\s().-]?\d{3}[\s().-]?\d{1,4}\b/;
+const URL_RE = /https?:\/\/[^\s<>"']+/g;
+const YEAR_RE = /\b(19|20)\d{2}\b/;
+const DATE_RANGE_RE =
+  /\b((19|20)\d{2})\s*[-–—]\s*((19|20)\d{2}|present|current|aujourd'hui|actual|actuel|aujourdhui)\b/i;
+const PLACEHOLDER_RE =
+  /\b(lorem ipsum|placeholder|todo|fixme|xxx+|your name|your email|company name|insert .* here|sample text)\b/i;
+
+function hasContact(text) {
+  return EMAIL_RE.test(text) || PHONE_RE.test(text);
+}
+
+function hasBullets(text) {
+  return /(^|\n)\s*[•▪◦‣·*\-–—]\s+\S/m.test(text);
+}
+
+// ---------------------------------------------------------------- Stage 1: validation
+
+function sniffKind(buffer, mimeType, fileName) {
+  const mime = String(mimeType || '').toLowerCase();
+  const name = String(fileName || '').toLowerCase();
+  const is = (t) => mime.includes(t) || name.endsWith(t.replace('.', ''));
+  if (is('.pdf')) return 'pdf';
+  if (is('docx') || is('.docx')) return 'docx';
+  if (mime === 'application/msword' || name.endsWith('.doc')) return 'doc';
+  return 'text';
+}
+
+/**
+ * @returns {{ok:true, kind:string} | {ok:false, code:string, error:string}}
+ */
+function validateUpload(buffer, mimeType, fileName) {
+  if (!buffer || !buffer.length || buffer.length < 64) {
+    return { ok: false, code: 'CORRUPT_OR_EMPTY', error: 'File is empty or corrupted.' };
+  }
+  if (buffer.length > MAX_BYTES) {
+    return { ok: false, code: 'FILE_TOO_LARGE', error: 'File exceeds the 10 MB limit.' };
+  }
+  const kind = sniffKind(buffer, mimeType, fileName);
+
+  if (kind === 'pdf') {
+    if (buffer.toString('latin1', 0, 5) !== '%PDF-') {
+      return { ok: false, code: 'CORRUPT_OR_EMPTY', error: 'File is not a valid PDF.' };
+    }
+    // Encrypted PDFs (owner or user password) cannot be parsed safely.
+    if (buffer.toString('latin1').includes('/Encrypt')) {
+      return { ok: false, code: 'ENCRYPTED_PDF', error: 'PDF is password-protected.' };
+    }
+    return { ok: true, kind };
+  }
+  if (kind === 'docx') {
+    if (buffer[0] !== 0x50 || buffer[1] !== 0x4b || buffer[2] !== 0x03 || buffer[3] !== 0x04) {
+      return { ok: false, code: 'CORRUPT_OR_EMPTY', error: 'File is not a valid DOCX.' };
+    }
+    return { ok: true, kind };
+  }
+  if (kind === 'doc') {
+    if (buffer[0] !== 0xd0 || buffer[1] !== 0xcf || buffer[2] !== 0x11 || buffer[3] !== 0xe0) {
+      return { ok: false, code: 'CORRUPT_OR_EMPTY', error: 'File is not a valid DOC.' };
+    }
+    return { ok: true, kind };
+  }
+  // Text-like: reject binary content (NUL bytes in the first 4 KB).
+  const head = buffer.subarray(0, Math.min(4096, buffer.length));
+  if (head.includes(0)) {
+    return { ok: false, code: 'CORRUPT_OR_EMPTY', error: 'File appears to be binary, not text.' };
+  }
+  return { ok: true, kind };
+}
+
+// ---------------------------------------------------------------- Stage 2: extraction
+
+function decodeXmlEntities(s) {
+  return String(s)
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
+}
+
+/** Walk WordprocessingML: text runs, paragraphs, tabs, breaks — in document order. */
+function xmlToText(xml) {
+  const re = /<w:(p|t|tab|br)\b[^>]*(\/)?>|<\/w:p>|<\/w:t>/g;
+  let out = '';
+  let last = 0;
+  let inT = false;
+  let m;
+  while ((m = re.exec(xml))) {
+    if (inT) out += decodeXmlEntities(xml.slice(last, m.index));
+    const tag = m[0];
+    const selfClosing = Boolean(m[2]);
+    if (/^<w:t\b/.test(tag) && !selfClosing) {
+      inT = true;
+    } else if (tag === '</w:t>') {
+      inT = false;
+    } else if (/^<w:tab\b/.test(tag)) {
+      out += ' ';
+    } else if (/^<w:br\b/.test(tag)) {
+      out += '\n';
+    } else if (/^<w:p\b/.test(tag) || tag === '</w:p>') {
+      out += '\n';
+    }
+    last = m.index + tag.length;
+  }
+  if (inT) out += decodeXmlEntities(xml.slice(last));
+  return out
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/**
+ * Minimal zip central-directory reader (no external deps; Node zlib handles
+ * deflate). Returns the inflated bytes of entries matching `filter`.
+ */
+function readZipEntries(buffer, filter) {
+  const buf = buffer;
+  let eocd = -1;
+  const min = Math.max(0, buf.length - 65558);
+  for (let i = buf.length - 22; i >= min; i--) {
+    if (buf[i] === 0x50 && buf[i + 1] === 0x4b && buf[i + 2] === 0x05 && buf[i + 3] === 0x06) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd < 0) throw new Error('zip: no end-of-central-directory');
+  const count = buf.readUInt16LE(eocd + 10);
+  const cdStart = buf.readUInt32LE(eocd + 16);
+  const out = [];
+  let p = cdStart;
+  for (let n = 0; n < count; n++) {
+    if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error('zip: bad central directory');
+    const method = buf.readUInt16LE(p + 10);
+    const compSize = buf.readUInt32LE(p + 20);
+    const nameLen = buf.readUInt16LE(p + 28);
+    const extraLen = buf.readUInt16LE(p + 30);
+    const commentLen = buf.readUInt16LE(p + 32);
+    const localOff = buf.readUInt32LE(p + 42);
+    const name = buf.toString('utf8', p + 46, p + 46 + nameLen);
+    if (filter(name)) {
+      const nl = buf.readUInt16LE(localOff + 26);
+      const el = buf.readUInt16LE(localOff + 28);
+      const start = localOff + 30 + nl + el;
+      const chunk = buf.subarray(start, start + compSize);
+      out.push({ name, data: method === 0 ? chunk : zlib.inflateRawSync(chunk) });
+    }
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  return out;
+}
+
+const DOCX_PARTS_RE = /^word\/(document|header\d*|footer\d*)\.xml$/i;
+
+/** DOCX: paragraphs + tables + headers/footers + text boxes (all are w:t runs). */
+function extractDocxText(buffer) {
+  let text = '';
+  try {
+    const parts = readZipEntries(buffer, (n) => DOCX_PARTS_RE.test(n));
+    for (const part of parts) text += (text ? '\n' : '') + xmlToText(part.data.toString('utf8'));
+  } catch (err) {
+    text = '';
+  }
+  if (!text.trim()) {
+    throw new Error('docx: no extractable text');
+  }
+  return text.trim();
+}
+
+async function extractDocxFallback(buffer) {
+  const mammoth = require('mammoth');
+  const result = await mammoth.extractRawText({ buffer });
+  return String(result && result.value ? result.value : '').trim();
+}
+
+async function extractPdf(buffer) {
+  const { PDFParse } = require('pdf-parse');
+  let raw = '';
+  try {
+    const parser = new PDFParse({ data: buffer });
+    const result = await parser.getText();
+    raw = String(result && result.text ? result.text : '');
+  } catch (err) {
+    const name = String((err && err.name) || (err && err.message) || '');
+    if (/password|encrypt/i.test(name) || buffer.toString('latin1').includes('/Encrypt')) {
+      const wrapped = new Error('encrypted');
+      wrapped.code = 'ENCRYPTED_PDF';
+      throw wrapped;
+    }
+    throw err;
+  }
+  // v2 emits "-- N of M --" page separators; strip them before scanned detection.
+  const text = raw.replace(/^\s*--\s*\d+\s+of\s+\d+\s*--\s*$/gm, '').trim();
+  return text;
+}
+
+async function extractDoc(buffer) {
+  const WordExtractor = require('word-extractor');
+  const extractor = new WordExtractor();
+  const doc = await extractor.extract(buffer);
+  const body = String(doc && doc.getBody ? doc.getBody() : '').trim();
+  if (!body) throw new Error('doc: no extractable text');
+  return body;
+}
+
+function extractText(buffer) {
+  const text = buffer.toString('utf8').replace(/\r\n?/g, '\n').replace(/\0/g, '').trim();
+  if (!text) throw new Error('text: empty');
+  return text;
+}
+
+const KIND_EXTRACTORS = Object.freeze({
+  pdf: extractPdf,
+  docx: extractDocxText,
+  doc: extractDoc,
+  text: extractText,
+});
+
+/** Returns {text, scanned:boolean} — scanned=true only for PDFs with no text layer. */
+async function extractByKind(kind, buffer) {
+  if (kind !== 'pdf') {
+    return { text: await KIND_EXTRACTORS[kind](buffer), scanned: false };
+  }
+  const text = await extractPdf(buffer); // throws {code:'ENCRYPTED_PDF'} when protected
+  if (text) return { text, scanned: false };
+  // Image-only/scanned PDF → explicit OCR-needed, never a silent empty draft.
+  return { text: '', scanned: true };
+}
+
+// ---------------------------------------------------------------- Stage 3: resume review
+
+/**
+ * Find heading lines and split the text into canonical sections + a header block.
+ * Returns { header, sections: {key: rawText}, lang }
+ */
+function detectSections(text) {
+  const lines = String(text || '').split('\n');
+  const sections = {};
+  const lang = detectLanguage(text);
+  let headerLines = [];
+  let current = null;
+  let sawHeading = false;
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    // Heading lines are short (<64 chars), low digit density, and match a pattern.
+    let matched = null;
+    if (trimmed.length < 64 && !/\d{4,}/.test(trimmed)) {
+      for (const key of ALL_SECTIONS) {
+        if (HEADINGS[key][lang].test(trimmed)) {
+          matched = key;
+          break;
+        }
+      }
+    }
+    if (matched) {
+      sawHeading = true;
+      current = matched;
+      if (!sections[current]) sections[current] = [];
+      continue;
+    }
+    if (!sawHeading) {
+      headerLines.push(line);
+    } else if (current) {
+      sections[current].push(line);
+    }
+  }
+
+  return {
+    header: headerLines.join('\n').trim(),
+    sections: Object.fromEntries(
+      Object.entries(sections).map(([k, v]) => [k, v.join('\n').trim()])
+    ),
+    lang,
+  };
+}
+
+/**
+ * Confidence score that the text is actually a resume.
+ * Returns { score, confidence, found, missing, contact }
+ */
+function scoreResume(text) {
+  const { sections, header } = detectSections(text);
+  let score = 0;
+  const contact = hasContact(text);
+  const found = CORE_SECTIONS.filter((k) => sections[k]);
+  const missing = CORE_SECTIONS.filter((k) => !sections[k]);
+
+  if (contact) score += 30;
+  score += Math.min(3, found.length) * 15;
+  if (hasBullets(text)) score += 10;
+  if (String(text || '').length > 200) score += 10;
+  if (header && header.length > 2) score += 5;
+  score = Math.min(100, score);
+
+  const confidence = score >= 50 ? 'high' : score >= 30 ? 'medium' : 'low';
+  return { score, confidence, found, missing, contact };
+}
+
+// ---------------------------------------------------------------- Stage 4: canonical parsing
+
+function firstLines(block, n) {
+  return String(block || '')
+    .split('\n')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, n);
+}
+
+function parseContact(header, fullText) {
+  const scope = [header, firstLines(fullText, 6).join('\n')].join('\n');
+  const email = (String(scope).match(EMAIL_RE) || [])[0] || '';
+  const phone = (String(scope).match(PHONE_RE) || [])[0] || '';
+  const links = Array.from(
+    new Set((String(scope).match(URL_RE) || []).map((u) => u.replace(/[),.;]+$/, '')))
+  );
+  const lines = firstLines(scope, 8);
+  const nameLine =
+    lines.find(
+      (l) =>
+        l.length > 1 &&
+        l.length <= 60 &&
+        !EMAIL_RE.test(l) &&
+        !PHONE_RE.test(l) &&
+        !/^https?:/i.test(l) &&
+        (l.match(/\d/g) || []).length / Math.max(1, l.length) < 0.5
+    ) || '';
+  const locLine =
+    lines.find(
+      (l) =>
+        (!EMAIL_RE.test(l) &&
+          !PHONE_RE.test(l) &&
+          !/^https?:/i.test(l) &&
+          /\b[A-ZÀ-ÿ][a-zà-ÿ]+,\s*[A-Z]{2}\b/.test(l)) ||
+        /\b(canada|usa|united states|france|espagne|spain|morocco|maroc|québec|quebec)\b/i.test(l)
+    ) || '';
+  return { name: nameLine, email, phone, location: locLine, links };
+}
+
+/** Split a section block into entries (by blank lines or date-range starts). */
+function splitEntries(raw, dateAware) {
+  const text = String(raw || '').trim();
+  if (!text) return [];
+  const lines = text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (!lines.length) return [];
+  if (!dateAware) return [lines.join('\n')];
+
+  const entries = [];
+  let current = [];
+  for (const line of lines) {
+    if (DATE_RANGE_RE.test(line) && current.length) {
+      entries.push(current.join('\n'));
+      current = [line];
+    } else {
+      current.push(line);
+    }
+  }
+  if (current.length) entries.push(current.join('\n'));
+  return entries;
+}
+
+/** Strip bullet glyphs but keep the content verbatim. */
+function stripBullet(line) {
+  return line.replace(/^\s*[•▪◦‣·*\-–—]\s+/, '').trim();
+}
+
+function parseCanonical(text) {
+  const { sections, header } = detectSections(text);
+  const contact = parseContact(header, text);
+  const summary = String(sections.summary || '').trim();
+  const skills = (sections.skills || '')
+    .split(/[,;•|\n]+/)
+    .map((s) => stripBullet(s))
+    .filter(Boolean);
+
+  return {
+    name: contact.name,
+    email: contact.email,
+    phone: contact.phone,
+    location: contact.location,
+    links: contact.links,
+    summary,
+    experience: splitEntries(sections.experience, true).map((e) =>
+      e.split('\n').map(stripBullet).filter(Boolean).join('\n')
+    ),
+    education: splitEntries(sections.education, true).map((e) =>
+      e.split('\n').map(stripBullet).filter(Boolean).join('\n')
+    ),
+    skills,
+    certifications: (sections.certifications || '')
+      .split(/[,;•|\n]+/)
+      .map((s) => stripBullet(s))
+      .filter(Boolean),
+    languages: (sections.languages || '')
+      .split(/[,;•|\n]+/)
+      .map((s) => stripBullet(s))
+      .filter(Boolean),
+    projects: splitEntries(sections.projects, false),
+    awards: splitEntries(sections.awards, false).flatMap((e) =>
+      e.split('\n').map(stripBullet).filter(Boolean)
+    ),
+  };
+}
+
+// ---------------------------------------------------------------- Stage 5: quality gates
+
+const isEmpty = (v) =>
+  v === undefined ||
+  v === null ||
+  v === '' ||
+  (Array.isArray(v) && !v.filter((x) => String(x).trim()).length);
+
+function currentYear() {
+  return new Date().getUTCFullYear();
+}
+
+/** Flag placeholder text, duplicated sections, invalid years, mismatched contact. */
+function flagSuspicious(parsed, sourceText) {
+  const flags = [];
+  const asText = JSON.stringify(parsed);
+  if (PLACEHOLDER_RE.test(asText)) flags.push('placeholder_text_detected');
+
+  const exp = parsed.experience || [];
+  if (exp.length > 1 && new Set(exp.map((e) => e.trim())).size !== exp.length) {
+    flags.push('duplicated_experience_entries');
+  }
+  if (parsed.summary && exp[0] && String(parsed.summary).trim() === String(exp[0]).trim()) {
+    flags.push('summary_duplicates_experience');
+  }
+
+  const yearMatches = (asText.match(YEAR_RE) || []).map(Number);
+  for (const y of yearMatches) {
+    if (y < 1950 || y > currentYear() + 1) {
+      flags.push('suspicious_year_' + y);
+      break;
+    }
+  }
+
+  if (!isEmpty(parsed.email) && hasContact(sourceText)) {
+    const srcEmail = (String(sourceText).match(EMAIL_RE) || [])[0] || '';
+    if (srcEmail && srcEmail.toLowerCase() !== String(parsed.email).toLowerCase()) {
+      flags.push('email_mismatch_with_source');
+    }
+  }
+  return flags;
+}
+
+/**
+ * Zero-blank guarantee: AI output is merged over deterministic parsing.
+ * - AI empty + source had content  → deterministic content (never blank).
+ * - Source never had the section   → explicit `missing`, empty on purpose.
+ * Returns { parsed, missing, warnings, flags }
+ */
+function assembleFinal(aiJson, deterministic, sourceText) {
+  const parsed = {
+    name: '',
+    email: '',
+    phone: '',
+    summary: '',
+    experience: [],
+    education: [],
+    skills: [],
+    certifications: [],
+    languages: [],
+    projects: [],
+    awards: [],
+  };
+  const missing = [];
+  const warnings = [];
+  const flags = [];
+
+  // Contact: deterministic source of truth; AI fills only when extraction failed.
+  parsed.name = isEmpty(aiJson && aiJson.name) ? deterministic.name || '' : String(aiJson.name);
+  parsed.email = isEmpty(aiJson && aiJson.email) ? deterministic.email || '' : String(aiJson.email);
+  parsed.phone = isEmpty(aiJson && aiJson.phone) ? deterministic.phone || '' : String(aiJson.phone);
+  parsed.location = deterministic.location || '';
+
+  for (const key of ALL_SECTIONS) {
+    const aiVal = aiJson && aiJson[key];
+    const detVal = deterministic[key];
+    const srcHas = !isEmpty(detVal);
+    if (!isEmpty(aiVal)) {
+      parsed[key] = Array.isArray(aiVal)
+        ? aiVal.map((x) => String(x).trim()).filter(Boolean)
+        : String(aiVal).trim();
+    } else if (srcHas) {
+      parsed[key] = detVal;
+      warnings.push(`AI omitted "${key}" — content restored verbatim from your file.`);
+    } else {
+      missing.push(key);
+      parsed[key] = Array.isArray(detVal) ? [] : '';
+    }
+  }
+
+  // AI must never invent employers/dates/schools not present in the source.
+  for (const key of ['experience', 'education', 'certifications', 'projects', 'awards']) {
+    for (const entry of parsed[key] || []) {
+      const yearHits = String(entry).match(YEAR_RE) || [];
+      for (const y of yearHits) {
+        if (!String(sourceText).includes(y)) {
+          flags.push(`invented_year_${y}_in_${key}`);
+          break;
+        }
+      }
+    }
+  }
+
+  flags.push(...flagSuspicious(parsed, sourceText));
+  return { parsed, missing, warnings, flags };
+}
+
+// ---------------------------------------------------------------- AI prompt (plan tiers)
+
+const TIER_INSTRUCTIONS = Object.freeze({
+  basic:
+    'Tier BASIC: produce a clean structured draft with ATS-safe plain formatting. Light professional rephrasing only.',
+  balanced:
+    'Tier PRO: stronger professional rewrite of summaries and bullets, luxury-tier polish, keep every fact verbatim.',
+  professional:
+    'Tier BUSINESS: highest-detail professional rewrite, polished leadership phrasing, keep every fact verbatim.',
+});
+
+function buildPrompt(sourceText, plan, lang) {
+  const tier = String(plan || 'basic').toLowerCase();
+  const tierLine = TIER_INSTRUCTIONS[tier] || TIER_INSTRUCTIONS.basic;
+  const { sections } = detectSections(sourceText);
+  const missing = CORE_SECTIONS.filter((k) => !sections[k]);
+  const missingLine = missing.length
+    ? 'The source file has NO content for these sections — return them EMPTY, never invent them: ' +
+      missing.join(', ') +
+      '.'
+    : 'The source file contains content for all core sections.';
+
+  return (
+    'You are a resume structuring engine. ' +
+    tierLine +
+    ' Language: ' +
+    (lang || 'en') +
+    ' — PRESERVE the source language; never translate. ' +
+    'HARD RULES: never invent employers, job titles, dates, schools, or credentials; ' +
+    'only restructure and professionally rephrase what the document contains. ' +
+    'If the source contains content for a section, that section MUST NOT be empty. ' +
+    missingLine +
+    ' Return ONLY valid JSON with fields: name, email, phone, summary, experience (array of entry strings), ' +
+    'education (array), skills (array), certifications (array), languages (array), projects (array), awards (array).' +
+    '\n\nResume text:\n' +
+    String(sourceText).slice(0, 12000)
+  );
+}
+
+module.exports = {
+  MAX_BYTES,
+  CORE_SECTIONS,
+  OPTIONAL_SECTIONS,
+  ALL_SECTIONS,
+  HEADINGS,
+  sniffKind,
+  validateUpload,
+  xmlToText,
+  readZipEntries,
+  extractDocxText,
+  extractDocxFallback,
+  extractPdf,
+  extractDoc,
+  extractText,
+  extractByKind,
+  detectSections,
+  detectLanguage,
+  scoreResume,
+  parseCanonical,
+  assembleFinal,
+  flagSuspicious,
+  buildPrompt,
+  PLACEHOLDER_RE,
+  EMAIL_RE,
+  PHONE_RE,
+};
