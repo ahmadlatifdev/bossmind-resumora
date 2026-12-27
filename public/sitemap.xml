@@ -97,4 +97,49 @@
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
+  <url>
+    <loc>https://resumora.net/blog/how-to-tailor-resume-to-job-description</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://resumora.net/blog/how-to-tailor-resume-to-job-description" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://resumora.net/fr/blog/how-to-tailor-resume-to-job-description" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://resumora.net/es/blog/how-to-tailor-resume-to-job-description" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://resumora.net/blog/how-to-tailor-resume-to-job-description" />
+  </url>
+  <url>
+    <loc>https://resumora.net/blog/ats-resume-checklist-2026</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://resumora.net/blog/ats-resume-checklist-2026" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://resumora.net/fr/blog/ats-resume-checklist-2026" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://resumora.net/es/blog/ats-resume-checklist-2026" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://resumora.net/blog/ats-resume-checklist-2026" />
+  </url>
+  <url>
+    <loc>https://resumora.net/blog/resume-tailoring-french-spanish-job-markets</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://resumora.net/blog/resume-tailoring-french-spanish-job-markets" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://resumora.net/fr/blog/resume-tailoring-french-spanish-job-markets" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://resumora.net/es/blog/resume-tailoring-french-spanish-job-markets" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://resumora.net/blog/resume-tailoring-french-spanish-job-markets" />
+  </url>
+  <url>
+    <loc>https://resumora.net/blog/how-to-explain-career-gap</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://resumora.net/blog/how-to-explain-career-gap" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://resumora.net/fr/blog/how-to-explain-career-gap" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://resumora.net/es/blog/how-to-explain-career-gap" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://resumora.net/blog/how-to-explain-career-gap" />
+  </url>
+  <url>
+    <loc>https://resumora.net/blog/cover-letter-vs-resume</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://resumora.net/blog/cover-letter-vs-resume" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://resumora.net/fr/blog/cover-letter-vs-resume" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://resumora.net/es/blog/cover-letter-vs-resume" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://resumora.net/blog/cover-letter-vs-resume" />
+  </url>
 </urlset>
