@@ -410,3 +410,10 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - Manual deploy (release `1798333474027000`, bundle `main-CXn0Wdup.js`). All routes + about/faq/contact + blog + ads.txt/robots.txt/sitemap.xml HTTP 200.
 - Owner action: tick "I confirm I have fixed the issues" → "Request review" in AdSense Policy Center, then wait.
 - Ledger entry `adsenseFinalCompliance20261227` added; committed and pushed.
+
+## 2026-12-27 - Plan edit allowances + remove Create Resume link
+
+- Added per-plan free edit allowances: Basic 1 / Pro 2 / Business 3. Server-enforced in `parseResumeUpload` (`functions/resumeIngest.js`): Bearer-token auth, plan lookup, `users/{uid}.editsUsed` lifetime counter, HTTP 403 `EDIT_LIMIT_REACHED` with upgrade path. Client `StudioPage` sends the Firebase ID token.
+- Plan copy updated in `plans.js` features + locale blurbs (EN/FR/ES: 1 free edit / 2 free edits / 3 free edits). Removed the homepage "Create Resume" link under Select a Plan.
+- Added `functions/lib/editAllowance.js` + 6 tests; functions suite 246 pass. Frontend deployed (release `1798379303419000`). Functions (`parseResumeUpload`) committed but NOT deployed (Firebase CLI expired — `firebase login --reauth` required).
+- Ledger entry `planEditAllowances20261227` added; committed and pushed.
