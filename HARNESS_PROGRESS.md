@@ -366,3 +366,10 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - Removed the unused `footer.followUs` key from `locales/{en,fr,es}.json`. LinkedIn stays dropped.
 - `npm run build` pass (13.6s). Frontend change → CI deploy path.
 - Ledger entry `socialFollowBarIconsOnly20261226` added; committed and pushed.
+
+## 2026-12-26 - Social activation confirmed (live)
+
+- Live `https://resumora.net/` HTTP 200; Organization JSON-LD `sameAs` = Facebook + Instagram + TikTok only (0 `linkedin.com`, 0 `resumora369`). Live `main.js` + Layout + app-shell chunks contain 0 `linkedin.com` / 0 `resumora369` URLs.
+- SocialFollowBar is icons-only (FB/IG/TikTok circular buttons, no heading, no text labels); footer + reels + JSON-LD LinkedIn-free. All routes HTTP 200 (/, /fr, /es, /pricing, /login, /reels, /fr/reels, /es/reels, legal, admin).
+- No fix needed → no deploy. Inert internal "linkedin" strings (Insight Tag no-op, "LinkedIn tips" video-topic locale, scheduler platform) remain but do not render/link on the homepage.
+- Ledger entry `socialActivationConfirmed20261226` added; committed and pushed.
