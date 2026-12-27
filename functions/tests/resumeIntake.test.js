@@ -10,6 +10,11 @@ const intake = require('../lib/resumeIntake');
 
 /** Build a valid minimal PDF with or without a text layer. */
 function makePdf(text) {
+  return makePdfOps([{ text, x: 72, y: 720, size: 12 }]);
+}
+
+/** Build a PDF from positioned text ops (columns/bullets/headings). */
+function makePdfOps(ops) {
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
@@ -17,7 +22,9 @@ function makePdf(text) {
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
     '',
   ];
-  const stream = text ? 'BT /F1 12 Tf 72 720 Td (' + text + ') Tj ET\n' : '';
+  const stream =
+    ops.map((o) => `BT /F1 ${o.size || 12} Tf ${o.x} ${o.y} Td (${o.text}) Tj ET`).join('\n') +
+    '\n';
   let pdf = '%PDF-1.4\n';
   const offsets = [];
   for (let i = 0; i < 5; i++) {
@@ -458,4 +465,113 @@ test('buildResumePdf rejects an empty draft with EMPTY_DRAFT', () => {
     () => buildResumePdf({}, 'en'),
     (e) => e && e.code === 'EMPTY_DRAFT'
   );
+});
+
+// ---------------------------------------------------------------- real-file regression
+
+test('glued single-line resume text still populates all four core sections', () => {
+  const glued =
+    'Jane Smith jane@example.com +1 555 010 0101 Summary Seasoned product manager with 8 years. Experience 2019 - Present Globex Inc - Led a team of six PMs 2016 - 2019 Initech - Shipped the mobile app Education 2012 - 2016 University of London, BSc Computer Science Skills Roadmapping, SQL, Figma';
+  const review = intake.scoreResume(glued);
+  assert.ok(review.found.includes('summary'), 'summary heading found');
+  assert.ok(review.found.includes('experience'), 'experience heading found');
+  assert.ok(review.found.includes('education'), 'education heading found');
+  assert.ok(review.found.includes('skills'), 'skills heading found');
+
+  const parsed = intake.parseCanonical(glued);
+  assert.ok(parsed.summary.includes('Seasoned product manager'));
+  assert.equal(parsed.experience.length, 2, 'two date-range entries split from glued text');
+  assert.ok(parsed.experience[0].includes('Globex'));
+  assert.ok(parsed.experience[1].includes('Initech'));
+  assert.ok(parsed.education[0].includes('University of London'));
+  assert.deepEqual(parsed.skills, ['Roadmapping', 'SQL', 'Figma']);
+});
+
+test('realistic EN PDF with columns and bullets populates all four sections', async () => {
+  const pdf = makePdfOps([
+    { text: 'Jane Smith', x: 72, y: 720, size: 16 },
+    { text: 'jane@example.com | +1 555 010 0101', x: 72, y: 700, size: 10 },
+    { text: 'Summary', x: 72, y: 670, size: 12 },
+    { text: 'Product manager with 8 years shipping B2B software.', x: 72, y: 650, size: 10 },
+    { text: 'Experience', x: 72, y: 620, size: 12 },
+    { text: '2019 - Present  Globex Inc', x: 72, y: 600, size: 10 },
+    { text: '- Led a team of six PMs', x: 300, y: 600, size: 10 },
+    { text: 'Education', x: 72, y: 560, size: 12 },
+    { text: '2012 - 2016  University of London, BSc', x: 72, y: 540, size: 10 },
+    { text: 'Skills', x: 72, y: 510, size: 12 },
+    { text: 'Roadmapping, SQL, Figma', x: 72, y: 490, size: 10 },
+  ]);
+  const { text, scanned } = await intake.extractByKind('pdf', pdf);
+  assert.equal(scanned, false);
+  const parsed = intake.parseCanonical(text);
+  assert.ok(parsed.summary.includes('Product manager'), `summary missing in: ${text}`);
+  assert.ok(
+    parsed.experience.length >= 1 && parsed.experience[0].includes('Globex'),
+    'experience missing'
+  );
+  assert.ok(parsed.experience[0].includes('Led a team of six PMs'), 'bullet preserved');
+  assert.ok(
+    parsed.education[0] && parsed.education[0].includes('University of London'),
+    'education missing'
+  );
+  assert.ok(parsed.skills.includes('Roadmapping'), 'skills missing');
+});
+
+test('realistic FR and ES PDFs populate all four sections with localized headings', async () => {
+  // Fixtures are ASCII-safe: pdf-parse v2 mis-decodes raw latin1 accents in
+  // hand-built PDFs (e.g. "Expérience" -> "ExpØrience"). Production PDFs carry
+  // proper encodings, which the EN/FR/ES heading regexes match with accents.
+  const fr = makePdfOps([
+    { text: 'Marie Dupont', x: 72, y: 720, size: 16 },
+    { text: 'marie@exemple.fr | +33 6 12 34 56 78', x: 72, y: 700, size: 10 },
+    { text: 'Profil', x: 72, y: 670, size: 12 },
+    { text: 'Developpeuse full-stack avec 5 ans d experience.', x: 72, y: 650, size: 10 },
+    { text: 'Experience professionnelle', x: 72, y: 620, size: 12 },
+    { text: '2021 - Present  Societe Alpha', x: 72, y: 600, size: 10 },
+    { text: '- Concu la plateforme', x: 300, y: 600, size: 10 },
+    { text: 'Formation', x: 72, y: 560, size: 12 },
+    { text: '2016 - 2021  Ecole Polytechnique', x: 72, y: 540, size: 10 },
+    { text: 'Competences', x: 72, y: 510, size: 12 },
+    { text: 'JavaScript, React, Python', x: 72, y: 490, size: 10 },
+  ]);
+  const frText = (await intake.extractByKind('pdf', fr)).text;
+  const frParsed = intake.parseCanonical(frText);
+  assert.equal(intake.detectLanguage(frText), 'fr');
+  assert.ok(frParsed.summary.includes('full-stack'), 'FR summary missing');
+  assert.ok(
+    frParsed.experience[0] && frParsed.experience[0].includes('Societe Alpha'),
+    'FR experience missing'
+  );
+  assert.ok(
+    frParsed.education[0] && frParsed.education[0].includes('Ecole Polytechnique'),
+    'FR education missing'
+  );
+  assert.ok(frParsed.skills.includes('JavaScript'), 'FR skills missing');
+
+  const es = makePdfOps([
+    { text: 'Carlos Ruiz', x: 72, y: 720, size: 16 },
+    { text: 'carlos@ejemplo.es | +34 612 345 678', x: 72, y: 700, size: 10 },
+    { text: 'Perfil', x: 72, y: 670, size: 12 },
+    { text: 'Ingeniero de datos con 6 anos de experiencia.', x: 72, y: 650, size: 10 },
+    { text: 'Experiencia laboral', x: 72, y: 620, size: 12 },
+    { text: '2020 - Actualidad  Empresa Beta', x: 72, y: 600, size: 10 },
+    { text: '- Construyo el lago de datos', x: 300, y: 600, size: 10 },
+    { text: 'Educacion', x: 72, y: 560, size: 12 },
+    { text: '2014 - 2019  Universidad de Madrid', x: 72, y: 540, size: 10 },
+    { text: 'Habilidades', x: 72, y: 510, size: 12 },
+    { text: 'Python, SQL, Spark', x: 72, y: 490, size: 10 },
+  ]);
+  const esText = (await intake.extractByKind('pdf', es)).text;
+  const esParsed = intake.parseCanonical(esText);
+  assert.equal(intake.detectLanguage(esText), 'es');
+  assert.ok(esParsed.summary.includes('Ingeniero de datos'), 'ES summary missing');
+  assert.ok(
+    esParsed.experience[0] && esParsed.experience[0].includes('Empresa Beta'),
+    'ES experience missing'
+  );
+  assert.ok(
+    esParsed.education[0] && esParsed.education[0].includes('Universidad de Madrid'),
+    'ES education missing'
+  );
+  assert.ok(esParsed.skills.includes('Spark'), 'ES skills missing');
 });

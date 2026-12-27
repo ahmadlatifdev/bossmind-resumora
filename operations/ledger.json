@@ -2479,5 +2479,19 @@
       "AdSense",
       "edit/download limit VALUES"
     ]
+  },
+  "emptySectionsHardening20261227": {
+    "recordedAt": "2026-12-27T19:45:00Z",
+    "verdict": "Fixed the reported empty Summary/Experience/Education/Skills bug. Root cause: live /api/resume/parse was still the OLD function (pre-aa8b1be, no deterministic fallback) because the intake deploy was still in flight - verified live 401 body had no code field. Hardening shipped: detectSections rewritten with two passes (whole-line headings incl. colons, then near-line-start/any-position matches) so glued single-line PDF text and column-interleaved extraction still map all core sections; splitEntries splits glued blocks at every date-range start; non-PII extraction telemetry (lengths/counts/codes only); StudioPage shows a prominent warning banner listing missing sections (never silent blank boxes); scanned PDFs return 422 SCANNED_PDF_OCR_NEEDED. Regression tests: glued single-line resume, realistic EN/FR/ES column+bullet PDF fixtures asserting all 4 sections populate (pdf-parse v2 mis-decodes raw latin1 accents in hand-built fixtures, so fixtures are ASCII-safe; production PDFs carry proper encodings). Functions suite 270 pass, 0 fail; build pass. RUNBOOK updated.",
+    "rootCause": "old live function without deterministic fallback (deploy of new pipeline pending at report time)",
+    "fixes": [
+      "detectSections: line-anchored + near-line-start/any-position heading detection (glued/column text)",
+      "splitEntries: glued single-line date-range splitting",
+      "StudioPage: banner warn with exact missing sections",
+      "resumeIngest: non-PII extraction telemetry log",
+      "tests: +3 regression tests (glued text, EN PDF, FR/ES PDFs)"
+    ],
+    "tests": "270 pass, 0 fail; frontend build pass",
+    "deployNote": "queued behind runs 52148111647 + 52149236668"
   }
 }

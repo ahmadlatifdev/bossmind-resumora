@@ -24,24 +24,24 @@ const ALL_SECTIONS = Object.freeze([...CORE_SECTIONS, ...OPTIONAL_SECTIONS]);
 
 const HEADINGS = Object.freeze({
   summary: {
-    en: /\b(summary|professional summary|profile|objective|about me|career objective)\b/i,
-    fr: /\b(r[ée]sum[ée]|profil|objectif|à propos|à propos de moi)\b/i,
-    es: /\b(perfil|resumen|objetivo|acerca de m[íi])\b/i,
+    en: /\b(summary|professional summary|profile|objective|about me|career objective|career profile)\b/i,
+    fr: /\b(r[ée]sum[ée]|profil|profil professionnel|objectif|à propos|à propos de moi)\b/i,
+    es: /\b(perfil|perfil profesional|resumen|s[íi]ntesis|sintesis|objetivo|acerca de m[íi])\b/i,
   },
   experience: {
-    en: /\b(work experience|professional experience|experience|employment|work history|career history)\b/i,
-    fr: /\b(exp[ée]rience|exp[ée]rience professionnelle|parcours professionnel|emplois?|historique)\b/i,
-    es: /\b(experiencia|experiencia laboral|historial laboral|empleos?|trayectoria)\b/i,
+    en: /\b(work experience|professional experience|employment history|work history|career history|experience)\b/i,
+    fr: /\b(exp[ée]rience professionnelle|exp[ée]riences professionnelles|exp[ée]rience|parcours professionnel|emplois?|historique professionnel)\b/i,
+    es: /\b(experiencia laboral|experiencia profesional|historial laboral|historial profesional|experiencia|empleos?|trayectoria)\b/i,
   },
   education: {
-    en: /\b(education|academic background|qualifications)\b/i,
-    fr: /\b(formation|formations|[ée]ducation|etudes|[ée]tudes|dipl[ôo]mes)\b/i,
-    es: /\b(educaci[óo]n|formaci[óo]n|estudios|titulaci[óo]n)\b/i,
+    en: /\b(education|academic background|education & training|education and training|academic qualifications|qualifications)\b/i,
+    fr: /\b(formation|formations|formation acad[ée]mique|[ée]ducation|[ée]tudes|dipl[ôo]mes?)\b/i,
+    es: /\b(educaci[óo]n|formaci[óo]n|formaci[óo]n acad[ée]mica|estudios|titulaci[óo]n)\b/i,
   },
   skills: {
-    en: /\b(skills|competencies|technical skills|core skills|expertise|technologies)\b/i,
-    fr: /\b(comp[ée]tences|aptitudes|savoir-faire|technologies|outils)\b/i,
-    es: /\b(habilidades|competencias|aptitudes|destrezas|tecnolog[íi]as)\b/i,
+    en: /\b(skills|competencies|core competencies|technical skills|core skills|technical proficiencies|expertise|technologies)\b/i,
+    fr: /\b(comp[ée]tences|comp[ée]tences techniques|aptitudes|savoir-faire|technologies|outils)\b/i,
+    es: /\b(habilidades|habilidades t[ée]cnicas|competencias|aptitudes|destrezas|tecnolog[íi]as)\b/i,
   },
   certifications: {
     en: /\b(certifications?|certificates?|licenses?)\b/i,
@@ -319,50 +319,62 @@ async function extractByKind(kind, buffer) {
 // ---------------------------------------------------------------- Stage 3: resume review
 
 /**
- * Find heading lines and split the text into canonical sections + a header block.
+ * Find heading positions and split the text into canonical sections + a header
+ * block. Two passes:
+ *  1. line-anchored headings (whole short line, optional colon) — strong signal;
+ *  2. near-line-start / any-position matches for sections still missing —
+ *     handles glued single-line PDF text and column-interleaved extraction.
  * Returns { header, sections: {key: rawText}, lang }
  */
 function detectSections(text) {
-  const lines = String(text || '').split('\n');
-  const sections = {};
+  const str = String(text || '');
   const lang = detectLanguage(text);
-  let headerLines = [];
-  let current = null;
-  let sawHeading = false;
+  const hits = [];
+  const found = new Set();
 
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-    // Heading lines are short (<64 chars), low digit density, and match a pattern.
-    let matched = null;
-    if (trimmed.length < 64 && !/\d{4,}/.test(trimmed)) {
-      for (const key of ALL_SECTIONS) {
-        if (HEADINGS[key][lang].test(trimmed)) {
-          matched = key;
-          break;
-        }
-      }
-    }
-    if (matched) {
-      sawHeading = true;
-      current = matched;
-      if (!sections[current]) sections[current] = [];
-      continue;
-    }
-    if (!sawHeading) {
-      headerLines.push(line);
-    } else if (current) {
-      sections[current].push(line);
+  // Pass 1: whole-line headings, e.g. "Experience" or "Summary:".
+  for (const key of ALL_SECTIONS) {
+    const src = HEADINGS[key][lang].source;
+    const lineRe = new RegExp(`^[ \\t]*[•▪◦‣·*\\-–—]?[ \\t]*(?:${src})[ \\t]*:?[ \\t]*$`, 'im');
+    const m = lineRe.exec(str);
+    if (m) {
+      hits.push({ key, start: m.index, end: m.index + m[0].length });
+      found.add(key);
     }
   }
 
-  return {
-    header: headerLines.join('\n').trim(),
-    sections: Object.fromEntries(
-      Object.entries(sections).map(([k, v]) => [k, v.join('\n').trim()])
-    ),
-    lang,
-  };
+  // Pass 2: near-line-start, then any-position, for sections still missing.
+  for (const key of ALL_SECTIONS) {
+    if (found.has(key)) continue;
+    const src = HEADINGS[key][lang].source;
+    const nlRe = new RegExp(`(^|[\\n])[ \\t]*[•▪◦‣·*\\-–—]?[ \\t]*(?:${src})[ \\t]*:?`, 'im');
+    const nl = nlRe.exec(str);
+    if (nl) {
+      hits.push({ key, start: nl.index + nl[1].length, end: nl.index + nl[0].length });
+      found.add(key);
+      continue;
+    }
+    const anyRe = new RegExp(src, 'i');
+    const any = anyRe.exec(str);
+    if (any) {
+      hits.push({ key, start: any.index, end: any.index + any[0].length });
+      found.add(key);
+    }
+  }
+
+  hits.sort((a, b) => a.start - b.start);
+  const seen = new Set();
+  const ordered = hits.filter((p) => (seen.has(p.key) ? false : (seen.add(p.key), true)));
+
+  const sections = {};
+  const header = ordered.length ? str.slice(0, ordered[0].start) : str;
+  for (let i = 0; i < ordered.length; i++) {
+    const contentStart = ordered[i].end;
+    const contentEnd = i + 1 < ordered.length ? ordered[i + 1].start : str.length;
+    const content = str.slice(contentStart, contentEnd).trim();
+    if (content) sections[ordered[i].key] = content;
+  }
+  return { header: header.trim(), sections, lang };
 }
 
 /**
@@ -437,6 +449,15 @@ function splitEntries(raw, dateAware) {
     .filter(Boolean);
   if (!lines.length) return [];
   if (!dateAware) return [lines.join('\n')];
+
+  if (lines.length === 1) {
+    // Glued single-line extraction (common in PDFs): split at every date-range start.
+    const parts = lines[0].split(
+      /(?=\b(?:19|20)\d{2}\s*[-–—]\s*(?:(?:19|20)\d{2}|present|current|actual|actuel|aujourd))/i
+    );
+    const chunks = parts.map((p) => p.trim()).filter(Boolean);
+    return chunks.length > 1 ? chunks : [lines[0]];
+  }
 
   const entries = [];
   let current = [];

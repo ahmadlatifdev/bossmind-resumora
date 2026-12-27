@@ -418,6 +418,18 @@ exports.parseResumeUpload = onRequest(
     const deterministic = intake.parseCanonical(text);
     const lang = intake.detectLanguage(text);
 
+    // Non-PII extraction telemetry: lengths, counts and codes only — never content.
+    console.log('[resumeIngest] extract review', {
+      kind: v.kind,
+      bytes: buffer.length,
+      textLen: text.length,
+      lang,
+      confidence: review.confidence,
+      score: review.score,
+      found: review.found,
+      missing: review.missing,
+    });
+
     // ---- Stage 5: plan-tiered AI structuring + quality gates.
     let aiJson = {};
     let aiFailed = false;

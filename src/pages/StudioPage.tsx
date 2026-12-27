@@ -529,16 +529,17 @@ export default function StudioPage() {
           {review ? (
             <p className="muted">
               {tFormat(lang, 'studio.sectionsFound', { found: review.found.length })}
-              {review.missing && review.missing.length ? (
-                <span>
-                  {' · '}
-                  {tFormat(lang, 'studio.sectionsMissing', {
-                    missing: review.missing.join(', '),
-                  })}{' '}
-                  {t(lang, 'studio.missingHint')}
-                </span>
-              ) : null}
             </p>
+          ) : null}
+          {review && review.missing && review.missing.length ? (
+            <div className="banner warn" role="status">
+              <strong>
+                {tFormat(lang, 'studio.sectionsMissing', {
+                  missing: review.missing.join(', '),
+                })}
+              </strong>{' '}
+              {t(lang, 'studio.missingHint')}
+            </div>
           ) : null}
           {warnings && warnings.length ? (
             <div role="status">
