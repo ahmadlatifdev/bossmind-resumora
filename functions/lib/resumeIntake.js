@@ -84,6 +84,59 @@ function detectLanguage(text) {
 // ---------------------------------------------------------------- contact heuristics
 
 const EMAIL_RE = /\b[\w.+-]+@[\w-]+\.[A-Za-z]{2,}\b/;
+
+// ---------------------------------------------------------------- draft identity (edit-credit protection)
+
+/**
+ * Normalize a parsed draft into a stable, comparable shape so unchanged
+ * submissions are never charged an edit credit.
+ */
+function normalizeDraftForHash(parsed) {
+  const keys = [
+    'name',
+    'email',
+    'phone',
+    'location',
+    'links',
+    'summary',
+    'experience',
+    'education',
+    'skills',
+    'certifications',
+    'languages',
+    'projects',
+    'awards',
+  ];
+  const out = {};
+  for (const key of keys) {
+    const value = parsed && parsed[key];
+    if (value == null) continue;
+    if (Array.isArray(value)) {
+      out[key] = value
+        .map((x) => String(x).trim())
+        .filter(Boolean)
+        .map((x) => x.replace(/\s+/g, ' '))
+        .sort();
+    } else if (String(value).trim()) {
+      out[key] = String(value).trim().replace(/\s+/g, ' ');
+    }
+  }
+  return out;
+}
+
+function hashString(text) {
+  const crypto = require('crypto');
+  return crypto.createHash('sha1').update(text).digest('hex').slice(0, 24);
+}
+
+/** True when the new parsed content is effectively identical to the saved draft. */
+function draftUnchanged(parsed, existingParsed) {
+  if (!existingParsed) return false;
+  return (
+    hashString(JSON.stringify(normalizeDraftForHash(parsed))) ===
+    hashString(JSON.stringify(normalizeDraftForHash(existingParsed)))
+  );
+}
 const PHONE_RE =
   /\b(?:\+?\d{1,3}[\s().-]?)?(?:\(\d{2,4}\)[\s.-]?)?\d{3}[\s().-]?\d{3}[\s().-]?\d{1,4}\b/;
 const URL_RE = /https?:\/\/[^\s<>"']+/g;
@@ -688,4 +741,7 @@ module.exports = {
   PLACEHOLDER_RE,
   EMAIL_RE,
   PHONE_RE,
+  normalizeDraftForHash,
+  hashString,
+  draftUnchanged,
 };
