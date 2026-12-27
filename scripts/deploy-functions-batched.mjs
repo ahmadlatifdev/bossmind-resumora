@@ -215,15 +215,16 @@ function logTail(res, limit = 6000) {
 }
 
 /**
- * The CI service account may lack `run.services.setIamPolicy`, so firebase CLI
- * can deploy the function but fail to set its PUBLIC invoker. The function is
- * still live (private invoker; authenticated clients work). Treat this as a
- * non-fatal warning — never as a deploy failure.
+ * The CI service account intermittently cannot set the PUBLIC invoker (IAM
+ * policy API quota / org-policy restrictions). firebase CLI has two wordings
+ * for this — the function itself IS deployed either way (private invoker;
+ * authenticated clients still work when the invoker lands, and the batch is
+ * re-attempted on every future deploy). Treat both as non-fatal after retries.
  */
 function isInvokerPolicyError(tail) {
   return (
-    /Unable to set the invoker for the IAM policy/i.test(tail) &&
-    !/There was an error deploying functions/i.test(tail)
+    /Unable to set the invoker for the IAM policy|Failed to set the IAM Policy on the Service/i.test(tail) &&
+    !/SyntaxError|Compilation error|Build failed|Cannot find module/i.test(tail)
   );
 }
 

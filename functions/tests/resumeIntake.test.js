@@ -544,8 +544,16 @@ test('deploy batcher tolerates invoker-policy IAM errors (function still deploye
     'resumora-checkout:generateResumePDF(us-central1)';
   assert.equal(mod.isInvokerPolicyError(tail), true);
 
-  // A real deploy error must NOT be tolerated.
-  const real = 'There was an error deploying functions\nresumora-checkout:generateResumePDF';
+  const alt =
+    'Failed to set the IAM Policy on the Service ' +
+    'projects/123/locations/us-central1/services/generateluxurypdf\n' +
+    'Functions deploy had errors with the following functions:\n' +
+    'resumora-checkout:generateLuxuryPdf(us-central1)\n' +
+    'There was an error deploying functions';
+  assert.equal(mod.isInvokerPolicyError(alt), true);
+
+  // A real code error must NOT be tolerated.
+  const real = 'There was an error deploying functions\nSyntaxError: Cannot find module';
   assert.equal(mod.isInvokerPolicyError(real), false);
   assert.equal(mod.isInvokerPolicyError('quota exceeded'), false);
 });
