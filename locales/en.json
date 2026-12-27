@@ -839,5 +839,14 @@
   "studio.analysis.atsTips": "ATS optimization tips",
   "studio.analysis.grammarNotes": "Grammar & wording notes",
   "studio.analysis.highlights": "Achievement highlights",
-  "studio.analysis.empty": "No structural issues found — great resume!"
+  "studio.analysis.empty": "No structural issues found — great resume!",
+  "account.job.transferable": "Transferable skills",
+  "account.job.suggestions": "Customization suggestions",
+  "account.job.achievements": "Achievements to highlight",
+  "account.job.preview": "Tailored resume preview",
+  "account.job.applySave": "Apply & Save Tailored Resume",
+  "account.job.applyNote": "Saving the tailored resume consumes one free edit. Preview first, then apply.",
+  "account.job.applied": "Tailored resume saved. Open Resume Studio to download it.",
+  "account.job.applyError": "Could not save the tailored resume. Please try again.",
+  "account.job.applying": "Saving…"
 }

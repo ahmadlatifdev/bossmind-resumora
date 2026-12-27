@@ -70,6 +70,7 @@ export default function StudioPage() {
   const [warnings, setWarnings] = useState<string[]>([]);
   const [analysis, setAnalysis] = useState<any>(null);
   const requestIdRef = useRef('');
+  const fileKeyRef = useRef('');
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [toast, setToast] = useState<string | null>(() => consumeNextToast());
@@ -231,11 +232,15 @@ export default function StudioPage() {
   async function onUpload(event) {
     const file = event.target.files?.[0];
     if (!file) return;
-    // Stable request id per submission: reused across retries of the same file,
-    // regenerated when a different file is chosen. Server dedups delayed retries.
-    if (!requestIdRef.current) {
+    // A unique request id per DISTINCT submission: a new/changed file always
+    // gets a fresh id; retrying the SAME file reuses its id (server dedups
+    // delayed retries without charging). Consecutive different uploads never
+    // share an id.
+    const fileKey = `${file.name}:${file.size}:${file.lastModified}`;
+    if (fileKeyRef.current !== fileKey) {
       requestIdRef.current =
         typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}`;
+      fileKeyRef.current = fileKey;
     }
     setFileName(file.name);
     setError('');
@@ -270,6 +275,7 @@ export default function StudioPage() {
       setWarnings(data.warnings || []);
       setAnalysis(data.analysis || null);
       setMessage(t(lang, 'studio.parsedOk'));
+      fileKeyRef.current = ''; // next submission gets a fresh request id
       void recordClientServiceEvent('resume_uploaded', {
         fileName: file.name,
         source: 'upload_parsed',

@@ -1011,6 +1011,32 @@ function achievementSuggestions(jdText, draft) {
   return scored.length ? scored : bullets.filter((b) => /\d|%/.test(b)).slice(0, 3);
 }
 
+/**
+ * Build an actual tailored resume draft from the saved draft + a job-match
+ * result. Restructures ONLY the client's real content:
+ * - summary → tailoredSummary (when available), else original
+ * - skills → matched keywords first, then the remaining listed skills
+ * - experience/education/contact stay verbatim (never invented)
+ */
+function customizeDraftForJd(draft, match) {
+  const base = draft && typeof draft === 'object' ? draft : {};
+  const skills = Array.isArray(base.skills)
+    ? base.skills.map((s) => String(s).trim()).filter(Boolean)
+    : [];
+  const matched = Array.isArray(match && match.matchedSkills) ? match.matchedSkills : [];
+  const matchedSet = new Set(matched.map((s) => String(s).toLowerCase()));
+  const reordered = [
+    ...skills.filter((s) => matchedSet.has(s.toLowerCase())),
+    ...skills.filter((s) => !matchedSet.has(s.toLowerCase())),
+  ];
+  return {
+    ...base,
+    summary:
+      String((match && match.tailoredSummary) || base.summary || '').trim() || base.summary || '',
+    skills: [...new Set(reordered)],
+  };
+}
+
 /** Gemini prompt for career services (structure only, never invent). */
 function buildCareerPrompt(action, draftText, inputs, lang) {
   return (
@@ -1177,4 +1203,5 @@ module.exports = {
   matchOccupations,
   analyzeResumeNotes,
   achievementSuggestions,
+  customizeDraftForJd,
 };

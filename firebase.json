@@ -290,6 +290,10 @@
         "function": "careerServices"
       },
       {
+        "source": "/api/resume/customize",
+        "function": "customizeResume"
+      },
+      {
         "source": "/api/admin/master-projects",
         "function": "getMasterProjects"
       },

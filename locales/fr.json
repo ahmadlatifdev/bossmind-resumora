@@ -691,5 +691,14 @@
   "studio.analysis.atsTips": "Conseils d’optimisation ATS",
   "studio.analysis.grammarNotes": "Notes de grammaire et de style",
   "studio.analysis.highlights": "Réalisations clés",
-  "studio.analysis.empty": "Aucun problème structurel détecté — excellent CV !"
+  "studio.analysis.empty": "Aucun problème structurel détecté — excellent CV !",
+  "account.job.transferable": "Compétences transférables",
+  "account.job.suggestions": "Suggestions de personnalisation",
+  "account.job.achievements": "Réalisations à mettre en avant",
+  "account.job.preview": "Aperçu du CV personnalisé",
+  "account.job.applySave": "Appliquer et enregistrer le CV personnalisé",
+  "account.job.applyNote": "L’enregistrement du CV personnalisé consomme une modification gratuite. Vérifiez l’aperçu avant d’appliquer.",
+  "account.job.applied": "CV personnalisé enregistré. Ouvrez le Studio pour le télécharger.",
+  "account.job.applyError": "Impossible d’enregistrer le CV personnalisé. Veuillez réessayer.",
+  "account.job.applying": "Enregistrement…"
 }

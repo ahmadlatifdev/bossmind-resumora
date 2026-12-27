@@ -59,14 +59,22 @@ function editConsumption(hasExistingDraft, allowance) {
  * Ordered transaction decision (dedup BEFORE gating — delayed retries of an
  * already-processed request and unchanged content are honored even when the
  * allowance is exhausted):
- *   'dedupe'   → requestId already processed; return saved state, no charge
+ *   'dedupe'   → requestId seen in the persistent recent-id list; no charge
  *   'unchanged'→ normalized content identical to the saved draft; no charge
  *   'gated'    → modification with 0 remaining edits; block 403
  *   'consume'  → modification with edits left; increment counter
  *   'save'     → initial creation; persist without charging
  */
-function resolveEditDecision({ requestId, lastRequestId, unchanged, hasDraft, allowance }) {
-  if (requestId && lastRequestId === requestId) return 'dedupe';
+function resolveEditDecision({
+  requestId,
+  lastRequestId,
+  recentRequestIds,
+  unchanged,
+  hasDraft,
+  allowance,
+}) {
+  const recent = Array.isArray(recentRequestIds) ? recentRequestIds : [];
+  if (requestId && (lastRequestId === requestId || recent.includes(requestId))) return 'dedupe';
   if (unchanged) return 'unchanged';
   const c = editConsumption(hasDraft, allowance);
   if (c.gated) return 'gated';

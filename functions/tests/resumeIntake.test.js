@@ -870,6 +870,58 @@ test('resolveEditDecision: dedup and unchanged are honored even when allowance i
   );
 });
 
+test('resolveEditDecision: persistent recent-ids list catches delayed duplicates between newer requests', () => {
+  const { resolveEditDecision, evaluateEditAllowance } = require('../lib/editAllowance');
+  const exhausted = evaluateEditAllowance('basic', 3);
+  // r1 processed earlier; r2/r3 processed since; a DELAYED retry of r1 must still dedupe.
+  assert.equal(
+    resolveEditDecision({
+      requestId: 'r1',
+      lastRequestId: 'r3',
+      recentRequestIds: ['r1', 'r2', 'r3'],
+      unchanged: false,
+      hasDraft: true,
+      allowance: exhausted,
+    }),
+    'dedupe'
+  );
+  // A genuinely new request id is still gated.
+  assert.equal(
+    resolveEditDecision({
+      requestId: 'r9',
+      lastRequestId: 'r3',
+      recentRequestIds: ['r1', 'r2', 'r3'],
+      unchanged: false,
+      hasDraft: true,
+      allowance: exhausted,
+    }),
+    'gated'
+  );
+});
+
+test('customizeDraftForJd: real customization (summary swap + skill reorder, facts verbatim)', () => {
+  const draft = {
+    name: 'Jane Smith',
+    summary: 'Old summary.',
+    skills: ['Figma', 'SQL', 'Roadmapping'],
+    experience: ['2019 - Present  Globex'],
+    education: ['BSc CS'],
+  };
+  const match = {
+    tailoredSummary: 'Tailored summary for this role.',
+    matchedSkills: ['SQL'],
+  };
+  const c = intake.customizeDraftForJd(draft, match);
+  assert.equal(c.summary, 'Tailored summary for this role.');
+  assert.deepEqual(c.skills, ['SQL', 'Figma', 'Roadmapping'], 'matched skills first');
+  assert.deepEqual(c.experience, ['2019 - Present  Globex'], 'experience verbatim');
+  assert.equal(c.name, 'Jane Smith');
+  assert.equal(c.education.length, 1);
+  // Without a tailored summary the original is kept.
+  const c2 = intake.customizeDraftForJd(draft, { matchedSkills: [] });
+  assert.equal(c2.summary, 'Old summary.');
+});
+
 test('glued single-line resume text still populates all four core sections', () => {
   const glued =
     'Jane Smith jane@example.com +1 555 010 0101 Summary Seasoned product manager with 8 years. Experience 2019 - Present Globex Inc - Led a team of six PMs 2016 - 2019 Initech - Shipped the mobile app Education 2012 - 2016 University of London, BSc Computer Science Skills Roadmapping, SQL, Figma';

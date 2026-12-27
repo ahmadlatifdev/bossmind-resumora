@@ -1090,6 +1090,7 @@ exports.analyzeJobMatch = onRequest(
         alignmentScore: Math.max(0, Math.min(100, Number(result.alignmentScore) || 0)),
       },
       tailoredSummary: result.tailoredSummary || '',
+      customizedResume: intake.customizeDraftForJd(draft, result),
       transferableSkills: result.transferableSkills || [],
       customizationSuggestions: result.customizationSuggestions || [],
       achievementSuggestions: result.achievementSuggestions || [],
@@ -1242,6 +1243,240 @@ exports.careerServices = onRequest(
       action,
       lang,
       sections: result.sections || [],
+    });
+  }
+);
+
+// ---------------------------------------------------------------- Resume customization (Pro/Business)
+
+/**
+ * customizeResume - persists an actual tailored resume (not just suggestions):
+ * summary swapped to the tailored version, skills reordered to match the job,
+ * all other facts verbatim. Modification semantics: consumes one free edit
+ * (transactional, deduped by requestId, unchanged-safe), Pro/Business only.
+ */
+exports.customizeResume = onRequest(
+  {
+    region: 'us-central1',
+    cors: false,
+    timeoutSeconds: 60,
+    memory: '512MiB',
+    secrets: [geminiApiKey],
+  },
+  async (req, res) => {
+    cors(res, req);
+    if (req.method === 'OPTIONS') {
+      res.status(204).send('');
+      return;
+    }
+    if (req.method !== 'POST') {
+      res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+    if (!rateLimit('resume', req, { max: 10, windowMs: 60_000 })) {
+      sendError(res, 429, 'RATE_LIMITED', 'Too many requests. Please wait a minute and try again.');
+      return;
+    }
+    const decoded = await verifyIdToken(req);
+    if (!decoded) {
+      sendError(res, 401, 'AUTH_REQUIRED', 'Authentication required. Please sign in.');
+      return;
+    }
+    const planId = (await getPlanId(decoded.uid)) || 'basic';
+    const caps = getPlanCapabilities(planId);
+    if (!caps.jobAssistant) {
+      sendError(
+        res,
+        403,
+        'PRO_PLAN_REQUIRED',
+        'Job-specific resume customization is included in Pro and Business plans. Upgrade to unlock it.',
+        { plan: caps.label, nextPlan: 'Pro' }
+      );
+      return;
+    }
+
+    const body = parseBody(req);
+    const jobDescription = String(body.jobDescription || '').trim();
+    const requestId = String(body.requestId || '')
+      .trim()
+      .slice(0, 64);
+    if (jobDescription.length < 40) {
+      sendError(
+        res,
+        400,
+        'JOB_DESCRIPTION_REQUIRED',
+        'Please paste the job description to customize against.'
+      );
+      return;
+    }
+
+    const userRef = db.collection('users').doc(String(decoded.uid));
+    const draftRef = db
+      .collection('users')
+      .doc(String(decoded.uid))
+      .collection('resumeDrafts')
+      .doc('latest');
+
+    let draft = {};
+    let draftVersion = 'v1';
+    try {
+      const snap = await draftRef.get();
+      if (snap.exists) {
+        draft = (snap.data() || {}).parsed || {};
+        draftVersion = String((snap.data() || {}).updatedAt || 'v1');
+      }
+    } catch (err) {
+      console.error(
+        '[customizeResume] draft read failed:',
+        (err && err.code) || (err && err.message)
+      );
+      sendError(
+        res,
+        503,
+        'DB_UNAVAILABLE',
+        'We could not read your saved resume right now. Please try again.'
+      );
+      return;
+    }
+    if (!draft || !(draft.name || draft.summary || (draft.experience || []).length)) {
+      sendError(
+        res,
+        422,
+        'NO_RESUME_DRAFT',
+        'Upload a resume in Resume Studio first, then customize it here.'
+      );
+      return;
+    }
+
+    // Compute the tailored draft (restructure only, never invent).
+    const lang = ['en', 'fr', 'es'].includes(String(body.lang))
+      ? String(body.lang)
+      : intake.detectLanguage(JSON.stringify(draft));
+    const draftText = JSON.stringify(draft);
+    let match = null;
+    try {
+      const answer = await askGemini(intake.buildJobPrompt(jobDescription, draftText, lang));
+      const json = extractJson(answer);
+      if (json && typeof json === 'object') {
+        const parsed = jobMatchSchema.parse(json);
+        if ((parsed.keywords || []).length > 0) match = parsed;
+      }
+    } catch (err) {
+      console.warn('[customizeResume] AI failed, deterministic:', err && err.message);
+    }
+    if (!match) match = intake.jobMatchFallback(jobDescription, draft);
+    const customized = intake.customizeDraftForJd(draft, match);
+
+    // Atomic save with modification semantics (dedup -> unchanged -> gate -> consume).
+    const newContentHash = intake.hashString(
+      JSON.stringify(intake.normalizeDraftForHash(customized))
+    );
+    let txnResult;
+    try {
+      txnResult = await db.runTransaction(async (txn) => {
+        const uSnap = await txn.get(userRef);
+        const dSnap = await txn.get(draftRef);
+        const uData = uSnap.data() || {};
+        const dData = dSnap.data() || {};
+        const freshEditsUsed = Number(uData.editsUsed || 0);
+        const freshAllowance = evaluateEditAllowance(planId, freshEditsUsed);
+        const decision = resolveEditDecision({
+          requestId,
+          lastRequestId: uData.lastEditRequestId,
+          recentRequestIds: uData.recentEditRequestIds,
+          unchanged: intake.draftUnchanged(customized, dData.parsed),
+          hasDraft: dSnap.exists,
+          allowance: freshAllowance,
+        });
+        if (decision === 'dedupe') {
+          return { kind: 'dedupe', parsed: dData.parsed || customized, editsUsed: freshEditsUsed };
+        }
+        if (decision === 'unchanged') {
+          return {
+            kind: 'unchanged',
+            parsed: dData.parsed || customized,
+            editsUsed: freshEditsUsed,
+          };
+        }
+        if (decision === 'gated') {
+          return { kind: 'gated', editsUsed: freshEditsUsed, limit: freshAllowance.limit };
+        }
+        const consumed = decision === 'consume';
+        txn.set(
+          userRef,
+          {
+            lastEditRequestId: requestId || null,
+            lastEditContentHash: newContentHash,
+            ...(requestId
+              ? {
+                  recentEditRequestIds: [
+                    ...new Set([
+                      ...(Array.isArray(uData.recentEditRequestIds)
+                        ? uData.recentEditRequestIds
+                        : []),
+                      requestId,
+                    ]),
+                  ].slice(-10),
+                }
+              : {}),
+            ...(consumed ? { editsUsed: freshEditsUsed + 1 } : {}),
+          },
+          { merge: true }
+        );
+        txn.set(draftRef, {
+          parsed: customized,
+          updatedAt: new Date().toISOString(),
+          contentHash: newContentHash,
+          customizedForJd: true,
+        });
+        return { kind: 'saved', consumed, editsUsed: freshEditsUsed + (consumed ? 1 : 0) };
+      });
+    } catch (err) {
+      console.error(
+        '[customizeResume] transaction failed:',
+        (err && err.code) || (err && err.message)
+      );
+      sendError(
+        res,
+        503,
+        'DB_UNAVAILABLE',
+        'We could not save your tailored resume right now. Please try again.'
+      );
+      return;
+    }
+
+    if (txnResult.kind === 'gated') {
+      sendError(
+        res,
+        403,
+        'EDIT_LIMIT_REACHED',
+        `You've used all ${txnResult.limit} free edit(s) included with your plan. Upgrade for more.`,
+        { editsUsed: txnResult.editsUsed, editsLimit: txnResult.limit, plan: caps.label }
+      );
+      return;
+    }
+
+    writeAudit(decoded.uid, {
+      mime: 'application/json',
+      bytes: jobDescription.length,
+      plan: planId,
+      outcome: 'ok',
+      code: 'CUSTOMIZE_OK',
+      found: [],
+      missing: [],
+    });
+
+    res.status(200).json({
+      ok: true,
+      code: 'OK',
+      parsed: txnResult.parsed,
+      editConsumed: txnResult.kind === 'saved' ? txnResult.consumed : false,
+      unchanged: txnResult.kind === 'unchanged',
+      dedupe: txnResult.kind === 'dedupe',
+      plan: {
+        ...planSummary(planId, 0),
+        editsRemaining: Math.max(0, (getPlanCapabilities(planId).edits || 1) - txnResult.editsUsed),
+      },
     });
   }
 );

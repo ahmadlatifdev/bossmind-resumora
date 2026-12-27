@@ -691,5 +691,14 @@
   "studio.analysis.atsTips": "Consejos de optimización ATS",
   "studio.analysis.grammarNotes": "Notas de gramática y estilo",
   "studio.analysis.highlights": "Logros destacados",
-  "studio.analysis.empty": "No se detectaron problemas estructurales — ¡excelente CV!"
+  "studio.analysis.empty": "No se detectaron problemas estructurales — ¡excelente CV!",
+  "account.job.transferable": "Habilidades transferibles",
+  "account.job.suggestions": "Sugerencias de personalización",
+  "account.job.achievements": "Logros a destacar",
+  "account.job.preview": "Vista previa del CV personalizado",
+  "account.job.applySave": "Aplicar y guardar el CV personalizado",
+  "account.job.applyNote": "Guardar el CV personalizado consume una edición gratuita. Revise la vista previa antes de aplicar.",
+  "account.job.applied": "CV personalizado guardado. Abra el Estudio para descargarlo.",
+  "account.job.applyError": "No se pudo guardar el CV personalizado. Inténtelo de nuevo.",
+  "account.job.applying": "Guardando…"
 }

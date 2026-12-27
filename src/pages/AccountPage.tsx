@@ -160,6 +160,7 @@ export default function AccountPage() {
   const [careerBusy, setCareerBusy] = useState(false);
   const [careerResult, setCareerResult] = useState<{ sections: any[] } | null>(null);
   const [careerError, setCareerError] = useState('');
+  const [customizeBusy, setCustomizeBusy] = useState(false);
   const isProOrBusiness = ['balanced', 'professional', 'advanced'].includes(planId);
   const isBusiness = ['professional', 'advanced'].includes(planId);
   const [toast, setToast] = useState(null);
@@ -467,6 +468,51 @@ export default function AccountPage() {
     }
   }
 
+  async function onApplyCustomization() {
+    if (customizeBusy || !jobDesc.trim()) return;
+    setCustomizeBusy(true);
+    setJobError('');
+    try {
+      let token = '';
+      try {
+        token = user ? await user.getIdToken(true) : '';
+      } catch {
+        token = '';
+      }
+      const requestId =
+        typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}`;
+      const res = await fetch('/api/resume/customize', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ jobDescription: jobDesc, requestId, lang }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const code = data && data.code;
+        if (code === 'EDIT_LIMIT_REACHED') {
+          setJobError(
+            tFormat(lang, 'studio.editLimitReached', {
+              limit: String(data && data.editsLimit != null ? data.editsLimit : ''),
+              plan: String(data && data.plan ? data.plan : plan ? localize(plan.name, lang) : ''),
+            })
+          );
+        } else if (code === 'PRO_PLAN_REQUIRED') setJobError(t(lang, 'account.job.restricted'));
+        else if (code === 'AUTH_REQUIRED') setJobError(t(lang, 'account.sessionExpired'));
+        else setJobError((data && data.error) || t(lang, 'account.job.applyError'));
+        return;
+      }
+      setToast({ type: 'success', text: t(lang, 'account.job.applied') });
+    } catch (err) {
+      setJobError(err instanceof Error ? err.message : t(lang, 'account.job.applyError'));
+    } finally {
+      setCustomizeBusy(false);
+    }
+  }
+
   function openLuxModal(asset: 'cover_letter' | 'career_guide') {
     try {
       const saved = JSON.parse(localStorage.getItem('resumora_lux_inputs') || '{}');
@@ -766,11 +812,60 @@ export default function AccountPage() {
                   <strong>{t(lang, 'account.job.missing')}:</strong>{' '}
                   {(jobResult.match && jobResult.match.missingSkills.join(', ')) || '—'}
                 </p>
+                {jobResult.transferableSkills && jobResult.transferableSkills.length ? (
+                  <p className="muted">
+                    <strong>{t(lang, 'account.job.transferable')}:</strong>{' '}
+                    {jobResult.transferableSkills.join(', ')}
+                  </p>
+                ) : null}
+                {jobResult.customizationSuggestions && jobResult.customizationSuggestions.length ? (
+                  <p className="muted">
+                    <strong>{t(lang, 'account.job.suggestions')}:</strong>{' '}
+                    {jobResult.customizationSuggestions.join('; ')}
+                  </p>
+                ) : null}
+                {jobResult.achievementSuggestions && jobResult.achievementSuggestions.length ? (
+                  <p className="muted">
+                    <strong>{t(lang, 'account.job.achievements')}:</strong>{' '}
+                    {jobResult.achievementSuggestions.join('; ')}
+                  </p>
+                ) : null}
                 {jobResult.tailoredSummary ? (
                   <p className="muted">
                     <strong>{t(lang, 'account.job.tailoredSummary')}:</strong>{' '}
                     {jobResult.tailoredSummary}
                   </p>
+                ) : null}
+                {jobResult.customizedResume ? (
+                  <div
+                    className="muted"
+                    style={{
+                      border: '1px solid var(--color-gold)',
+                      borderRadius: 8,
+                      padding: 10,
+                      marginTop: 8,
+                    }}
+                  >
+                    <strong>{t(lang, 'account.job.preview')}</strong>
+                    <p>
+                      {t(lang, 'studio.summary')}: {jobResult.customizedResume.summary || '—'}
+                    </p>
+                    <p>
+                      {t(lang, 'studio.skills')}:{' '}
+                      {(jobResult.customizedResume.skills || []).join(', ') || '—'}
+                    </p>
+                    <p className="muted">{t(lang, 'account.job.applyNote')}</p>
+                    <button
+                      type="button"
+                      className="primary"
+                      onClick={onApplyCustomization}
+                      disabled={customizeBusy}
+                    >
+                      {customizeBusy
+                        ? t(lang, 'account.job.applying')
+                        : t(lang, 'account.job.applySave')}
+                    </button>
+                  </div>
                 ) : null}
                 {jobResult.job && jobResult.job.responsibilities.length ? (
                   <p className="muted">
