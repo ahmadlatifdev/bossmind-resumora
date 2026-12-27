@@ -426,3 +426,11 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - FB post-level public visibility not re-verified: FACEBOOK_PAGE_ACCESS_TOKEN absent in environment (Graph API unavailable).
 - Paid ads remain PAUSED, $0 spend.
 - Ledger entry `socialMediaActivityStatus20261227` added.
+
+## 2026-12-27 - Income activation: CI deploy unblocked + growth strategy
+
+- Found prod CI deploys failing: `functions/index.js` + `functions/resumeIngest.js` both called bare `initializeApp()` → "default Firebase app already exists" → deploy-prod died at functions batch 1/44 (non-retryable) on runs 52117786289 and 52035494647. Functions on live were therefore stale (no edit enforcement).
+- Fixed both files with `if (!getApps().length) initializeApp();`. Functions suite: 246 pass, 0 fail. Pushed `40d4b81` → auto-triggered deploy-prod run `52132717211` (hosting + functions). Canceled broken manual run `52132376817`.
+- Wrote `docs/growth-activation-strategy-2026-12-27.md`: Phase 0 (pipeline unblock, done) / Phase 1 trust+conversion / Phase 2 organic engine (PSEO EN/FR/ES, schema, social engine, lead magnet) / Phase 3 capped paid acceleration (post-approval, US/CA/UK/AU, $5/day × 7 days, CAC ≤ $40) / Phase 4 retention+referrals. KPIs: 1–3 subs by day 14, $100 MRR by day 60.
+- Owner approval checklist: FB link fix, GA4 ID, AdSense review, Meta App Review, capped ads test, email provider key, resolve uncommitted index.html Auto Ads script.
+- Ledger entries `functionsInitFix20261227` + `growthActivationStrategy20261227` added.
