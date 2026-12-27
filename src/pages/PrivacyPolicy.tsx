@@ -113,7 +113,61 @@ export default function PrivacyPolicy() {
         </p>
       </Section>
 
-      <Section title="6. Data Ownership and Data Processing Addendum">
+      <Section title="6. Third-Party Advertising (Google AdSense)">
+        <p>
+          When enabled, we may display advertising served by Google AdSense and other third-party
+          advertising partners. These partners may use cookies, web beacons, and similar
+          technologies to collect information about your visits to this and other websites in order
+          to serve personalized or non-personalized ads and to measure ad performance. This
+          advertising data is processed by the ad partner and is not combined with your Resumora
+          account or payment information.
+        </p>
+        <p>
+          Advertising is served <strong>only when enabled</strong> and only on content pages.
+          Resumora does not currently display third-party advertising; this section applies once
+          AdSense advertising is activated.
+        </p>
+        <p>You can opt out of personalized advertising and manage your ad preferences at:</p>
+        <p>
+          <strong>Google Ads Settings</strong>:{' '}
+          <a
+            className="underline"
+            href="https://adssettings.google.com"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            https://adssettings.google.com
+          </a>
+        </p>
+        <p>
+          <strong>Digital Advertising Alliance (US/Canada)</strong>:{' '}
+          <a
+            className="underline"
+            href="https://aboutads.info"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            https://aboutads.info
+          </a>
+        </p>
+        <p>
+          <strong>European Interactive Digital Advertising Alliance (EU)</strong>:{' '}
+          <a
+            className="underline"
+            href="https://youronlinechoices.eu"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            https://youronlinechoices.eu
+          </a>
+        </p>
+        <p>
+          Where required, non-essential advertising cookies are set only with your consent via the
+          cookie banner, which you can manage or withdraw at any time.
+        </p>
+      </Section>
+
+      <Section title="7. Data Ownership and Data Processing Addendum">
         <p>
           <strong>Your data is yours.</strong> You retain full ownership of Your Content. Where we
           process personal data on your behalf, we act as a data processor and you remain the data
@@ -123,7 +177,7 @@ export default function PrivacyPolicy() {
         </p>
       </Section>
 
-      <Section title="7. International Data Transfers">
+      <Section title="8. International Data Transfers">
         <p>
           Your information may be processed in countries outside your own, including Canada and the
           United States. Where we transfer personal information across borders, we rely on
@@ -132,7 +186,7 @@ export default function PrivacyPolicy() {
         </p>
       </Section>
 
-      <Section title="8. Data Retention">
+      <Section title="9. Data Retention">
         <p>
           We retain personal information for as long as necessary to provide the services, comply
           with legal, accounting, and security obligations, and resolve disputes, after which it is
@@ -140,7 +194,7 @@ export default function PrivacyPolicy() {
         </p>
       </Section>
 
-      <Section title="9. Your Rights">
+      <Section title="10. Your Rights">
         <p>Depending on your jurisdiction, you may have the right to:</p>
         <p>
           <strong>Access</strong> your personal information and receive a copy;
@@ -178,7 +232,7 @@ export default function PrivacyPolicy() {
         </p>
       </Section>
 
-      <Section title="10. Privacy Officer and Contact (Quebec Law 25)">
+      <Section title="11. Privacy Officer and Contact (Quebec Law 25)">
         <p>
           In accordance with Quebec Law 25, we have designated a privacy officer responsible for the
           protection of personal information. You may contact the privacy officer with any
@@ -192,7 +246,7 @@ export default function PrivacyPolicy() {
         </p>
       </Section>
 
-      <Section title="11. Children's Privacy">
+      <Section title="12. Children's Privacy">
         <p>
           The platform is not directed to children under 16, and we do not knowingly collect
           personal information from children. If you believe a child has provided us personal
@@ -200,7 +254,7 @@ export default function PrivacyPolicy() {
         </p>
       </Section>
 
-      <Section title="12. Changes to This Policy">
+      <Section title="13. Changes to This Policy">
         <p>
           We may update this Privacy Policy from time to time. Material changes will be posted on
           this page with an updated &ldquo;Last updated&rdquo; date, and we will provide additional
@@ -208,7 +262,7 @@ export default function PrivacyPolicy() {
         </p>
       </Section>
 
-      <Section title="13. Contact Us">
+      <Section title="14. Contact Us">
         <p>
           Questions about this policy, or requests to exercise your rights? Email our privacy
           officer at{' '}
