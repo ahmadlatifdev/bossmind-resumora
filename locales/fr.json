@@ -700,5 +700,7 @@
   "account.job.applyNote": "L’enregistrement du CV personnalisé consomme une modification gratuite. Vérifiez l’aperçu avant d’appliquer.",
   "account.job.applied": "CV personnalisé enregistré. Ouvrez le Studio pour le télécharger.",
   "account.job.applyError": "Impossible d’enregistrer le CV personnalisé. Veuillez réessayer.",
-  "account.job.applying": "Enregistrement…"
+  "account.job.applying": "Enregistrement…",
+  "account.job.draftChanged": "Votre CV a changé depuis l’aperçu. Veuillez relancer l’analyse de l’offre.",
+  "account.job.previewMismatch": "Le CV enregistré ne correspond pas à l’aperçu approuvé. Relancez l’analyse et réessayez."
 }

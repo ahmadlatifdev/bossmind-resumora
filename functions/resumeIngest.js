@@ -1091,6 +1091,7 @@ exports.analyzeJobMatch = onRequest(
       },
       tailoredSummary: result.tailoredSummary || '',
       customizedResume: intake.customizeDraftForJd(draft, result),
+      draftVersion: matchDraftVersion,
       transferableSkills: result.transferableSkills || [],
       customizationSuggestions: result.customizationSuggestions || [],
       achievementSuggestions: result.achievementSuggestions || [],
@@ -1296,16 +1297,21 @@ exports.customizeResume = onRequest(
     }
 
     const body = parseBody(req);
-    const jobDescription = String(body.jobDescription || '').trim();
     const requestId = String(body.requestId || '')
       .trim()
       .slice(0, 64);
-    if (jobDescription.length < 40) {
+    const submitted =
+      body.customizedResume && typeof body.customizedResume === 'object'
+        ? body.customizedResume
+        : null;
+    const approvedSummary = String(body.tailoredSummary || '').trim();
+    const clientDraftVersion = String(body.draftVersion || '').trim();
+    if (!submitted) {
       sendError(
         res,
         400,
-        'JOB_DESCRIPTION_REQUIRED',
-        'Please paste the job description to customize against.'
+        'CUSTOMIZED_RESUME_REQUIRED',
+        'The tailored resume preview is required to save.'
       );
       return;
     }
@@ -1348,24 +1354,32 @@ exports.customizeResume = onRequest(
       return;
     }
 
-    // Compute the tailored draft (restructure only, never invent).
-    const lang = ['en', 'fr', 'es'].includes(String(body.lang))
-      ? String(body.lang)
-      : intake.detectLanguage(JSON.stringify(draft));
-    const draftText = JSON.stringify(draft);
-    let match = null;
-    try {
-      const answer = await askGemini(intake.buildJobPrompt(jobDescription, draftText, lang));
-      const json = extractJson(answer);
-      if (json && typeof json === 'object') {
-        const parsed = jobMatchSchema.parse(json);
-        if ((parsed.keywords || []).length > 0) match = parsed;
-      }
-    } catch (err) {
-      console.warn('[customizeResume] AI failed, deterministic:', err && err.message);
+    // Draft-version validation: saving is allowed only against the exact
+    // version the customer previewed. No regeneration happens here.
+    if (clientDraftVersion && clientDraftVersion !== draftVersion) {
+      sendError(
+        res,
+        409,
+        'DRAFT_CHANGED',
+        'Your resume changed since you previewed the tailoring. Please re-run the job analysis.'
+      );
+      return;
     }
-    if (!match) match = intake.jobMatchFallback(jobDescription, draft);
-    const customized = intake.customizeDraftForJd(draft, match);
+
+    // Persist EXACTLY the approved preview: verbatim fields, skill permutation,
+    // approved summary — never recomputed, never AI-regenerated.
+    const validation = intake.validateCustomization(draft, submitted, approvedSummary);
+    if (!validation.ok) {
+      sendError(
+        res,
+        422,
+        'INVALID_CUSTOMIZATION',
+        'The submitted resume does not match the approved preview.',
+        { problems: validation.problems }
+      );
+      return;
+    }
+    const customized = submitted;
 
     // Atomic save with modification semantics (dedup -> unchanged -> gate -> consume).
     const newContentHash = intake.hashString(
@@ -1458,7 +1472,7 @@ exports.customizeResume = onRequest(
 
     writeAudit(decoded.uid, {
       mime: 'application/json',
-      bytes: jobDescription.length,
+      bytes: JSON.stringify(submitted).length,
       plan: planId,
       outcome: 'ok',
       code: 'CUSTOMIZE_OK',

@@ -700,5 +700,7 @@
   "account.job.applyNote": "Guardar el CV personalizado consume una edición gratuita. Revise la vista previa antes de aplicar.",
   "account.job.applied": "CV personalizado guardado. Abra el Estudio para descargarlo.",
   "account.job.applyError": "No se pudo guardar el CV personalizado. Inténtelo de nuevo.",
-  "account.job.applying": "Guardando…"
+  "account.job.applying": "Guardando…",
+  "account.job.draftChanged": "Su CV cambió desde la vista previa. Vuelva a ejecutar el análisis de la oferta.",
+  "account.job.previewMismatch": "El CV guardado no coincide con la vista previa aprobada. Vuelva a ejecutar el análisis."
 }

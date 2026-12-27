@@ -922,6 +922,38 @@ test('customizeDraftForJd: real customization (summary swap + skill reorder, fac
   assert.equal(c2.summary, 'Old summary.');
 });
 
+test('validateCustomization: persists EXACTLY the approved preview, rejects anything else', () => {
+  const draft = {
+    name: 'Jane Smith',
+    email: 'jane@example.com',
+    summary: 'Old summary.',
+    skills: ['Figma', 'SQL', 'Roadmapping'],
+    experience: ['2019 - Present  Globex'],
+  };
+  const approved = {
+    ...draft,
+    summary: 'Tailored summary.',
+    skills: ['SQL', 'Figma', 'Roadmapping'],
+  };
+  // Exact approved preview passes.
+  assert.deepEqual(intake.validateCustomization(draft, approved, 'Tailored summary.'), {
+    ok: true,
+  });
+  // Experience tampered → rejected.
+  const tamperedExp = { ...approved, experience: ['1990 - 1999  Fake Co'] };
+  assert.equal(intake.validateCustomization(draft, tamperedExp, 'Tailored summary.').ok, false);
+  // Skills must be a permutation (no new invented skills).
+  const addedSkill = { ...approved, skills: ['SQL', 'Figma', 'Roadmapping', 'Rocket Science'] };
+  const v1 = intake.validateCustomization(draft, addedSkill, 'Tailored summary.');
+  assert.equal(v1.ok, false);
+  assert.ok(v1.problems.includes('skills:not-a-permutation'));
+  // Summary must equal the approved preview text.
+  const otherSummary = { ...approved, summary: 'Something else.' };
+  const v2 = intake.validateCustomization(draft, otherSummary, 'Tailored summary.');
+  assert.equal(v2.ok, false);
+  assert.ok(v2.problems.includes('summary:not-the-approved-preview'));
+});
+
 test('glued single-line resume text still populates all four core sections', () => {
   const glued =
     'Jane Smith jane@example.com +1 555 010 0101 Summary Seasoned product manager with 8 years. Experience 2019 - Present Globex Inc - Led a team of six PMs 2016 - 2019 Initech - Shipped the mobile app Education 2012 - 2016 University of London, BSc Computer Science Skills Roadmapping, SQL, Figma';

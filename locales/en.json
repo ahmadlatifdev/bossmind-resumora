@@ -848,5 +848,7 @@
   "account.job.applyNote": "Saving the tailored resume consumes one free edit. Preview first, then apply.",
   "account.job.applied": "Tailored resume saved. Open Resume Studio to download it.",
   "account.job.applyError": "Could not save the tailored resume. Please try again.",
-  "account.job.applying": "Saving…"
+  "account.job.applying": "Saving…",
+  "account.job.draftChanged": "Your resume changed since you previewed the tailoring. Please re-run the job analysis.",
+  "account.job.previewMismatch": "The saved resume does not match the approved preview. Please re-run the analysis and try again."
 }

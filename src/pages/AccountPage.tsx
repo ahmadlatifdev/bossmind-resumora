@@ -161,6 +161,7 @@ export default function AccountPage() {
   const [careerResult, setCareerResult] = useState<{ sections: any[] } | null>(null);
   const [careerError, setCareerError] = useState('');
   const [customizeBusy, setCustomizeBusy] = useState(false);
+  const applyRequestIdRef = useRef('');
   const isProOrBusiness = ['balanced', 'professional', 'advanced'].includes(planId);
   const isBusiness = ['professional', 'advanced'].includes(planId);
   const [toast, setToast] = useState(null);
@@ -422,6 +423,7 @@ export default function AccountPage() {
         return;
       }
       setJobResult(data);
+      applyRequestIdRef.current = ''; // a new preview is a new operation
     } catch (err) {
       setJobError(err instanceof Error ? err.message : t(lang, 'account.job.failed'));
     } finally {
@@ -469,7 +471,7 @@ export default function AccountPage() {
   }
 
   async function onApplyCustomization() {
-    if (customizeBusy || !jobDesc.trim()) return;
+    if (customizeBusy || !jobDesc.trim() || !jobResult || !jobResult.customizedResume) return;
     setCustomizeBusy(true);
     setJobError('');
     try {
@@ -479,8 +481,14 @@ export default function AccountPage() {
       } catch {
         token = '';
       }
-      const requestId =
-        typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}`;
+      // Same operation (this exact preview) reuses its request id across retries;
+      // a new analysis resets it (onAnalyzeJob) so a new preview = new operation.
+      if (!applyRequestIdRef.current) {
+        applyRequestIdRef.current =
+          typeof crypto !== 'undefined' && crypto.randomUUID
+            ? crypto.randomUUID()
+            : `${Date.now()}`;
+      }
       const res = await fetch('/api/resume/customize', {
         method: 'POST',
         headers: {
@@ -488,7 +496,13 @@ export default function AccountPage() {
           Accept: 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ jobDescription: jobDesc, requestId, lang }),
+        body: JSON.stringify({
+          customizedResume: jobResult.customizedResume,
+          tailoredSummary: jobResult.tailoredSummary || '',
+          draftVersion: jobResult.draftVersion || '',
+          requestId: applyRequestIdRef.current,
+          lang,
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -500,11 +514,16 @@ export default function AccountPage() {
               plan: String(data && data.plan ? data.plan : plan ? localize(plan.name, lang) : ''),
             })
           );
+        } else if (code === 'DRAFT_CHANGED') {
+          setJobError(t(lang, 'account.job.draftChanged'));
+        } else if (code === 'INVALID_CUSTOMIZATION') {
+          setJobError(t(lang, 'account.job.previewMismatch'));
         } else if (code === 'PRO_PLAN_REQUIRED') setJobError(t(lang, 'account.job.restricted'));
         else if (code === 'AUTH_REQUIRED') setJobError(t(lang, 'account.sessionExpired'));
         else setJobError((data && data.error) || t(lang, 'account.job.applyError'));
         return;
       }
+      applyRequestIdRef.current = ''; // operation completed; next apply is a new operation
       setToast({ type: 'success', text: t(lang, 'account.job.applied') });
     } catch (err) {
       setJobError(err instanceof Error ? err.message : t(lang, 'account.job.applyError'));
