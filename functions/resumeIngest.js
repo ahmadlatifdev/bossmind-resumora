@@ -29,7 +29,7 @@ const { rateLimit } = require('./lib/rateLimit');
 const { initializeApp, getApps } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
-const { evaluateEditAllowance, canonicalPlanId } = require('./lib/editAllowance');
+const { evaluateEditAllowance, canonicalPlanId, editConsumption } = require('./lib/editAllowance');
 const { planSummary } = require('./lib/resumePlans');
 const {
   buildResumePdf,
@@ -38,7 +38,6 @@ const {
   buildCareerPack,
 } = require('./lib/resumePdf');
 const intake = require('./lib/resumeIntake');
-const crypto = require('crypto');
 
 if (!getApps().length) initializeApp();
 const db = getFirestore();
@@ -288,7 +287,23 @@ exports.parseResumeUpload = onRequest(
     const userSnap = await userRef.get();
     const editsUsed = Number((userSnap.data() || {}).editsUsed || 0);
     const allowance = evaluateEditAllowance(planId, editsUsed);
-    if (!allowance.allowed) {
+
+    // Entitlement protection: the INITIAL resume creation never consumes a free
+    // edit. Only a modification of an existing resume consumes one (and is gated).
+    let hasExistingDraft = false;
+    try {
+      const draftSnap = await db
+        .collection('users')
+        .doc(String(decoded.uid))
+        .collection('resumeDrafts')
+        .doc('latest')
+        .get();
+      hasExistingDraft = draftSnap.exists;
+    } catch {
+      /* treat as new */
+    }
+    const consumption = editConsumption(hasExistingDraft, allowance);
+    if (consumption.gated) {
       sendError(
         res,
         403,
@@ -457,10 +472,22 @@ exports.parseResumeUpload = onRequest(
     }
 
     // ---- Stage 6: persist structured draft + non-PII audit.
-    const editsRemaining = Math.max(0, allowance.limit - editsUsed - 1);
-    await userRef.set({ editsUsed: FieldValue.increment(1) }, { merge: true });
+    // Consume an edit ONLY for a modification of an existing resume; the
+    // initial creation is always free. Failed requests never reach this point.
+    if (consumption.consumed) {
+      await userRef.set({ editsUsed: FieldValue.increment(1) }, { merge: true });
+    }
+    const editsRemaining = Math.max(
+      0,
+      allowance.limit - editsUsed - (consumption.consumed ? 1 : 0)
+    );
     const downloadsUsed = Number((userSnap.data() || {}).downloadsUsed || 0);
-    const planInfo = { ...planSummary(planId, downloadsUsed), editsRemaining };
+    const planInfo = {
+      ...planSummary(planId, downloadsUsed),
+      editsRemaining,
+      editConsumed: consumption.consumed,
+      initialCreation: !hasExistingDraft,
+    };
 
     await persistDraft(decoded.uid, {
       parsed: final.parsed,
@@ -665,7 +692,6 @@ exports.generateLuxuryPdf = onRequest(
     const userRef = db.collection('users').doc(String(decoded.uid));
     const userSnap = await userRef.get();
     const userData = userSnap.data() || {};
-    const editsUsed = Number(userData.editsUsed || 0);
     const downloadsUsed = Number(userData.downloadsUsed || 0);
     const caps = planSummary(planId, downloadsUsed);
 
@@ -713,30 +739,10 @@ exports.generateLuxuryPdf = onRequest(
       /* draft optional for cover letter */
     }
 
-    const inputsHash = crypto
-      .createHash('sha1')
-      .update(`${asset}|${JSON.stringify(inputs)}|${draftVersion}`)
-      .digest('hex')
-      .slice(0, 16);
-    const storedHashes = userData.luxuryInputHashes || {};
-
-    // Editing new inputs consumes a free edit; re-downloading unchanged inputs does not.
-    let nextHashes = storedHashes;
-    if (storedHashes[asset] !== inputsHash) {
-      const allowance = evaluateEditAllowance(planId, editsUsed);
-      if (!allowance.allowed) {
-        sendError(
-          res,
-          403,
-          'EDIT_LIMIT_REACHED',
-          `You've used all ${allowance.limit} free edit(s) included with your plan. ` +
-            'Upgrade to Pro (2 edits) or Business (3 edits) for more.',
-          { editsUsed, editsLimit: allowance.limit, plan: caps.label }
-        );
-        return;
-      }
-      nextHashes = { ...storedHashes, [asset]: inputsHash };
-    }
+    // CORRECTION (entitlement protection): cover letters, career reports and
+    // luxury resume regenerations NEVER consume resume edit credits. Only the
+    // per-plan DOWNLOAD allowance applies here; resume edits are consumed
+    // exclusively by modifications through /api/resume/parse.
 
     const downloads = caps.capabilities;
     if (downloads.downloadsLimit !== Infinity && downloadsUsed >= downloads.downloadsLimit) {
@@ -789,13 +795,9 @@ exports.generateLuxuryPdf = onRequest(
       return;
     }
 
-    // Persist counters + hash (edit consumed only when inputs changed).
-    const update = { downloadsUsed: FieldValue.increment(1) };
-    if (nextHashes !== storedHashes) {
-      update.editsUsed = FieldValue.increment(1);
-      update.luxuryInputHashes = nextHashes;
-    }
-    await userRef.set(update, { merge: true });
+    // Persist ONLY the download counter — luxury documents never consume edit
+    // credits, and repeated downloads of unchanged documents never consume edits.
+    await userRef.set({ downloadsUsed: FieldValue.increment(1) }, { merge: true });
 
     writeAudit(decoded.uid, {
       mime: 'application/pdf',
