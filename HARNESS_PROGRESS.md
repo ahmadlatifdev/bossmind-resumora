@@ -441,3 +441,10 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - Changed: `index.html` JSON-LD sameAs, `src/lib/social.js`, `src/components/SiteFooter.tsx`, `.env.example VITE_SOCIAL_FACEBOOK`. Commit `bb6d241` pushed → deploy-prod auto-triggered (queued behind functions-fix run `52132717211`).
 - The concurrent uncommitted AdSense Auto Ads script in `index.html` was preserved to `C:\Users\user\AppData\Local\Temp\opencode\actor-index-autoads-preserved.txt` and NOT shipped — live site stays at 0 ad code pending owner review.
 - Ledger entry `facebookLinkFix20261227` added.
+
+## 2026-12-27 - Paid ads activation attempt under 20% strategy (result: PAUSED, $0)
+
+- Owner requested paid ads activation under the `net20` policy. Real outcome: ads remain **PAUSED, $0** — by design and by blockers: (1) net income $0 → 20% budget = $0 (guardrail `percent20`); (2) pre-sales path requires the audited `owner_funded` owner setting; (3) Meta app `2667063943813628` in Development mode blocks creatives (code 100/1885183) + EU DSA blocks FR/ES (code 100/3858081); (4) no Meta/Google ad tokens in this environment; (5) guardrail script failed remotely without Stripe/Firestore creds — its own output says "Keep ads paused".
+- Zero spend occurred. Deploys: run `52132717211` (functions fix) in progress; run `52133376776` (FB link fix) queued behind it.
+- Social visibility re-confirmed publicly: IG 36 posts/22 followers, TikTok "Resumora Gets You Hired" 1 video, FB page 2 followers/6 talking; website JSON-LD = IG/FB/TikTok only.
+- Ledger entry `paidAdsActivationAttempt20261227` added.

@@ -2320,5 +2320,30 @@
       "Concurrent uncommitted AdSense Auto Ads script (ca-pub-4012521753139352) in index.html was preserved to C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\actor-index-autoads-preserved.txt and NOT shipped - live site stays ad-free until owner review.",
       "Deploy queue: run 52132717211 (functions init fix) then this fix, both via CI Workload Identity Federation."
     ]
+  },
+  "paidAdsActivationAttempt20261227": {
+    "recordedAt": "2026-12-27T16:30:00Z",
+    "verdict": "Owner requested paid ads activation under the 20% (net20) strategy. RESULT: ads remain PAUSED, $0 spend - by design and by hard blockers. (1) net20 policy: net income is $0, so every channel budget = floor(20% x 0) = $0 (functions/lib/adsGuardrail.js percent20). (2) The only pre-sales path is the audited owner_funded setting (owner action in Firestore ads_guardrails doc). (3) Meta app 2667063943813628 is still in Development mode (blocks ad creative creation, code 100/1885183) and EU DSA blocks FR/ES targeting (code 100/3858081) - owner must complete App Review. (4) No Meta/Google ad tokens exist in this environment (META_ADS_ACCESS_TOKEN, FACEBOOK_PAGE_ACCESS_TOKEN, GOOGLE_ADS_* all unset). (5) Guardrail script (scripts/ads-budget-guardrail.mjs) exited with \"Budget computation failed... Keep ads paused.\" because remote Stripe/Firestore credentials are not available locally. Zero spend occurred.",
+    "blockers": {
+      "net20Budget": "USD 0.00 (net income 0 -> 20% = 0)",
+      "ownerFundedOption": "owner must set owner_funded + externalDailyBudgetUsd in ads_guardrails doc (max 30 UTC days, pre-sales)",
+      "metaAppMode": "Development mode blocks ad creatives; App Review required",
+      "euDsa": "FR/ES targeting blocked; only US/CA/UK/AU eligible after app is Live",
+      "tokens": "no Meta/Google API tokens in assistant environment"
+    },
+    "socialVisibilityConfirmed20261227": {
+      "website": "resumora.net HTTP 200; JSON-LD sameAs = IG/FB/TikTok; FB link fix committed (bb6d241), deploy queued behind functions-fix run 52132717211",
+      "instagram": "resumora_global public: 36 posts, 22 followers, 72 following",
+      "tiktok": "@resumora.com public: Resumora Gets You Hired, 1 video, 2 followers, 3 hearts",
+      "facebook": "people/Resumora/61581318818344 public: 2 followers, 6 talking about this",
+      "linkedin": "dropped forever"
+    },
+    "deployState": {
+      "run52132717211": "in_progress (functions initializeApp fix; hosting + functions)",
+      "run52133376776": "pending behind 52132717211 (FB link fix deploy)",
+      "liveSiteStillShowsOldVanityUntilRun52133376776Lands": true
+    },
+    "spend": 0,
+    "adsStatus": "PAUSED"
   }
 }
