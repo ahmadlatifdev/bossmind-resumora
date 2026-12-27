@@ -2376,5 +2376,20 @@
       "whatsapp": "no integration; manual or owner sets up WhatsApp Business API"
     },
     "sent": "NOTHING sent (no tokens). Status: drafts ready."
+  },
+  "autoPublishAttempt20261227": {
+    "recordedAt": "2026-12-27T16:30:00Z",
+    "verdict": "Owner asked to apply token setup + automatic sending immediately. Result: (1) Tokens FOUND on disk - root .env already contains FACEBOOK_PAGE_ACCESS_TOKEN, FACEBOOK_PAGE_ID, INSTAGRAM_ACCESS_TOKEN (values never printed); no env-var changes were needed. (2) Facebook: ALREADY fully published via scripts/publish-social.mjs (videos EN/FR/ES with publish IDs 1686748206446804/2889279481453624/1935340144514763 + text EN/FR/ES in artifacts/tiktok-ads/publish-ledger.json) - pipeline skips duplicates, nothing re-sent. (3) Instagram: BLOCKED - publishInstagram() is a stub (not implemented) and requires the IG business account linked to the FB page + long-lived IG token; implementation is next phase (10-file session cap reached). (4) TikTok: BLOCKED - missing TIKTOK_ACCESS_TOKEN (OAuth not completed) + app review pending (resubmitted 2026-12-19); requires owner browser login at /auth/tiktok/start. (5) WhatsApp: no integration; manual only. No secrets printed; no duplicate posts created.",
+    "results": {
+      "facebook": "already published (video EN/FR/ES + text EN/FR/ES) - skip, no duplicates",
+      "instagram": "blocked: publishInstagram stub + IG business account link + long-lived token",
+      "tiktok": "blocked: TIKTOK_ACCESS_TOKEN missing (owner OAuth) + app review pending",
+      "whatsapp": "manual only (no API integration)"
+    },
+    "nextSessionPhase2": [
+      "implement publishInstagram (Graph API video/reel publish)",
+      "TikTok OAuth completion by owner",
+      "WhatsApp Business API scaffold (optional)"
+    ]
   }
 }

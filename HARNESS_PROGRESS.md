@@ -462,3 +462,10 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - Auto-sending is NOT possible yet: `FACEBOOK_PAGE_ACCESS_TOKEN`, `FACEBOOK_PAGE_ID`, `TIKTOK_ACCESS_TOKEN` absent in env; WhatsApp has no integration (manual or owner adds Business API). Nothing was sent and nothing is claimed as sent.
 - Once tokens exist: `scripts/publish-social.mjs` can auto-rotate FB/TikTok/IG posts EN→FR→ES daily.
 - Ledger entry `socialMessagePack20261227` added.
+
+## 2026-12-27 - Auto-publish attempt: FB already complete; IG/TikTok blocked
+
+- Tokens found on disk: root `.env` already has `FACEBOOK_PAGE_ACCESS_TOKEN`, `FACEBOOK_PAGE_ID`, `INSTAGRAM_ACCESS_TOKEN` (values never printed) — no setup needed.
+- Ran `scripts/publish-social.mjs`: Facebook already fully published (video EN/FR/ES + text EN/FR/ES, ledger-confirmed — duplicates skipped). Instagram blocked: `publishInstagram()` is an unimplemented stub + needs IG business account linked to the page + long-lived token (implementation = next phase, 10-file cap). TikTok blocked: no `TIKTOK_ACCESS_TOKEN` (owner OAuth at `/auth/tiktok/start`) + app review still pending. WhatsApp: manual only.
+- Nothing duplicate-sent; nothing fabricated; secrets never printed.
+- Ledger entry `autoPublishAttempt20261227` added.
