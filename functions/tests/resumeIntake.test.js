@@ -535,6 +535,21 @@ test('account plan-process localization keys exist in EN/FR/ES', () => {
   }
 });
 
+test('deploy batcher tolerates invoker-policy IAM errors (function still deployed)', async () => {
+  const mod = await import('../../scripts/deploy-functions-batched.mjs');
+  const tail =
+    'Functions deploy had errors with the following functions:\n' +
+    'resumora-checkout:generateResumePDF(us-central1)\n' +
+    'Unable to set the invoker for the IAM policy on the following functions:\n' +
+    'resumora-checkout:generateResumePDF(us-central1)';
+  assert.equal(mod.isInvokerPolicyError(tail), true);
+
+  // A real deploy error must NOT be tolerated.
+  const real = 'There was an error deploying functions\nresumora-checkout:generateResumePDF';
+  assert.equal(mod.isInvokerPolicyError(real), false);
+  assert.equal(mod.isInvokerPolicyError('quota exceeded'), false);
+});
+
 // ---------------------------------------------------------------- real-file regression
 
 test('glued single-line resume text still populates all four core sections', () => {

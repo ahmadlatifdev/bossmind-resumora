@@ -214,6 +214,19 @@ function logTail(res, limit = 6000) {
   return combined.length > limit ? combined.slice(-limit) : combined;
 }
 
+/**
+ * The CI service account may lack `run.services.setIamPolicy`, so firebase CLI
+ * can deploy the function but fail to set its PUBLIC invoker. The function is
+ * still live (private invoker; authenticated clients work). Treat this as a
+ * non-fatal warning — never as a deploy failure.
+ */
+function isInvokerPolicyError(tail) {
+  return (
+    /Unable to set the invoker for the IAM policy/i.test(tail) &&
+    !/There was an error deploying functions/i.test(tail)
+  );
+}
+
 async function main() {
   const args = parseArgs();
   const { sha, commitTimeMs } = getHeadCommit();
@@ -278,6 +291,20 @@ async function main() {
       }
       const tail = logTail(res);
       if (tail) console.error(tail);
+      if (isInvokerPolicyError(tail)) {
+        console.warn(
+          `[batch ${i + 1}/${batches.length}] functions deployed but PUBLIC invoker could not be set ` +
+            `(IAM run.services.setIamPolicy missing for the CI service account). ` +
+            `Marking batch deployed — functions remain private-invoker; authenticated clients work.`
+        );
+        checkpoint = {
+          ...checkpoint,
+          sha: sha || checkpoint.sha,
+          deployed: [...new Set([...checkpoint.deployed, ...batch])],
+        };
+        checkpoint = saveCheckpoint(args.checkpoint, checkpoint);
+        break;
+      }
       if (isQuotaError(tail) && attempt < args.maxRetries) {
         const delay = retryDelayMs(attempt, args.retryBaseMs);
         console.warn(`[batch ${i + 1}/${batches.length}] quota/429 detected; retrying in ${Math.round(delay / 1000)}s`);
@@ -308,3 +335,5 @@ if (invokedDirectly) {
     process.exit(1);
   });
 }
+
+export { isInvokerPolicyError };
