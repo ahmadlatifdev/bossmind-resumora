@@ -727,6 +727,149 @@ test('job assistant capability: Pro/Business true, Basic false', () => {
   assert.equal(PLAN_CAPABILITIES.advanced.jobAssistant, true);
 });
 
+// ---------------------------------------------------------------- career services + analysis notes
+
+test('careerServiceFallback: all 12 actions produce populated, personalized sections (no lorem)', () => {
+  const draft = {
+    name: 'Jane Smith',
+    summary: 'Product manager with 8 years of B2B software experience.',
+    skills: ['SQL', 'Python', 'Figma', 'Roadmapping'],
+    experience: ['2019 - Present  Globex Inc\n- Led a team of 6 PMs\n- Grew revenue 40%'],
+    education: ['BSc Computer Science'],
+  };
+  const actions = [
+    'background_analysis',
+    'career_strategy',
+    'occupation_matching',
+    'alternative_careers',
+    'linkedin_optimization',
+    'interview_questions',
+    'interview_answers',
+    'difficult_questions',
+    'introduction_pitch',
+    'salary_negotiation',
+    'follow_up_email',
+    'thank_you_email',
+  ];
+  const joined = actions
+    .map((a) => JSON.stringify(intake.careerServiceFallback(a, draft, { targetRole: 'PM' })))
+    .join(' ');
+  for (const a of actions) {
+    const r = intake.careerServiceFallback(a, draft, { targetRole: 'PM' });
+    assert.ok(r.sections.length >= 1, a);
+    assert.ok(
+      r.sections.every((s) => s.title && s.lines.length > 0),
+      a + ' populated'
+    );
+  }
+  assert.ok(
+    joined.includes('Jane') || joined.includes('Product manager'),
+    'personalized with real data'
+  );
+  assert.ok(!/lorem ipsum/i.test(joined), 'no placeholders');
+});
+
+test('career services tier flags: Business only (interview prep + career strategy are Pro)', () => {
+  const { PLAN_CAPABILITIES } = require('../lib/resumePlans');
+  assert.equal(PLAN_CAPABILITIES.basic.careerServices, false);
+  assert.equal(PLAN_CAPABILITIES.balanced.careerServices, false);
+  assert.equal(PLAN_CAPABILITIES.professional.careerServices, true);
+  assert.equal(PLAN_CAPABILITIES.advanced.careerServices, true);
+});
+
+test('analyzeResumeNotes surfaces weaknesses, ATS tips and achievement highlights honestly', () => {
+  const notes = intake.analyzeResumeNotes(
+    {
+      summary: 'PM',
+      experience: ['2019 - Present  X\n- Grew revenue 40%'],
+      education: [],
+      skills: ['SQL'],
+    },
+    'Some text with lorem ipsum placeholder.'
+  );
+  assert.ok(
+    notes.weaknesses.some((w) => w.includes('education')),
+    'missing education flagged'
+  );
+  assert.ok(notes.atsTips.length >= 2, 'ATS tips present');
+  assert.ok(
+    notes.grammarNotes.some((g) => /placeholder/i.test(g)),
+    'placeholder grammar note'
+  );
+  assert.ok(
+    notes.achievementHighlights.some((a) => a.includes('40%')),
+    'achievement highlighted'
+  );
+});
+
+test('achievementSuggestions ranks experience bullets by JD keyword relevance', () => {
+  const draft = {
+    experience: ['2019 - Present  X\n- Built the SQL data platform\n- Designed marketing posters'],
+  };
+  const sug = intake.achievementSuggestions('We need SQL and data platform expertise', draft);
+  assert.ok(sug.length >= 1);
+  assert.ok(sug[0].includes('SQL'), 'most relevant bullet first');
+});
+
+test('resolveEditDecision: dedup and unchanged are honored even when allowance is exhausted', () => {
+  const { resolveEditDecision, evaluateEditAllowance } = require('../lib/editAllowance');
+  const exhausted = evaluateEditAllowance('basic', 1); // 0 remaining
+  // Delayed retry of an already-processed request → dedupe, never 403.
+  assert.equal(
+    resolveEditDecision({
+      requestId: 'r1',
+      lastRequestId: 'r1',
+      unchanged: false,
+      hasDraft: true,
+      allowance: exhausted,
+    }),
+    'dedupe'
+  );
+  // Unchanged content → honored without charging even at 0 remaining.
+  assert.equal(
+    resolveEditDecision({
+      requestId: 'r2',
+      lastRequestId: 'r1',
+      unchanged: true,
+      hasDraft: true,
+      allowance: exhausted,
+    }),
+    'unchanged'
+  );
+  // New modification at 0 remaining → gated.
+  assert.equal(
+    resolveEditDecision({
+      requestId: 'r3',
+      lastRequestId: 'r1',
+      unchanged: false,
+      hasDraft: true,
+      allowance: exhausted,
+    }),
+    'gated'
+  );
+  // Modification with edits left → consume; initial creation → save.
+  assert.equal(
+    resolveEditDecision({
+      requestId: 'r4',
+      lastRequestId: 'r1',
+      unchanged: false,
+      hasDraft: true,
+      allowance: evaluateEditAllowance('basic', 0),
+    }),
+    'consume'
+  );
+  assert.equal(
+    resolveEditDecision({
+      requestId: 'r5',
+      lastRequestId: 'r1',
+      unchanged: false,
+      hasDraft: false,
+      allowance: exhausted,
+    }),
+    'save'
+  );
+});
+
 test('glued single-line resume text still populates all four core sections', () => {
   const glued =
     'Jane Smith jane@example.com +1 555 010 0101 Summary Seasoned product manager with 8 years. Experience 2019 - Present Globex Inc - Led a team of six PMs 2016 - 2019 Initech - Shipped the mobile app Education 2012 - 2016 University of London, BSc Computer Science Skills Roadmapping, SQL, Figma';

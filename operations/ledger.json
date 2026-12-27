@@ -2947,5 +2947,23 @@
       "Phase 6 QA + emulator tests",
       "Phase 7 merge + deploy"
     ]
+  },
+  "phases2to5Dashboard20261228": {
+    "recordedAt": "2026-12-28T01:00:00Z",
+    "verdict": "Phases 2-5 substantial completion on feat/plan-entitlements. Entitlement hardening: resolveEditDecision pure ordered decision (dedup -> unchanged -> gate -> consume/save) so delayed retries and unchanged content are honored even at 0 remaining edits (tested); StudioPage supplies stable per-submission requestIds (crypto.randomUUID, reused across retries). Basic analysis: analyzeResumeNotes (weaknesses/ATS tips/grammar notes/achievement highlights) derived only from content, returned as analysis in parse response + StudioPage analysis panel (B03/B05/B06/B09). Pro: job-match extended with transferableSkills (P09), customizationSuggestions + tailoredSummary (P03/P08), achievementSuggestions (P10), matched/missing comparison (P05); interview_questions Pro action (P13); career_strategy Pro (P12). Business: careerServices endpoint (POST /api/career-services) with 12 actions covering BU01-BU16 (background analysis, career strategy, occupation matching, alternative careers, LinkedIn optimization, interview answers, difficult questions, introduction pitch, salary negotiation, follow-up/thank-you emails) - Business-gated 403 BUSINESS_PLAN_REQUIRED, AI-structured with deterministic personalized fallbacks (never invents; no lorem). Dashboard: 9 sections on AccountPage (Account/Plan, Resume Studio, Job Application Assistant, Interview Preparation, Career Development, My Documents, Educational Videos, Customer Support + invoices/refunds) with plan-gated visibility + EN/FR/ES labels. Tests: 292 pass (decision ordering, notes, suggestions, career actions, tier flags). Build pass. Emulator E2E pending local Firebase CLI state (pure-function coverage instead).",
+    "branch": "feat/plan-entitlements",
+    "endpoints": [
+      "/api/resume/parse (analysis + requestId dedup)",
+      "/api/job-match (transferable/customization/achievements)",
+      "/api/career-services (12 actions)",
+      "/api/luxury-pdf",
+      "/api/resume/pdf"
+    ],
+    "tests": "292 pass, 0 fail; frontend build pass",
+    "pending": [
+      "Firebase emulator E2E (local CLI state)",
+      "merge to main + CI deploy",
+      "live verification of all endpoints + 3 PDF buttons"
+    ]
   }
 }
