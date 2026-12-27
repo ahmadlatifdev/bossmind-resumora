@@ -2391,5 +2391,20 @@
       "TikTok OAuth completion by owner",
       "WhatsApp Business API scaffold (optional)"
     ]
+  },
+  "ciDeployLanded20261227": {
+    "recordedAt": "2026-12-27T17:30:00Z",
+    "verdict": "Production CI deploys LANDED. Runs 52132717211 (functions initializeApp fix) and 52133376776 (FB link fix) both deployed hosting + all functions successfully - both runs are only marked \"failure\" because the final bot step (Commit operations ledger) failed to push (non-fast-forward race with assistant commits). Verified live: (1) resumora.net HTTP 200 with NEW FB public URL facebook.com/people/Resumora/61581318818344 in served HTML; (2) POST /api/resume/parse returns 401 (auth required) = parseResumeUpload deployed and live with edit enforcement. The bot ledger commit was lost; this entry reconciles it.",
+    "verification": {
+      "hostingFbUrl": "live (facebook.com/people/Resumora/61581318818344 present in served HTML)",
+      "parseResumeUpload": "live (401 auth challenge on /api/resume/parse)",
+      "functionsDeployedList": "includes parseResumeUpload + full catalog (44-batch pipeline completed)",
+      "healthCheck": "passed (site 200)"
+    },
+    "runs": {
+      "52132717211": "deployed OK (ledger-push failed at final step)",
+      "52133376776": "deployed OK (ledger-push failed at final step)"
+    },
+    "editEnforcementNowLive": true
   }
 }

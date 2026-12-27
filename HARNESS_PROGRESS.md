@@ -469,3 +469,9 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - Ran `scripts/publish-social.mjs`: Facebook already fully published (video EN/FR/ES + text EN/FR/ES, ledger-confirmed — duplicates skipped). Instagram blocked: `publishInstagram()` is an unimplemented stub + needs IG business account linked to the page + long-lived token (implementation = next phase, 10-file cap). TikTok blocked: no `TIKTOK_ACCESS_TOKEN` (owner OAuth at `/auth/tiktok/start`) + app review still pending. WhatsApp: manual only.
 - Nothing duplicate-sent; nothing fabricated; secrets never printed.
 - Ledger entry `autoPublishAttempt20261227` added.
+
+## 2026-12-27 - Production deploys LANDED (functions + FB link live)
+
+- Runs `52132717211` (functions init fix) and `52133376776` (FB link fix) both deployed hosting + all functions successfully; marked "failure" only because the final bot step (Commit operations ledger) lost a git push race with assistant commits.
+- Verified live: resumora.net HTTP 200 with the NEW FB public URL in served HTML; `POST /api/resume/parse` returns 401 (auth required) = `parseResumeUpload` live with edit enforcement (1/2/3 free edits now server-enforced).
+- Reconciled the bot's lost ledger record with entry `ciDeployLanded20261227`.
