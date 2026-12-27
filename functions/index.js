@@ -712,13 +712,19 @@ exports.getLuxuryPdfUrl = onRequest(
     if (!rateLimit('luxury', req, { max: 20, windowMs: 60_000 })) {
       res
         .status(429)
-        .json({ error: 'Too many requests. Please wait a minute.', code: 'RATE_LIMITED' });
+        .json({
+          ok: false,
+          error: 'Too many requests. Please wait a minute.',
+          code: 'RATE_LIMITED',
+        });
       return;
     }
     try {
       const decoded = await verifyIdToken(req);
       if (!decoded) {
-        res.status(401).json({ error: 'Authentication required', code: 'AUTH_REQUIRED' });
+        res
+          .status(401)
+          .json({ ok: false, error: 'Authentication required', code: 'AUTH_REQUIRED' });
         return;
       }
       const uidTag = String(decoded.uid || '').slice(0, 8) + '*';
@@ -741,6 +747,7 @@ exports.getLuxuryPdfUrl = onRequest(
       if (!hasPdfs) {
         audit('denied_plan', '');
         res.status(403).json({
+          ok: false,
           error: 'Pro or Business plan required for Luxury PDFs',
           code: 'LUXURY_TEMPLATE_UPGRADE_REQUIRED',
         });
@@ -751,7 +758,7 @@ exports.getLuxuryPdfUrl = onRequest(
       const v = validateLuxuryAsset(fileName);
       if (!v.ok) {
         audit('invalid_name', '');
-        res.status(400).json({ error: v.error, code: 'INVALID_FILE_NAME' });
+        res.status(400).json({ ok: false, error: v.error, code: 'INVALID_FILE_NAME' });
         return;
       }
 
@@ -785,11 +792,11 @@ exports.getLuxuryPdfUrl = onRequest(
       audit('not_found', fileName);
       res
         .status(404)
-        .json({ error: 'PDF not found in storage', objectPath, code: 'PDF_NOT_FOUND' });
+        .json({ ok: false, error: 'PDF not found in storage', objectPath, code: 'PDF_NOT_FOUND' });
     } catch (err) {
       res
         .status(500)
-        .json({ error: (err && err.message) || 'Luxury PDF failed', code: 'INTERNAL' });
+        .json({ ok: false, error: (err && err.message) || 'Luxury PDF failed', code: 'INTERNAL' });
     }
   }
 );

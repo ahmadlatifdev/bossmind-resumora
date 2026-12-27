@@ -814,5 +814,6 @@
   "account.luxuryAsset.resumeTemplates": "Luxury Resume Templates",
   "account.luxuryAsset.coverLetterGuide": "Luxury Cover Letter Guide",
   "account.luxuryAsset.careerGuide": "Luxury Career Guide",
-  "account.invoicesNote": "Receipts are emailed by Stripe after each payment. Contact support if you need a receipt resent."
+  "account.invoicesNote": "Receipts are emailed by Stripe after each payment. Contact support if you need a receipt resent.",
+  "account.sessionExpired": "Your session has expired. Please sign in again."
 }

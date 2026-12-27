@@ -313,9 +313,11 @@ export default function AccountPage() {
         const text =
           code === 'LUXURY_TEMPLATE_UPGRADE_REQUIRED'
             ? t(lang, 'studio.luxuryUpgradeRequired')
-            : code === 'PDF_NOT_FOUND'
-              ? t(lang, 'studio.pdfFailed')
-              : (data && data.error) || `Luxury PDF failed (${res.status})`;
+            : code === 'AUTH_REQUIRED' || res.status === 401
+              ? t(lang, 'account.sessionExpired')
+              : code === 'PDF_NOT_FOUND'
+                ? t(lang, 'studio.pdfFailed')
+                : (data && data.error) || `Luxury PDF failed (${res.status})`;
         setToast({ type: 'error', text });
         return;
       }

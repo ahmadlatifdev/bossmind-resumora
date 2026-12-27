@@ -292,9 +292,18 @@ async function main() {
       const tail = logTail(res);
       if (tail) console.error(tail);
       if (isInvokerPolicyError(tail)) {
+        if (attempt < args.maxRetries) {
+          const delay = retryDelayMs(attempt, args.retryBaseMs);
+          console.warn(
+            `[batch ${i + 1}/${batches.length}] invoker IAM policy error detected; retrying in ${Math.round(delay / 1000)}s`
+          );
+          await sleep(delay);
+          attempt += 1;
+          continue;
+        }
         console.warn(
           `[batch ${i + 1}/${batches.length}] functions deployed but PUBLIC invoker could not be set ` +
-            `(IAM run.services.setIamPolicy missing for the CI service account). ` +
+            `(IAM run.services.setIamPolicy unavailable after retries). ` +
             `Marking batch deployed — functions remain private-invoker; authenticated clients work.`
         );
         checkpoint = {

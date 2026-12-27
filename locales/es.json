@@ -666,5 +666,6 @@
   "account.luxuryAsset.resumeTemplates": "Plantillas de CV premium",
   "account.luxuryAsset.coverLetterGuide": "Guía de carta de presentación premium",
   "account.luxuryAsset.careerGuide": "Guía de carrera premium",
-  "account.invoicesNote": "Stripe envía los recibos por correo tras cada pago. Contacte a soporte si necesita reenviar un recibo."
+  "account.invoicesNote": "Stripe envía los recibos por correo tras cada pago. Contacte a soporte si necesita reenviar un recibo.",
+  "account.sessionExpired": "Su sesión ha expirado. Inicie sesión de nuevo."
 }

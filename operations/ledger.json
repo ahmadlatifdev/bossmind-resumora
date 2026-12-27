@@ -2588,5 +2588,21 @@
       "grant gh-oidc-sa run.services.setIamPolicy (optional, for public unauth markers)",
       "AdSense: keep Auto Ads OFF (no re-request)"
     ]
+  },
+  "luxury401Fix20261227": {
+    "recordedAt": "2026-12-27T22:00:00Z",
+    "verdict": "Fixed the logged-in \"Luxury PDF failed (401)\" on /account. (1) IAM: granted gh-oidc-sa@resumora-live.iam.gserviceaccount.com roles/run.admin + roles/iam.serviceAccountUser on resumora-live via gcloud (verified in project IAM policy) so CI can set the allUsers public invoker on Cloud Run functions - this was the root infra cause (deploy run 52150113673 failed at \"Unable to set the invoker for the IAM policy\" on generateResumePDF). (2) Client: fetchLuxuryPdf now requests a FRESH token with getIdToken(true) + explicit Content-Type/Authorization; AccountPage maps 401 -> localized session-expired message, 403 -> upgrade message (no generic \"(401)\" toast). (3) Server getLuxuryPdfUrl error JSONs now include ok:false with codes (401 AUTH_REQUIRED, 403 LUXURY_TEMPLATE_UPGRADE_REQUIRED, 400 INVALID_FILE_NAME, 404 PDF_NOT_FOUND, 429 RATE_LIMITED, 500 INTERNAL) and streams application/pdf + Content-Disposition from GCS-primary/bundled-fallback. (4) Batcher now RETRIES invoker-policy errors with backoff before tolerating (last resort) - with the IAM grant the retry should set public invoker and the run goes green. Tests 274 pass; build pass.",
+    "iam": ["roles/run.admin", "roles/iam.serviceAccountUser"],
+    "files": [
+      "src/lib/luxuryPdf.js",
+      "src/pages/AccountPage.tsx",
+      "functions/index.js",
+      "scripts/deploy-functions-batched.mjs",
+      "locales/en.json",
+      "locales/fr.json",
+      "locales/es.json"
+    ],
+    "tests": "274 pass, 0 fail; frontend build pass",
+    "ownerActionsRemaining": []
   }
 }

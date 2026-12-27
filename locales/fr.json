@@ -666,5 +666,6 @@
   "account.luxuryAsset.resumeTemplates": "Modèles de CV premium",
   "account.luxuryAsset.coverLetterGuide": "Guide de lettre de motivation premium",
   "account.luxuryAsset.careerGuide": "Guide carrière premium",
-  "account.invoicesNote": "Les reçus sont envoyés par e-mail par Stripe après chaque paiement. Contactez le support pour un nouvel envoi."
+  "account.invoicesNote": "Les reçus sont envoyés par e-mail par Stripe après chaque paiement. Contactez le support pour un nouvel envoi.",
+  "account.sessionExpired": "Votre session a expiré. Veuillez vous reconnecter."
 }
