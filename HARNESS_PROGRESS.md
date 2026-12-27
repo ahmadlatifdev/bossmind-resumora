@@ -417,3 +417,12 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - Plan copy updated in `plans.js` features + locale blurbs (EN/FR/ES: 1 free edit / 2 free edits / 3 free edits). Removed the homepage "Create Resume" link under Select a Plan.
 - Added `functions/lib/editAllowance.js` + 6 tests; functions suite 246 pass. Frontend deployed (release `1798379303419000`). Functions (`parseResumeUpload`) committed but NOT deployed (Firebase CLI expired — `firebase login --reauth` required).
 - Ledger entry `planEditAllowances20261227` added; committed and pushed.
+
+## 2026-12-27 - Social media activity status written (all platforms)
+
+- Wrote `docs/social-media-activity-status-2026-12-27.md`: full public activity status for all socials (Facebook + Instagram + TikTok; LinkedIn dropped forever).
+- Verified live (public, unauthenticated): resumora.net HTTP 200 with JSON-LD sameAs (IG/FB/TikTok, 0 LinkedIn); IG @resumora_global 36 posts / 22 followers; TikTok @resumora.com 1 video / 2 followers / 3 hearts ("Resumora Gets You Hired"); FB page public at people/Resumora/61581318818344 with 2 followers / 6 talking.
+- Finding: site links to vanity facebook.com/resumora which is login-walled publicly; canonical public URL is people/Resumora/61581318818344. Owner action: claim vanity or update social.js:22 / SiteFooter.tsx:29 / JSON-LD + redeploy.
+- FB post-level public visibility not re-verified: FACEBOOK_PAGE_ACCESS_TOKEN absent in environment (Graph API unavailable).
+- Paid ads remain PAUSED, $0 spend.
+- Ledger entry `socialMediaActivityStatus20261227` added.

@@ -2495,5 +2495,46 @@
       "functions": "NOT deployed - Firebase CLI expired (firebase login --reauth required). parseResumeUpload edit enforcement is pending deploy."
     },
     "ownerActions": "1) Deploy the functions: firebase login --reauth (or firebase login:ci) then 'firebase deploy --only functions:parseResumeUpload' (or trigger CI deploy-prod.yml which uses WIF). Until then, client-side plan copy shows the allowances but server-side enforcement is not live."
+  },
+  "socialMediaActivityStatus20261227": {
+    "recordedAt": "2026-12-27T16:00:00Z",
+    "verdict": "Wrote docs/social-media-activity-status-2026-12-27.md: verified all social platforms publicly active (Instagram 36 posts/22 followers, TikTok 1 video/2 followers/3 hearts, Facebook page public at people/Resumora/61581318818344 with 2 followers/6 talking; 3 LAUNCH20 posts exist). Site links resolve publicly for IG/TikTok; Facebook vanity facebook.com/resumora is login-walled publicly - owner action: claim vanity or update social.js:22 / SiteFooter.tsx:29 / JSON-LD to people/Resumora/61581318818344. FB post-level visibility unverified (FACEBOOK_PAGE_ACCESS_TOKEN absent). Paid ads remain PAUSED, 0 spend. LinkedIn dropped forever.",
+    "platforms": {
+      "website": {
+        "url": "https://resumora.net",
+        "http": 200,
+        "jsonLdSameAs": [
+          "https://www.instagram.com/resumora_global/",
+          "https://www.facebook.com/resumora",
+          "https://www.tiktok.com/@resumora.com"
+        ],
+        "linkedinRefs": 0
+      },
+      "instagram": {
+        "handle": "resumora_global",
+        "public": true,
+        "posts": 36,
+        "followers": 22,
+        "following": 72
+      },
+      "tiktok": {
+        "handle": "@resumora.com",
+        "public": true,
+        "displayName": "Resumora Gets You Hired",
+        "videos": 1,
+        "followers": 2,
+        "hearts": 3
+      },
+      "facebook": {
+        "pageId": "1029999840194518",
+        "publicUrl": "https://www.facebook.com/people/Resumora/61581318818344/",
+        "public": true,
+        "followers": 2,
+        "talkingAbout": 6,
+        "postsPublished": 3,
+        "postVisibilityVerified": false,
+        "vanityLinkLoginWalled": true
+      }
+    }
   }
 }
