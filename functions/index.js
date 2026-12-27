@@ -4,6 +4,7 @@
  * Does not modify Stripe Prices — creates Checkout Sessions only.
  */
 const path = require('path');
+const fs = require('fs');
 const { onRequest } = require('firebase-functions/v2/https');
 const { onObjectFinalized } = require('firebase-functions/v2/storage');
 const { defineSecret } = require('firebase-functions/params');
@@ -12,6 +13,7 @@ const { getFirestore } = require('firebase-admin/firestore');
 const { getStorage } = require('firebase-admin/storage');
 const { rateLimit } = require('./lib/rateLimit');
 const { verifyAppCheck } = require('./lib/appCheck');
+const { validateLuxuryAsset } = require('./lib/resumePlans');
 
 if (!getApps().length) initializeApp();
 const db = getFirestore();
@@ -682,13 +684,18 @@ exports.secureAssetUrl = onRequest(
 );
 
 /**
- * Signed download URL for a private luxury PDF (luxury-pdfs/) — auth + subscription gated.
+ * Luxury PDF download (luxury-pdfs/) — auth + plan gated, streams the PDF.
+ * - 401 AUTH_REQUIRED
+ * - 403 LUXURY_TEMPLATE_UPGRADE_REQUIRED for Basic (Pro/Business only)
+ * - 404 PDF_NOT_FOUND when neither storage nor the bundled fallback has it
+ * Storage is primary (owner-uploaded premium files); the bundled copies under
+ * functions/assets/luxury-pdfs/ guarantee downloads always work.
  */
 exports.getLuxuryPdfUrl = onRequest(
   {
     region: 'us-central1',
     cors: false,
-    timeoutSeconds: 30,
+    timeoutSeconds: 60,
     memory: '256MiB',
   },
   async (req, res) => {
@@ -704,41 +711,57 @@ exports.getLuxuryPdfUrl = onRequest(
     try {
       const decoded = await verifyIdToken(req);
       if (!decoded) {
-        res.status(401).json({ error: 'Authentication required' });
+        res.status(401).json({ error: 'Authentication required', code: 'AUTH_REQUIRED' });
         return;
       }
       const hasPdfs = await hasLuxuryPdfAccess(decoded.uid);
       if (!hasPdfs) {
-        res.status(403).json({ error: 'Pro or Business plan required for Luxury PDFs' });
+        res.status(403).json({
+          error: 'Pro or Business plan required for Luxury PDFs',
+          code: 'LUXURY_TEMPLATE_UPGRADE_REQUIRED',
+        });
         return;
       }
       const body = parseBody(req);
       const fileName = String(body.fileName || body.file || '').trim();
-      if (!fileName) {
-        res.status(400).json({ error: 'fileName is required' });
+      const v = validateLuxuryAsset(fileName);
+      if (!v.ok) {
+        res.status(400).json({ error: v.error, code: 'INVALID_FILE_NAME' });
         return;
       }
-      if (!/^[A-Za-z0-9._-]+\.pdf$/.test(fileName)) {
-        res.status(400).json({ error: 'Invalid fileName' });
-        return;
-      }
+
       const bucket = process.env.LUXURY_PDF_BUCKET || 'resumora-videos';
       const objectPath = `luxury-pdfs/${fileName}`;
       const file = getStorage().bucket(bucket).file(objectPath);
-      const [exists] = await file.exists();
-      if (!exists) {
-        res.status(404).json({ error: 'PDF not found in storage', objectPath });
+
+      try {
+        const [exists] = await file.exists();
+        if (exists) {
+          res.set('Content-Type', 'application/pdf');
+          res.set('Content-Disposition', `attachment; filename="${fileName}"`);
+          file.createReadStream().pipe(res);
+          return;
+        }
+      } catch (storageErr) {
+        // Storage unreadable → fall through to the bundled asset.
+        console.warn('[luxuryPdf] storage read failed:', storageErr && storageErr.code);
+      }
+
+      const bundled = path.join(__dirname, 'assets', 'luxury-pdfs', fileName);
+      if (fs.existsSync(bundled)) {
+        res.set('Content-Type', 'application/pdf');
+        res.set('Content-Disposition', `attachment; filename="${fileName}"`);
+        res.status(200).send(fs.readFileSync(bundled));
         return;
       }
-      const [signed] = await file.getSignedUrl({
-        version: 'v4',
-        action: 'read',
-        expires: Date.now() + 60 * 60 * 1000,
-        responseDisposition: `attachment; filename="${fileName}"`,
-      });
-      res.status(200).json({ url: signed, fileName, expiresInSec: 3600 });
+
+      res
+        .status(404)
+        .json({ error: 'PDF not found in storage', objectPath, code: 'PDF_NOT_FOUND' });
     } catch (err) {
-      res.status(500).json({ error: err.message || 'Luxury PDF URL failed' });
+      res
+        .status(500)
+        .json({ error: (err && err.message) || 'Luxury PDF failed', code: 'INTERNAL' });
     }
   }
 );

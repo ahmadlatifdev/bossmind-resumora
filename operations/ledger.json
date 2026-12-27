@@ -2493,5 +2493,28 @@
     ],
     "tests": "270 pass, 0 fail; frontend build pass",
     "deployNote": "queued behind runs 52148111647 + 52149236668"
+  },
+  "luxuryPdfDownloadFix20261227": {
+    "recordedAt": "2026-12-27T20:15:00Z",
+    "verdict": "Fixed the three non-clickable Luxury PDF buttons on the Account page. Root cause: client called fetch -> window.open(signedUrl) after an async gap, so popup blockers silently killed the download (no download, no error). Server returned a signed URL JSON; assets were also only verified against GCS. Fix: getLuxuryPdfUrl now STREAMS the PDF directly (application/pdf + Content-Disposition) - GCS object first (owner-uploaded premium files), bundled copies in functions/assets/luxury-pdfs/ as guaranteed fallback (copied from the repo-tracked luxury-pdfs/ assets, all real %PDF files). Endpoint codes: 401 AUTH_REQUIRED, 403 LUXURY_TEMPLATE_UPGRADE_REQUIRED (Basic blocked, Pro/Business/Enterprise allowed via hasLuxuryPdfAccess), 400 INVALID_FILE_NAME (whitelist via LUXURY_PDF_ASSETS in resumePlans.js - exactly the three asset names, no user paths), 404 PDF_NOT_FOUND, 500 INTERNAL. Client: blob download via anchor (no popup), success toast, error toasts mapped to localized messages; gold buttons get hover/focus/active/disabled states in account.css. Tests +2 (asset whitelist + bundled PDF validity + entitlement matrix). Functions suite 272 pass, 0 fail; build pass.",
+    "files": [
+      "src/pages/AccountPage.tsx",
+      "src/lib/luxuryPdf.js",
+      "src/pages/account.css",
+      "functions/index.js",
+      "functions/lib/resumePlans.js",
+      "functions/assets/luxury-pdfs/luxury-resume-templates.pdf",
+      "functions/assets/luxury-pdfs/luxury-cover-letter-guide.pdf",
+      "functions/assets/luxury-pdfs/luxury-career-guide.pdf",
+      "functions/tests/resumeIntake.test.js"
+    ],
+    "endpoint": "POST /api/luxury-pdf-url (getLuxuryPdfUrl) - streams PDF; GCS luxury-pdfs/ primary, bundled fallback",
+    "assets": [
+      "luxury-resume-templates.pdf",
+      "luxury-cover-letter-guide.pdf",
+      "luxury-career-guide.pdf"
+    ],
+    "tests": "272 pass, 0 fail; frontend build pass",
+    "runbookNote": "RUNBOOK update deferred to live-verification follow-up (10-file phase cap)"
   }
 }

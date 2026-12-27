@@ -58,6 +58,22 @@ const NEXT_TIER = Object.freeze({
   advanced: null,
 });
 
+// The three plan-gated luxury PDF assets (Pro/Business only).
+// File names match the client list in src/lib/luxuryPdf.js and the bundled
+// copies in functions/assets/luxury-pdfs/ (storage is primary; bundled is the
+// guaranteed fallback so downloads always work).
+const LUXURY_PDF_ASSETS = Object.freeze([
+  Object.freeze({ fileName: 'luxury-resume-templates.pdf', title: 'Luxury Resume Templates' }),
+  Object.freeze({ fileName: 'luxury-cover-letter-guide.pdf', title: 'Luxury Cover Letter Guide' }),
+  Object.freeze({ fileName: 'luxury-career-guide.pdf', title: 'Luxury Career Guide' }),
+]);
+
+/** Whitelist validation for luxury PDF downloads (never a user-provided path). */
+function validateLuxuryAsset(fileName) {
+  const asset = LUXURY_PDF_ASSETS.find((a) => a.fileName === String(fileName));
+  return asset ? { ok: true, asset } : { ok: false, error: 'Invalid fileName' };
+}
+
 function getPlanCapabilities(planId) {
   const plan = canonicalPlanId(planId) || 'basic';
   return PLAN_CAPABILITIES[plan] || PLAN_CAPABILITIES.basic;
@@ -115,6 +131,8 @@ function planSummary(planId, downloadsUsed = 0) {
 module.exports = {
   PLAN_CAPABILITIES,
   NEXT_TIER,
+  LUXURY_PDF_ASSETS,
+  validateLuxuryAsset,
   getPlanCapabilities,
   evaluateDownloads,
   planSummary,

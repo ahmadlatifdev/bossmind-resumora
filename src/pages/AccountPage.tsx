@@ -6,7 +6,7 @@ import { t, tFormat } from '../lib/i18n.js';
 import { getRefundPreview, processClientRefund, listRefundHistory } from '../lib/billingApi.js';
 import { readSelectedPlan, getPlanById, localize, getTierLimits } from '../lib/plans.js';
 import { requestEmailVerification } from '../lib/authActions';
-import { fetchLuxuryPdfUrl, LUXURY_PDFS } from '../lib/luxuryPdf.js';
+import { fetchLuxuryPdf, LUXURY_PDFS } from '../lib/luxuryPdf.js';
 import { auth } from '../lib/firebase';
 import { useUserJourney } from '../lib/useUserJourney';
 import './account.css';
@@ -275,16 +275,37 @@ export default function AccountPage() {
     }
   }
 
-  async function downloadLuxuryPdf(fileName) {
+  async function downloadLuxuryPdf(fileName, label) {
     if (!hasLuxuryPdfs || pdfBusy) return;
     setPdfBusy(true);
     try {
-      const data = await fetchLuxuryPdfUrl(fileName);
-      window.open(data.url, '_blank', 'noopener');
+      const res = await fetchLuxuryPdf(fileName);
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        const code = data && data.code;
+        const text =
+          code === 'LUXURY_TEMPLATE_UPGRADE_REQUIRED'
+            ? t(lang, 'studio.luxuryUpgradeRequired')
+            : code === 'PDF_NOT_FOUND'
+              ? t(lang, 'studio.pdfFailed')
+              : (data && data.error) || `Luxury PDF failed (${res.status})`;
+        setToast({ type: 'error', text });
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setToast({ type: 'success', text: `${label}: ${t(lang, 'studio.downloadOk')}` });
     } catch (err) {
       setToast({
         type: 'error',
-        text: err instanceof Error ? err.message : 'Unable to download PDF.',
+        text: err instanceof Error ? err.message : t(lang, 'studio.pdfFailed'),
       });
     } finally {
       setPdfBusy(false);
@@ -420,7 +441,7 @@ export default function AccountPage() {
                 key={item.fileName}
                 type="button"
                 disabled={pdfBusy}
-                onClick={() => downloadLuxuryPdf(item.fileName)}
+                onClick={() => downloadLuxuryPdf(item.fileName, item.label)}
                 style={{
                   background:
                     'linear-gradient(135deg, var(--color-gold), var(--color-gold-bright))',

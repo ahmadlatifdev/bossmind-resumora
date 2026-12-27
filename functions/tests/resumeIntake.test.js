@@ -467,6 +467,45 @@ test('buildResumePdf rejects an empty draft with EMPTY_DRAFT', () => {
   );
 });
 
+// ---------------------------------------------------------------- luxury PDF assets
+
+test('luxury PDF asset whitelist: exactly three plan-gated assets, bundled copies valid', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const { LUXURY_PDF_ASSETS, validateLuxuryAsset } = require('../lib/resumePlans');
+
+  assert.equal(LUXURY_PDF_ASSETS.length, 3);
+  const names = LUXURY_PDF_ASSETS.map((a) => a.fileName);
+  assert.deepEqual(names.sort(), [
+    'luxury-career-guide.pdf',
+    'luxury-cover-letter-guide.pdf',
+    'luxury-resume-templates.pdf',
+  ]);
+
+  // Every whitelisted asset has a bundled copy that is a real PDF.
+  for (const asset of LUXURY_PDF_ASSETS) {
+    const bundled = path.join(__dirname, '..', 'assets', 'luxury-pdfs', asset.fileName);
+    assert.ok(fs.existsSync(bundled), `missing bundled asset: ${asset.fileName}`);
+    const buf = fs.readFileSync(bundled);
+    assert.ok(buf.length > 1000, `${asset.fileName} is placeholder-free`);
+    assert.equal(buf.toString('latin1', 0, 5), '%PDF-', `${asset.fileName} is a real PDF`);
+  }
+
+  // Whitelist validation: known names pass, arbitrary names (incl. traversal) fail.
+  assert.equal(validateLuxuryAsset('luxury-career-guide.pdf').ok, true);
+  assert.equal(validateLuxuryAsset('../../etc/passwd').ok, false);
+  assert.equal(validateLuxuryAsset('invoice.pdf').ok, false);
+  assert.equal(validateLuxuryAsset('').ok, false);
+});
+
+test('luxury entitlement: Pro/Business allowed, Basic blocked (upgrade path)', () => {
+  const { planSummary } = require('../lib/resumePlans');
+  assert.equal(planSummary('basic', 0).capabilities.luxuryPdfs, false);
+  assert.equal(planSummary('balanced', 0).capabilities.luxuryPdfs, true);
+  assert.equal(planSummary('professional', 0).capabilities.luxuryPdfs, true);
+  assert.equal(planSummary('advanced', 0).capabilities.luxuryPdfs, true);
+});
+
 // ---------------------------------------------------------------- real-file regression
 
 test('glued single-line resume text still populates all four core sections', () => {

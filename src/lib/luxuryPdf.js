@@ -1,6 +1,6 @@
 /**
  * Luxury PDF download (browser → Resumora Cloud Functions).
- * Auth + subscription-gated signed URL endpoint.
+ * Auth + subscription-gated; the endpoint streams the PDF directly.
  */
 import { auth } from './firebase';
 
@@ -10,24 +10,19 @@ export const LUXURY_PDFS = Object.freeze([
   { fileName: 'luxury-career-guide.pdf', label: 'Luxury Career Guide' },
 ]);
 
-/** Returns a signed download URL for a private luxury PDF (throws on auth/403/404). */
-export async function fetchLuxuryPdfUrl(fileName) {
+/** POST the asset name; returns the raw fetch Response (PDF bytes on success). */
+export async function fetchLuxuryPdf(fileName) {
   let token = '';
   try {
     token = auth.currentUser ? await auth.currentUser.getIdToken() : '';
   } catch {
     token = '';
   }
-  const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
+  const headers = { Accept: 'application/pdf, application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch('/api/luxury-pdf-url', {
+  return fetch('/api/luxury-pdf-url', {
     method: 'POST',
     headers,
     body: JSON.stringify({ fileName }),
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.error || `Luxury PDF failed (${res.status})`);
-  }
-  return data;
 }
