@@ -434,3 +434,10 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - Wrote `docs/growth-activation-strategy-2026-12-27.md`: Phase 0 (pipeline unblock, done) / Phase 1 trust+conversion / Phase 2 organic engine (PSEO EN/FR/ES, schema, social engine, lead magnet) / Phase 3 capped paid acceleration (post-approval, US/CA/UK/AU, $5/day × 7 days, CAC ≤ $40) / Phase 4 retention+referrals. KPIs: 1–3 subs by day 14, $100 MRR by day 60.
 - Owner approval checklist: FB link fix, GA4 ID, AdSense review, Meta App Review, capped ads test, email provider key, resolve uncommitted index.html Auto Ads script.
 - Ledger entries `functionsInitFix20261227` + `growthActivationStrategy20261227` added.
+
+## 2026-12-27 - Facebook link fixed to public page URL (owner-approved)
+
+- All public FB links now point to `facebook.com/people/Resumora/61581318818344/` (canonical, works without login) instead of the login-walled vanity `facebook.com/resumora`.
+- Changed: `index.html` JSON-LD sameAs, `src/lib/social.js`, `src/components/SiteFooter.tsx`, `.env.example VITE_SOCIAL_FACEBOOK`. Commit `bb6d241` pushed → deploy-prod auto-triggered (queued behind functions-fix run `52132717211`).
+- The concurrent uncommitted AdSense Auto Ads script in `index.html` was preserved to `C:\Users\user\AppData\Local\Temp\opencode\actor-index-autoads-preserved.txt` and NOT shipped — live site stays at 0 ad code pending owner review.
+- Ledger entry `facebookLinkFix20261227` added.

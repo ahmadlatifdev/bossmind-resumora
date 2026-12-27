@@ -2310,5 +2310,15 @@
       "phase4": "retention: post-purchase emails, referral 20/20, Trustpilot/G2 from real customers"
     },
     "guardrails": "paid ads stay PAUSED without explicit owner approval; no spend; EU DSA respected; Stripe LIVE/firestore.rules/legal/secrets untouched; LinkedIn dropped forever"
+  },
+  "facebookLinkFix20261227": {
+    "recordedAt": "2026-12-27T16:15:00Z",
+    "verdict": "Owner-approved Facebook link fix: vanity facebook.com/resumora is login-walled publicly, so all public FB links now point to the canonical public page URL facebook.com/people/Resumora/61581318818344/. Updated index.html JSON-LD sameAs, src/lib/social.js fallback, src/components/SiteFooter.tsx fallback, .env.example VITE_SOCIAL_FACEBOOK. Commit bb6d241 pushed -> auto-triggered deploy-prod (queued behind functions-fix run 52132717211).",
+    "files": ["index.html", "src/lib/social.js", "src/components/SiteFooter.tsx", ".env.example"],
+    "commit": "bb6d241",
+    "notes": [
+      "Concurrent uncommitted AdSense Auto Ads script (ca-pub-4012521753139352) in index.html was preserved to C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\actor-index-autoads-preserved.txt and NOT shipped - live site stays ad-free until owner review.",
+      "Deploy queue: run 52132717211 (functions init fix) then this fix, both via CI Workload Identity Federation."
+    ]
   }
 }
