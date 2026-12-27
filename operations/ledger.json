@@ -2150,5 +2150,30 @@
       "adCodeAbsent": "live bundle adsbygoogle=0, pagead=0"
     },
     "ownerActions": "1) In AdSense dashboard, DISABLE Auto Ads (the 'ads on thin screens' violation is account-level). 2) Wait 1-2 weeks for Google to recrawl the new content BEFORE clicking 'Request review' in AdSense. 3) When enabling ads, add the Google AdSense disclosure to the Privacy Policy. 4) Keep manual ad units restricted to /blog content pages only (none currently exist)."
+  },
+  "adsensePrivacyDisclosure20261227": {
+    "recordedAt": "2026-12-27T01:20:00Z",
+    "verdict": "Added the Google AdSense third-party advertising disclosure to the Privacy Policy (section 6), with conditional/accurate wording: ads served only when enabled, not currently displaying third-party advertising, and the section applies once AdSense is live. Covers AdSense, third-party cookies/web beacons, personalized vs non-personalized ads, opt-out links (Google Ads Settings, aboutads.info, youronlinechoices.eu), and consent. Renumbered sections 6-13 to 7-14. This satisfies AdSense privacy requirements once ads are turned on, without breaking the current 'no ads yet' accuracy.",
+    "changed": {
+      "src/pages/PrivacyPolicy.tsx": "added Section 6 'Third-Party Advertising (Google AdSense)' + renumbered 6-13 -> 7-14"
+    },
+    "disclosure": {
+      "optOutLinks": [
+        "https://adssettings.google.com",
+        "https://aboutads.info",
+        "https://youronlinechoices.eu"
+      ],
+      "conditional": true,
+      "note": "Policy is currently English-only across /privacy, /fr/privacy, /es/privacy (existing behavior); the disclosure is served on all three routes."
+    },
+    "deploy": {
+      "method": "manual node scripts/deploy-hosting-api.mjs",
+      "release": "projects/resumora-live/sites/client-resumora-live/releases/1798332114778000",
+      "bundle": "main-hQdYFDUi.js"
+    },
+    "verification": {
+      "routes200": "/privacy, /fr/privacy, /es/privacy, /, /fr, /es, /pricing, /login all HTTP 200",
+      "liveBundle": "adssettings.google.com, aboutads.info, youronlinechoices.eu present"
+    }
   }
 }

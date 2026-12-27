@@ -395,3 +395,9 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - Confirmed no AdSense ad code exists (live bundle `adsbygoogle=0`, `pagead=0`); Auto Ads is account-level (owner must disable). Created `public/ads.txt` with the documented publisher line `google.com, pub-4012521753139352, DIRECT, f08c47fec0942fa0`.
 - Manual deploy (release `1798331768606000`, bundle `main-DmS3slpD.js`). Blog routes + ads.txt + all routes HTTP 200.
 - Google crawl wait 1-2 weeks before requesting AdSense review. Ledger entry `adsensePolicyFixContent20261227` added; committed and pushed.
+
+## 2026-12-27 - AdSense privacy disclosure added
+
+- Added Privacy Policy section 6 "Third-Party Advertising (Google AdSense)" covering AdSense, third-party cookies/web beacons, personalized vs non-personalized ads, opt-out links (Google Ads Settings, aboutads.info, youronlinechoices.eu), and consent — worded conditionally ("served only when enabled", "does not currently display third-party advertising").
+- Renumbered sections 6-13 → 7-14. Manual deploy (release `1798332114778000`, bundle `main-hQdYFDUi.js`). `/privacy`, `/fr/privacy`, `/es/privacy` HTTP 200.
+- Ledger entry `adsensePrivacyDisclosure20261227` added; committed and pushed.
