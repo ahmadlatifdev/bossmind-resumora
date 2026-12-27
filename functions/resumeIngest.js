@@ -197,20 +197,6 @@ const resumeSchema = z.object({
 
 // ---------------------------------------------------------------- persistence & audit
 
-async function persistDraft(uid, draft) {
-  try {
-    await db.collection('users').doc(String(uid)).collection('resumeDrafts').doc('latest').set({
-      parsed: draft.parsed,
-      review: draft.review,
-      plan: draft.plan,
-      missing: draft.missing,
-      updatedAt: new Date().toISOString(),
-    });
-  } catch (err) {
-    console.warn('[resumeIngest] draft persist failed:', err && err.code);
-  }
-}
-
 /** Non-PII audit record only: codes, sizes, plans, counts. Never content. */
 function writeAudit(uid, entry) {
   try {
@@ -288,19 +274,35 @@ exports.parseResumeUpload = onRequest(
     const editsUsed = Number((userSnap.data() || {}).editsUsed || 0);
     const allowance = evaluateEditAllowance(planId, editsUsed);
 
+    const body = parseBody(req);
+    const fileName = String(body.fileName || '').trim();
+    const mimeType = String(body.mimeType || body.type || '').trim();
+    const data = String(body.data || body.base64 || '').trim();
+    const requestId = String(body.requestId || '')
+      .trim()
+      .slice(0, 64);
+
     // Entitlement protection: the INITIAL resume creation never consumes a free
     // edit. Only a modification of an existing resume consumes one (and is gated).
+    // A database READ FAILURE is never treated as "new resume creation".
+    const draftRef = db
+      .collection('users')
+      .doc(String(decoded.uid))
+      .collection('resumeDrafts')
+      .doc('latest');
     let hasExistingDraft = false;
     try {
-      const draftSnap = await db
-        .collection('users')
-        .doc(String(decoded.uid))
-        .collection('resumeDrafts')
-        .doc('latest')
-        .get();
+      const draftSnap = await draftRef.get();
       hasExistingDraft = draftSnap.exists;
-    } catch {
-      /* treat as new */
+    } catch (err) {
+      console.error('[resumeIngest] draft read failed:', (err && err.code) || (err && err.message));
+      sendError(
+        res,
+        503,
+        'DB_UNAVAILABLE',
+        'We could not verify your saved resume right now. Please try again in a moment.'
+      );
+      return;
     }
     const consumption = editConsumption(hasExistingDraft, allowance);
     if (consumption.gated) {
@@ -318,11 +320,6 @@ exports.parseResumeUpload = onRequest(
       );
       return;
     }
-
-    const body = parseBody(req);
-    const fileName = String(body.fileName || '').trim();
-    const mimeType = String(body.mimeType || body.type || '').trim();
-    const data = String(body.data || body.base64 || '').trim();
 
     if (!data) {
       sendError(res, 400, 'NO_FILE_DATA', 'No file data provided.');
@@ -471,30 +468,126 @@ exports.parseResumeUpload = onRequest(
       final.warnings.unshift('AI unavailable — draft built deterministically from your file.');
     }
 
-    // ---- Stage 6: persist structured draft + non-PII audit.
-    // Consume an edit ONLY for a modification of an existing resume; the
-    // initial creation is always free. Failed requests never reach this point.
-    if (consumption.consumed) {
-      await userRef.set({ editsUsed: FieldValue.increment(1) }, { merge: true });
-    }
-    const editsRemaining = Math.max(
-      0,
-      allowance.limit - editsUsed - (consumption.consumed ? 1 : 0)
+    // ---- Stage 6: atomic persistence + credit deduction (Firestore transaction).
+    // - Unchanged submissions never consume a credit (normalized content compare).
+    // - Duplicate requestIds (retries / concurrent duplicates) never double-consume.
+    // - Persistence and the counter update are atomic; failed requests never reach
+    //   this point, so credits are never consumed for failures.
+    const newContentHash = intake.hashString(
+      JSON.stringify(intake.normalizeDraftForHash(final.parsed))
     );
+
+    let txnResult;
+    try {
+      txnResult = await db.runTransaction(async (txn) => {
+        const uSnap = await txn.get(userRef);
+        const dSnap = await txn.get(draftRef);
+        const uData = uSnap.data() || {};
+        const dData = dSnap.data() || {};
+        const freshEditsUsed = Number(uData.editsUsed || 0);
+        const freshAllowance = evaluateEditAllowance(planId, freshEditsUsed);
+
+        // Dedup: this exact request was already processed → return saved state.
+        if (requestId && uData.lastEditRequestId === requestId) {
+          return {
+            kind: 'dedupe',
+            parsed: dData.parsed || final.parsed,
+            editsUsed: freshEditsUsed,
+          };
+        }
+
+        // Unchanged content (normalized compare) → never charge a credit.
+        if (intake.draftUnchanged(final.parsed, dData.parsed)) {
+          return {
+            kind: 'unchanged',
+            parsed: dData.parsed || final.parsed,
+            editsUsed: freshEditsUsed,
+          };
+        }
+
+        // Modification gate re-checked atomically against the fresh counter.
+        const freshConsumption = editConsumption(dSnap.exists, freshAllowance);
+        if (freshConsumption.gated) {
+          return { kind: 'gated', editsUsed: freshEditsUsed, limit: freshAllowance.limit };
+        }
+
+        const editsRemainingNow = Math.max(
+          0,
+          freshAllowance.limit - freshEditsUsed - (freshConsumption.consumed ? 1 : 0)
+        );
+        const downloadsUsedNow = Number(uData.downloadsUsed || 0);
+        const planInfoNow = {
+          ...planSummary(planId, downloadsUsedNow),
+          editsRemaining: editsRemainingNow,
+          editConsumed: freshConsumption.consumed,
+          initialCreation: !dSnap.exists,
+        };
+
+        txn.set(
+          userRef,
+          {
+            lastEditRequestId: requestId || null,
+            lastEditContentHash: newContentHash,
+            ...(freshConsumption.consumed ? { editsUsed: freshEditsUsed + 1 } : {}),
+          },
+          { merge: true }
+        );
+        txn.set(draftRef, {
+          parsed: final.parsed,
+          review,
+          plan: planInfoNow,
+          missing: final.missing,
+          updatedAt: new Date().toISOString(),
+          contentHash: newContentHash,
+        });
+        return {
+          kind: 'saved',
+          consumed: freshConsumption.consumed,
+          editsUsed: freshEditsUsed + (freshConsumption.consumed ? 1 : 0),
+        };
+      });
+    } catch (err) {
+      console.error(
+        '[resumeIngest] transaction failed:',
+        (err && err.code) || (err && err.message)
+      );
+      sendError(
+        res,
+        503,
+        'DB_UNAVAILABLE',
+        'We could not save your resume right now. Please try again in a moment.'
+      );
+      return;
+    }
+
+    if (txnResult.kind === 'gated') {
+      sendError(
+        res,
+        403,
+        'EDIT_LIMIT_REACHED',
+        `You've used all ${txnResult.limit} free edit(s) included with your plan. ` +
+          'Upgrade to Pro (2 edits) or Business (3 edits) for more.',
+        {
+          editsUsed: txnResult.editsUsed,
+          editsLimit: txnResult.limit,
+          plan: PLAN_LABELS[allowance.plan] || allowance.plan,
+        }
+      );
+      return;
+    }
+
+    const finalEditsUsed = txnResult.editsUsed;
     const downloadsUsed = Number((userSnap.data() || {}).downloadsUsed || 0);
     const planInfo = {
       ...planSummary(planId, downloadsUsed),
-      editsRemaining,
-      editConsumed: consumption.consumed,
+      editsRemaining: Math.max(0, allowance.limit - finalEditsUsed),
+      editConsumed: txnResult.kind === 'saved' ? txnResult.consumed : false,
       initialCreation: !hasExistingDraft,
+      unchanged: txnResult.kind === 'unchanged',
+      dedupe: txnResult.kind === 'dedupe',
     };
+    const parsedOut = txnResult.parsed || final.parsed;
 
-    await persistDraft(decoded.uid, {
-      parsed: final.parsed,
-      review,
-      plan: planInfo,
-      missing: final.missing,
-    });
     writeAudit(decoded.uid, {
       mime: mimeType,
       bytes: buffer.length,
@@ -513,7 +606,7 @@ exports.parseResumeUpload = onRequest(
       fileName,
       mimeType,
       lang,
-      parsed: final.parsed,
+      parsed: parsedOut,
       review: {
         confidence: review.confidence,
         score: review.score,

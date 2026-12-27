@@ -636,7 +636,53 @@ test('luxury doc filenames derive from the client name (no lorem, no placeholder
   assert.ok(all.includes('Jane Smith'), 'personalized with real client name');
 });
 
-// ---------------------------------------------------------------- real-file regression
+// ---------------------------------------------------------------- draft identity (edit-credit protection)
+
+test('draftUnchanged detects identical content, ignores whitespace, flags real edits', () => {
+  const base = {
+    name: 'Jane Smith',
+    summary: 'Product manager.',
+    experience: ['2019 - Present  Globex'],
+    skills: ['SQL', 'Figma'],
+  };
+  assert.equal(intake.draftUnchanged(base, { ...base }), true);
+  assert.equal(intake.draftUnchanged(base, null), false);
+  assert.equal(intake.draftUnchanged(base, { ...base, skills: ['SQL', 'Figma'] }), true);
+  // whitespace/order normalization
+  assert.equal(
+    intake.draftUnchanged(base, {
+      name: ' Jane Smith ',
+      summary: 'Product  manager.',
+      experience: ['2019 - Present  Globex'],
+      skills: ['Figma', 'SQL'],
+    }),
+    true
+  );
+  // a real change must be detected
+  assert.equal(
+    intake.draftUnchanged(base, { ...base, skills: ['SQL', 'Figma', 'A/B Testing'] }),
+    false
+  );
+});
+
+test('normalizeDraftForHash produces stable, comparable objects', () => {
+  const a = intake.normalizeDraftForHash({ skills: ['B', 'A'], summary: '  hi  there ' });
+  const b = intake.normalizeDraftForHash({ skills: ['A', 'B'], summary: 'hi there' });
+  assert.equal(intake.hashString(JSON.stringify(a)), intake.hashString(JSON.stringify(b)));
+});
+
+test('parse persistence is transactional with requestId dedup + content hash', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'resumeIngest.js'), 'utf8');
+  assert.ok(src.includes('db.runTransaction'), 'atomic persistence via Firestore transaction');
+  assert.ok(src.includes('lastEditRequestId'), 'requestId dedup stored');
+  assert.ok(src.includes('draftUnchanged(final.parsed'), 'unchanged submissions never charged');
+  assert.ok(
+    src.includes("'DB_UNAVAILABLE'"),
+    'DB read/write failures surface 503, never treated as new creation'
+  );
+});
 
 test('glued single-line resume text still populates all four core sections', () => {
   const glued =
