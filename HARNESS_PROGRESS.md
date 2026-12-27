@@ -388,3 +388,10 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - Live bundle verified: `RESUMORA.NET=0`, `RESUMORA=1`, `followUs=0`, `Follow Resumora=0`, `linkedin.com=0`, `resumora369=0`. All routes HTTP 200.
 - Accessibility: icon links use localized `footer.social.*` ("Resumora on Facebook" / "sur Facebook" / "en Facebook") as `aria-label`+`title` — no "Follow Resumora" phrase; `footer.followUs` removed from locales.
 - Ledger entry `brandDeployAndVerify20261227` added; committed and pushed.
+
+## 2026-12-27 - AdSense policy fix (content + ad-code)
+
+- Added 5 original long-form articles to the blog (resume tailoring, ATS checklist 2026, FR/ES markets, career gap, cover letter) with FR/ES titles + EN fallback, footer Blog link, `nav.blog` locale keys, and sitemap entries.
+- Confirmed no AdSense ad code exists (live bundle `adsbygoogle=0`, `pagead=0`); Auto Ads is account-level (owner must disable). Created `public/ads.txt` with the documented publisher line `google.com, pub-4012521753139352, DIRECT, f08c47fec0942fa0`.
+- Manual deploy (release `1798331768606000`, bundle `main-DmS3slpD.js`). Blog routes + ads.txt + all routes HTTP 200.
+- Google crawl wait 1-2 weeks before requesting AdSense review. Ledger entry `adsensePolicyFixContent20261227` added; committed and pushed.
