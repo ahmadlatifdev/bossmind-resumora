@@ -401,3 +401,12 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - Added Privacy Policy section 6 "Third-Party Advertising (Google AdSense)" covering AdSense, third-party cookies/web beacons, personalized vs non-personalized ads, opt-out links (Google Ads Settings, aboutads.info, youronlinechoices.eu), and consent — worded conditionally ("served only when enabled", "does not currently display third-party advertising").
 - Renumbered sections 6-13 → 7-14. Manual deploy (release `1798332114778000`, bundle `main-hQdYFDUi.js`). `/privacy`, `/fr/privacy`, `/es/privacy` HTTP 200.
 - Ledger entry `adsensePrivacyDisclosure20261227` added; committed and pushed.
+
+## 2026-12-27 - AdSense final compliance pass
+
+- Added About, FAQ, and Contact pages (real product/support content) with routes `/about` `/faq` `/contact` (+fr/es), footer links, `nav.*` locale keys, and sitemap entries.
+- Confirmed 0 ad code (`adsbygoogle=0`, `pagead2=0`), no Auto Ads script, brand `RESUMORA` (no `.NET`), no LinkedIn, ads.txt correct.
+- Sitemap now includes `/`, `/pricing`, `/reels`, `/blog` + all 8 articles, `/about`, `/faq`, `/contact`, and legal pages. robots.txt allows Googlebot.
+- Manual deploy (release `1798333474027000`, bundle `main-CXn0Wdup.js`). All routes + about/faq/contact + blog + ads.txt/robots.txt/sitemap.xml HTTP 200.
+- Owner action: tick "I confirm I have fixed the issues" → "Request review" in AdSense Policy Center, then wait.
+- Ledger entry `adsenseFinalCompliance20261227` added; committed and pushed.
