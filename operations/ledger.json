@@ -2720,5 +2720,17 @@
       "Firebase emulator (local CLI credentials)",
       "customer-facing screenshots (browser session)"
     ]
+  },
+  "acceptanceCorrectionsRound2_20261228": {
+    "recordedAt": "2026-12-28T03:00:00Z",
+    "verdict": "Round-2 corrections on feat/acceptance-fixes (commit 56b2635, NOT yet merged - current deploy 52188653794 in progress, no duplicate deploys). (1) customizeResume persists the EXACT approved preview: no regeneration/AI on save; server validates verbatim fields + skill permutation + approved summary; draft-version check 409 DRAFT_CHANGED; dedup/unchanged/gate semantics. (2) Client sends the previewed customizedResume + tailoredSummary + draftVersion with a stable per-preview request id (reused on retries, reset on new analysis). (3) Independent entitlementMatrix test (every matrix cell for Basic/Pro/Business/Enterprise). (4) Firebase emulator verified WORKING (firestore on port 8089, demo project): emulator-editcredits.spec.js 6/6 PASS (creation free, modification consumes, dup/unchanged/delayed-dedup, exhausted gating, recent-ids persistence). (5) Unit suite 300 pass; build pass. (6) No production secrets/customer accounts touched; synthetic demo data only.",
+    "branch": "feat/acceptance-fixes",
+    "commit": "56b2635",
+    "tests": {
+      "unit": "300 pass, 0 fail",
+      "emulator": "6/6 pass (firestore, demo project, port 8089)",
+      "build": "pass"
+    },
+    "deployGate": "52188653794 in progress - merge deferred until it completes"
   }
 }
