@@ -305,7 +305,7 @@ export default function AdminSystemHealthPage() {
         className="app-header site-header site-header--logo-lang-only"
         style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
       >
-        <a href="/" className="site-logo" aria-label="RESUMORA.NET">
+        <a href="/" className="site-logo" aria-label="RESUMORA">
           <img
             className="site-logo__mark"
             src="/resumora-logo.png"

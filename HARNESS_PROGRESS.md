@@ -373,3 +373,10 @@ Newest entries at the top. AI reads only the last 5 on session start.
 - SocialFollowBar is icons-only (FB/IG/TikTok circular buttons, no heading, no text labels); footer + reels + JSON-LD LinkedIn-free. All routes HTTP 200 (/, /fr, /es, /pricing, /login, /reels, /fr/reels, /es/reels, legal, admin).
 - No fix needed → no deploy. Inert internal "linkedin" strings (Insight Tag no-op, "LinkedIn tips" video-topic locale, scheduler platform) remain but do not render/link on the homepage.
 - Ledger entry `socialActivationConfirmed20261226` added; committed and pushed.
+
+## 2026-12-26 - Header brand "RESUMORA" (dropped ".NET")
+
+- Changed the visible brand from "RESUMORA.NET" to "RESUMORA": `common.brand` → "RESUMORA" and `common.brandHome` → "RESUMORA - Home/Accueil/Inicio" in locales en/fr/es; hardcoded `aria-label="RESUMORA.NET"` → "RESUMORA" in `AdminSystemHealth.tsx` and `InterviewSeriesPage.tsx`.
+- Domain URLs (`https://resumora.net`), canonical/OG, emails, legal, Stripe, social links, reels untouched.
+- `npm run build` pass (11.9s). Frontend change → CI deploy path.
+- Ledger entry `brandDisplayResumora20261226` added; committed and pushed.

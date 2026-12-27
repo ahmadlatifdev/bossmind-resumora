@@ -40,7 +40,7 @@ export default function InterviewSeriesPage() {
   return (
     <div className="app-shell">
       <header className="app-header site-header site-header--logo-lang-only">
-        <a href="/" className="site-logo" aria-label="RESUMORA.NET">
+        <a href="/" className="site-logo" aria-label="RESUMORA">
           <img
             className="site-logo__mark"
             src="/resumora-logo.png"

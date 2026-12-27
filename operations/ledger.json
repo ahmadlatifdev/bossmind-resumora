@@ -2075,5 +2075,16 @@
     "homepageSections": "Header/hero (EN|FR|ES switcher, 'Let us get you hired'), Pricing ($29/$49/$79 + LAUNCH20), Reels (FB+IG buttons + TikTok->profile), icons-only follow bar (FB/IG/TikTok circular 48px, no heading, no text labels), footer (legal EN/FR/ES + FB/IG/TikTok + support email), JSON-LD (FB/IG/TikTok), consent-gated cookie/analytics.",
     "note": "Inert internal 'linkedin' strings remain (consent-gated LinkedIn Insight Tag no-op in analytics.js, a 'LinkedIn tips' video-topic locale key, and the internal scheduler platform type) - none link to linkedin.com and none render on the homepage social surface. Out of scope per prior LinkedIn-drop decision.",
     "remainingManual": "1) TikTok per-video URLs (upload tailor-en/fr/es.mp4 to @resumora.com, send the 3 /video/<id> URLs to wire into reels.js). 2) Meta paid ads blocked (app dev mode + EU DSA) - manual Ads Manager Canada-only EN/FR path available. 3) Google $500 / Meta $10 credits (optional manual claim)."
+  },
+  "brandDisplayResumora20261226": {
+    "recordedAt": "2026-12-26T00:50:00Z",
+    "verdict": "Header/nav brand display changed from 'RESUMORA.NET' to 'RESUMORA'. Updated common.brand ('RESUMORA') and common.brandHome ('RESUMORA - Home/Accueil/Inicio') in locales en/fr/es, and the hardcoded aria-label 'RESUMORA.NET' in AdminSystemHealth.tsx and InterviewSeriesPage.tsx. Domain URLs (https://resumora.net), canonical/OG, emails, legal, Stripe, social links, reels, Meta Ads all untouched.",
+    "changed": {
+      "locales/en.json|fr.json|es.json": "common.brand -> RESUMORA; common.brandHome -> RESUMORA - Home/Accueil/Inicio",
+      "src/pages/AdminSystemHealth.tsx": "aria-label RESUMORA.NET -> RESUMORA",
+      "src/pages/InterviewSeriesPage.tsx": "aria-label RESUMORA.NET -> RESUMORA"
+    },
+    "untouched": "lowercase resumora.net domain references (pricing.backHome, auth.*, email.*, firebase.ts MARKETING_DOMAIN, billingApi.js, canonical/OG URLs, JSON-LD url) stay intact.",
+    "verification": { "build": "npm run build pass (11.9s)" }
   }
 }
