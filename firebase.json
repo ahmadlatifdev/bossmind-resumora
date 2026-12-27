@@ -278,6 +278,10 @@
         "function": "generateResumePDF"
       },
       {
+        "source": "/api/luxury-pdf",
+        "function": "generateLuxuryPdf"
+      },
+      {
         "source": "/api/admin/master-projects",
         "function": "getMasterProjects"
       },

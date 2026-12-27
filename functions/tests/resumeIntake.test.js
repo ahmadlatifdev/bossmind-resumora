@@ -550,6 +550,84 @@ test('deploy batcher tolerates invoker-policy IAM errors (function still deploye
   assert.equal(mod.isInvokerPolicyError('quota exceeded'), false);
 });
 
+// ---------------------------------------------------------------- personalized luxury docs
+
+const LUX_DRAFT = {
+  name: 'Jane Smith',
+  email: 'jane@example.com',
+  phone: '+1 555 010 0101',
+  location: 'London, UK',
+  summary: 'Product manager with 8 years of experience shipping B2B software.',
+  experience: [
+    '2019 - Present  Globex Inc\n- Led a team of 6 PMs to launch the flagship dashboard\n- Grew revenue 40% year over year',
+    '2016 - 2019  Initech\n- Shipped the mobile app used by 1M users\n- Reduced churn 15% via onboarding redesign',
+  ],
+  education: ['2012 - 2016  University of London, BSc Computer Science'],
+  skills: [
+    'Roadmapping',
+    'SQL',
+    'Figma',
+    'Agile',
+    'Analytics',
+    'A/B Testing',
+    'User Research',
+    'GTM',
+  ],
+};
+
+test('buildResumeTwoPage: exactly 2 populated pages from real data', () => {
+  const { buildResumeTwoPage, countPdfPages } = require('../lib/resumePdf');
+  const pdf = buildResumeTwoPage(LUX_DRAFT, 'en', { luxury: true });
+  assert.equal(countPdfPages(pdf), 2);
+  const text = pdf.toString('latin1');
+  assert.ok(text.includes('Jane Smith'));
+  assert.ok(text.includes('EXPERIENCE'));
+  assert.ok(text.includes('SKILLS'));
+  assert.ok(text.includes('Led a team of 6 PMs'));
+});
+
+test('buildCoverLetter: exactly 1 personalized page with job/company', () => {
+  const { buildCoverLetter, countPdfPages } = require('../lib/resumePdf');
+  const pdf = buildCoverLetter(
+    LUX_DRAFT,
+    {
+      jobTitle: 'Senior Product Manager',
+      company: 'Acme Corp',
+      jobDescription: 'roadmap SQL metrics',
+    },
+    'en'
+  );
+  assert.equal(countPdfPages(pdf), 1);
+  const text = pdf.toString('latin1');
+  assert.ok(text.includes('Acme Corp Hiring Team'));
+  assert.ok(text.includes('Senior Product Manager'));
+  assert.ok(text.includes('Jane Smith'));
+});
+
+test('buildCareerPack: exactly 2 pages with 30-60-90, LinkedIn, outreach, interview sections', () => {
+  const { buildCareerPack, countPdfPages } = require('../lib/resumePdf');
+  const pdf = buildCareerPack(LUX_DRAFT, { targetRole: 'Data Lead' }, 'en');
+  assert.equal(countPdfPages(pdf), 2);
+  const text = pdf.toString('latin1');
+  assert.ok(text.includes('30-60-90'));
+  assert.ok(text.includes('LINKEDIN HEADLINE'));
+  assert.ok(text.includes('RECRUITER OUTREACH'));
+  assert.ok(text.includes('INTERVIEW PREP'));
+  assert.ok(text.includes('Data Lead'));
+});
+
+test('luxury doc filenames derive from the client name (no lorem, no placeholders)', () => {
+  const { buildCoverLetter, buildCareerPack, buildResumeTwoPage } = require('../lib/resumePdf');
+  const all = [
+    buildResumeTwoPage(LUX_DRAFT, 'en', { luxury: true }).toString('latin1'),
+    buildCoverLetter(LUX_DRAFT, { jobTitle: 'PM' }, 'en').toString('latin1'),
+    buildCareerPack(LUX_DRAFT, {}, 'en').toString('latin1'),
+  ].join(' ');
+  assert.ok(!/lorem ipsum/i.test(all));
+  assert.ok(!/placeholder/i.test(all));
+  assert.ok(all.includes('Jane Smith'), 'personalized with real client name');
+});
+
 // ---------------------------------------------------------------- real-file regression
 
 test('glued single-line resume text still populates all four core sections', () => {

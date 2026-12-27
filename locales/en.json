@@ -815,5 +815,11 @@
   "account.luxuryAsset.coverLetterGuide": "Luxury Cover Letter Guide",
   "account.luxuryAsset.careerGuide": "Luxury Career Guide",
   "account.invoicesNote": "Receipts are emailed by Stripe after each payment. Contact support if you need a receipt resent.",
-  "account.sessionExpired": "Your session has expired. Please sign in again."
+  "account.sessionExpired": "Your session has expired. Please sign in again.",
+  "account.luxury.jobTitle": "Job Title",
+  "account.luxury.company": "Company (optional)",
+  "account.luxury.jobDescription": "Job description (optional)",
+  "account.luxury.targetRole": "Target role",
+  "account.luxury.generate": "Generate PDF",
+  "account.noResumeDraft": "Upload a resume in Resume Studio first — then your luxury documents will be personalized."
 }

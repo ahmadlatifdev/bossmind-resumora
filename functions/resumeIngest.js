@@ -31,8 +31,14 @@ const { getAuth } = require('firebase-admin/auth');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { evaluateEditAllowance, canonicalPlanId } = require('./lib/editAllowance');
 const { planSummary } = require('./lib/resumePlans');
-const { buildResumePdf } = require('./lib/resumePdf');
+const {
+  buildResumePdf,
+  buildResumeTwoPage,
+  buildCoverLetter,
+  buildCareerPack,
+} = require('./lib/resumePdf');
 const intake = require('./lib/resumeIntake');
+const crypto = require('crypto');
 
 if (!getApps().length) initializeApp();
 const db = getFirestore();
@@ -597,6 +603,212 @@ exports.generateResumePDF = onRequest(
 
     res.set('Content-Type', 'application/pdf');
     res.set('Content-Disposition', `attachment; filename="resumora-resume-${lang}.pdf"`);
+    res.status(200).send(pdfBuffer);
+  }
+);
+
+// ---------------------------------------------------------------- personalized luxury docs
+
+const LUXURY_ASSET_KINDS = Object.freeze({
+  resume: 'resume',
+  cover_letter: 'cover_letter',
+  career_guide: 'career_guide',
+});
+
+function fileNameSafe(s) {
+  return String(s || '')
+    .replace(/[^A-Za-z0-9 _-]/g, '')
+    .trim()
+    .replace(/\s+/g, '_')
+    .slice(0, 60);
+}
+
+/**
+ * generateLuxuryPdf — personalized, plan-gated luxury documents.
+ * - 401 AUTH_REQUIRED
+ * - 403 LUXURY_TEMPLATE_UPGRADE_REQUIRED for Basic
+ * - Editing inputs consumes a free EDIT (lifetime allowance; 403 EDIT_LIMIT_REACHED
+ *   at 0 remaining). Re-downloading with UNCHANGED inputs consumes a DOWNLOAD only.
+ * - 403 DOWNLOAD_LIMIT_REACHED beyond the per-plan download allowance.
+ * - Outputs: resume = 2 full pages; career_guide = 2 full pages;
+ *   cover_letter = 1 full page. Content-Type application/pdf + Content-Disposition.
+ */
+exports.generateLuxuryPdf = onRequest(
+  {
+    region: 'us-central1',
+    cors: false,
+    timeoutSeconds: 60,
+    memory: '512MiB',
+  },
+  async (req, res) => {
+    cors(res, req);
+    if (req.method === 'OPTIONS') {
+      res.status(204).send('');
+      return;
+    }
+    if (req.method !== 'POST') {
+      res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+    if (!rateLimit('resume', req, { max: 15, windowMs: 60_000 })) {
+      sendError(res, 429, 'RATE_LIMITED', 'Too many requests. Please wait a minute and try again.');
+      return;
+    }
+
+    const decoded = await verifyIdToken(req);
+    if (!decoded) {
+      sendError(res, 401, 'AUTH_REQUIRED', 'Authentication required. Please sign in.');
+      return;
+    }
+
+    const planId = (await getPlanId(decoded.uid)) || 'basic';
+    const userRef = db.collection('users').doc(String(decoded.uid));
+    const userSnap = await userRef.get();
+    const userData = userSnap.data() || {};
+    const editsUsed = Number(userData.editsUsed || 0);
+    const downloadsUsed = Number(userData.downloadsUsed || 0);
+    const caps = planSummary(planId, downloadsUsed);
+
+    if (!caps.capabilities.luxuryPdfs) {
+      sendError(
+        res,
+        403,
+        'LUXURY_TEMPLATE_UPGRADE_REQUIRED',
+        'Luxury PDFs are included in Pro and Business plans. Upgrade to unlock them.',
+        { plan: caps.label, nextPlan: 'Pro' }
+      );
+      return;
+    }
+
+    const body = parseBody(req);
+    const asset = String(body.asset || '').toLowerCase();
+    if (!LUXURY_ASSET_KINDS[asset]) {
+      sendError(res, 400, 'INVALID_ASSET', 'asset must be resume, cover_letter or career_guide.');
+      return;
+    }
+    const inputs = body.inputs && typeof body.inputs === 'object' ? body.inputs : {};
+    const lang =
+      intake.detectLanguage(JSON.stringify(inputs)) !== 'en' &&
+      ['fr', 'es'].includes(String(body.lang))
+        ? String(body.lang)
+        : ['en', 'fr', 'es'].includes(String(body.lang))
+          ? String(body.lang)
+          : 'en';
+
+    // Load the client's real saved draft (structured JSON only, never the raw file).
+    let draft = {};
+    let draftVersion = 'v1';
+    try {
+      const snap = await db
+        .collection('users')
+        .doc(String(decoded.uid))
+        .collection('resumeDrafts')
+        .doc('latest')
+        .get();
+      if (snap.exists) {
+        draft = (snap.data() || {}).parsed || {};
+        draftVersion = String((snap.data() || {}).updatedAt || 'v1');
+      }
+    } catch {
+      /* draft optional for cover letter */
+    }
+
+    const inputsHash = crypto
+      .createHash('sha1')
+      .update(`${asset}|${JSON.stringify(inputs)}|${draftVersion}`)
+      .digest('hex')
+      .slice(0, 16);
+    const storedHashes = userData.luxuryInputHashes || {};
+
+    // Editing new inputs consumes a free edit; re-downloading unchanged inputs does not.
+    let nextHashes = storedHashes;
+    if (storedHashes[asset] !== inputsHash) {
+      const allowance = evaluateEditAllowance(planId, editsUsed);
+      if (!allowance.allowed) {
+        sendError(
+          res,
+          403,
+          'EDIT_LIMIT_REACHED',
+          `You've used all ${allowance.limit} free edit(s) included with your plan. ` +
+            'Upgrade to Pro (2 edits) or Business (3 edits) for more.',
+          { editsUsed, editsLimit: allowance.limit, plan: caps.label }
+        );
+        return;
+      }
+      nextHashes = { ...storedHashes, [asset]: inputsHash };
+    }
+
+    const downloads = caps.capabilities;
+    if (downloads.downloadsLimit !== Infinity && downloadsUsed >= downloads.downloadsLimit) {
+      sendError(
+        res,
+        403,
+        'DOWNLOAD_LIMIT_REACHED',
+        `You've used all ${downloads.downloadsLimit} download(s) included with your plan. ` +
+          'Upgrade to Pro (5 downloads) or Business (unlimited) for more.',
+        { downloadsUsed, downloadsLimit: downloads.downloadsLimit }
+      );
+      return;
+    }
+
+    // Generate the personalized document.
+    let pdfBuffer;
+    let fileName;
+    try {
+      const name = fileNameSafe(draft.name || '');
+      const prefix = name || 'Resumora';
+      if (asset === 'cover_letter') {
+        pdfBuffer = buildCoverLetter(draft, inputs, lang);
+        const company = fileNameSafe(inputs.company || '');
+        fileName = `${prefix}_Cover_Letter${company ? '_' + company : ''}.pdf`;
+      } else if (asset === 'career_guide') {
+        pdfBuffer = buildCareerPack(draft, inputs, lang);
+        fileName = `${prefix}_Career_Action_Pack.pdf`;
+      } else {
+        pdfBuffer = buildResumeTwoPage(draft, lang, { luxury: true });
+        fileName = `${prefix}_Resume.pdf`;
+      }
+    } catch (err) {
+      console.error(
+        '[generateLuxuryPdf] generation failed:',
+        (err && err.code) || (err && err.message)
+      );
+      writeAudit(decoded.uid, {
+        mime: 'application/pdf',
+        bytes: 0,
+        plan: planId,
+        outcome: 'error',
+        code: 'LUXURY_GENERATION_FAILED',
+      });
+      sendError(
+        res,
+        422,
+        'LUXURY_GENERATION_FAILED',
+        'We could not personalize this document yet. Upload a resume in Resume Studio first.'
+      );
+      return;
+    }
+
+    // Persist counters + hash (edit consumed only when inputs changed).
+    const update = { downloadsUsed: FieldValue.increment(1) };
+    if (nextHashes !== storedHashes) {
+      update.editsUsed = FieldValue.increment(1);
+      update.luxuryInputHashes = nextHashes;
+    }
+    await userRef.set(update, { merge: true });
+
+    writeAudit(decoded.uid, {
+      mime: 'application/pdf',
+      bytes: pdfBuffer.length,
+      plan: planId,
+      outcome: 'ok',
+      code: `LUXURY_${asset.toUpperCase()}_OK`,
+      found: [],
+      missing: [],
+    });
+
+    res.set('Content-Type', 'application/pdf');
+    res.set('Content-Disposition', `attachment; filename="${fileName}"`);
     res.status(200).send(pdfBuffer);
   }
 );

@@ -2604,5 +2604,32 @@
     ],
     "tests": "274 pass, 0 fail; frontend build pass",
     "ownerActionsRemaining": []
+  },
+  "personalizedLuxuryDocs20261227": {
+    "recordedAt": "2026-12-27T22:40:00Z",
+    "verdict": "Upgraded the 3 Luxury PDF buttons from static guides into personalized, page-count-enforced documents. functions/lib/resumePdf.js rewritten: generic multi-page assembler + buildResumeTwoPage (EXACTLY 2 full pages from the client saved draft; fills page 2 with derived Key Achievements / ATS Core Competencies when data is thin; trims oldest experience when overflowing), buildCoverLetter (EXACTLY 1 page personalized with jobTitle/company/jobDescription), buildCareerPack (EXACTLY 2 pages: 30-60-90 plan, LinkedIn headline+About, recruiter outreach + follow-up templates, interview prep checklist, ATS keywords), countPdfPages verification helper. New endpoint generateLuxuryPdf (POST /api/luxury-pdf): 401 AUTH_REQUIRED, 403 LUXURY_TEMPLATE_UPGRADE_REQUIRED (Basic), 403 EDIT_LIMIT_REACHED when inputs change and free edits are exhausted, 403 DOWNLOAD_LIMIT_REACHED per plan (3/5/inf), 422 LUXURY_GENERATION_FAILED; EDIT consumed ONLY when inputs/draft changed (sha1 hash stored per asset in users/{uid}.luxuryInputHashes); DOWNLOAD always consumed; personalized filenames Firstname_Lastname_Resume.pdf / _Cover_Letter_<Company>.pdf / _Career_Action_Pack.pdf; content derived from users/{uid}/resumeDrafts/latest (never fabricated; no lorem). Client: fetchPersonalizedLuxury (fresh token getIdToken(true)), AccountPage modal prompts for job title/company/JD (cover letter) and target role (career guide) with localStorage persistence (same inputs = re-download without edit), localized error toasts incl. account.noResumeDraft; Resume Templates button generates directly. Tests: 278 pass (page-count + content + no-lorem + template assertions). Build pass.",
+    "endpoint": "POST /api/luxury-pdf (generateLuxuryPdf)",
+    "files": [
+      "functions/lib/resumePdf.js",
+      "functions/resumeIngest.js",
+      "firebase.json",
+      "src/lib/luxuryPdf.js",
+      "src/pages/AccountPage.tsx",
+      "locales/en.json",
+      "locales/fr.json",
+      "locales/es.json",
+      "functions/tests/resumeIntake.test.js",
+      "docs/RUNBOOK.md"
+    ],
+    "pageRules": {
+      "resume": "exactly 2 full pages",
+      "cover_letter": "exactly 1 full page",
+      "career_guide": "exactly 2 full pages"
+    },
+    "accounting": {
+      "edits": "consumed only on changed inputs/draft; 403 EDIT_LIMIT_REACHED at 0",
+      "downloads": "always consumed; 403 DOWNLOAD_LIMIT_REACHED per plan"
+    },
+    "tests": "278 pass, 0 fail; frontend build pass"
   }
 }

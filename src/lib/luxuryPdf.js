@@ -40,3 +40,33 @@ export async function fetchLuxuryPdf(fileName) {
     body: JSON.stringify({ fileName }),
   });
 }
+
+/**
+ * Personalized luxury document (resume / cover_letter / career_guide).
+ * Fresh token every call; returns the raw Response (PDF bytes on success).
+ */
+export async function fetchPersonalizedLuxury(asset, inputs = {}) {
+  let token = '';
+  try {
+    token = auth.currentUser ? await auth.currentUser.getIdToken(true) : '';
+  } catch {
+    token = '';
+  }
+  const headers = {
+    'Content-Type': 'application/json',
+    Accept: 'application/pdf, application/json',
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return fetch('/api/luxury-pdf', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ asset, inputs }),
+  });
+}
+
+/** Extract the server-set filename from Content-Disposition. */
+export function pdfFilenameFromResponse(res) {
+  const cd = res.headers.get('content-disposition') || '';
+  const m = cd.match(/filename="([^"]+)"/i);
+  return m ? m[1] : 'resumora.pdf';
+}

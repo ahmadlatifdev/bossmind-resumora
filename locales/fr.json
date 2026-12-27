@@ -667,5 +667,11 @@
   "account.luxuryAsset.coverLetterGuide": "Guide de lettre de motivation premium",
   "account.luxuryAsset.careerGuide": "Guide carrière premium",
   "account.invoicesNote": "Les reçus sont envoyés par e-mail par Stripe après chaque paiement. Contactez le support pour un nouvel envoi.",
-  "account.sessionExpired": "Votre session a expiré. Veuillez vous reconnecter."
+  "account.sessionExpired": "Votre session a expiré. Veuillez vous reconnecter.",
+  "account.luxury.jobTitle": "Poste visé",
+  "account.luxury.company": "Entreprise (facultatif)",
+  "account.luxury.jobDescription": "Description du poste (facultatif)",
+  "account.luxury.targetRole": "Poste cible",
+  "account.luxury.generate": "Générer le PDF",
+  "account.noResumeDraft": "Téléversez d’abord un CV dans le Studio — vos documents premium seront ensuite personnalisés."
 }

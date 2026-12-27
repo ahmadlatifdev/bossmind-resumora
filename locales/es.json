@@ -667,5 +667,11 @@
   "account.luxuryAsset.coverLetterGuide": "Guía de carta de presentación premium",
   "account.luxuryAsset.careerGuide": "Guía de carrera premium",
   "account.invoicesNote": "Stripe envía los recibos por correo tras cada pago. Contacte a soporte si necesita reenviar un recibo.",
-  "account.sessionExpired": "Su sesión ha expirado. Inicie sesión de nuevo."
+  "account.sessionExpired": "Su sesión ha expirado. Inicie sesión de nuevo.",
+  "account.luxury.jobTitle": "Puesto",
+  "account.luxury.company": "Empresa (opcional)",
+  "account.luxury.jobDescription": "Descripción del puesto (opcional)",
+  "account.luxury.targetRole": "Puesto objetivo",
+  "account.luxury.generate": "Generar PDF",
+  "account.noResumeDraft": "Suba primero un CV en el Estudio — sus documentos premium se personalizarán."
 }

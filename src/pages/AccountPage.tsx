@@ -6,7 +6,12 @@ import { t, tFormat } from '../lib/i18n.js';
 import { getRefundPreview, processClientRefund, listRefundHistory } from '../lib/billingApi.js';
 import { readSelectedPlan, getPlanById, localize, getTierLimits } from '../lib/plans.js';
 import { requestEmailVerification } from '../lib/authActions';
-import { fetchLuxuryPdf, LUXURY_PDFS } from '../lib/luxuryPdf.js';
+import {
+  fetchLuxuryPdf,
+  fetchPersonalizedLuxury,
+  pdfFilenameFromResponse,
+  LUXURY_PDFS,
+} from '../lib/luxuryPdf.js';
 import { auth, db } from '../lib/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import { useUserJourney } from '../lib/useUserJourney';
@@ -139,6 +144,14 @@ export default function AccountPage() {
   const [refundBusy, setRefundBusy] = useState(false);
   const [refundPending, setRefundPending] = useState(false);
   const [refundError, setRefundError] = useState('');
+  const [luxModal, setLuxModal] = useState<'cover_letter' | 'career_guide' | null>(null);
+  const [luxForm, setLuxForm] = useState({
+    jobTitle: '',
+    company: '',
+    jobDescription: '',
+    targetRole: '',
+  });
+  const [luxBusy, setLuxBusy] = useState(false);
   const [toast, setToast] = useState(null);
   const [refunds, setRefunds] = useState([]);
   const [verificationBusy, setVerificationBusy] = useState(false);
@@ -300,6 +313,103 @@ export default function AccountPage() {
     } finally {
       setVerificationBusy(false);
     }
+  }
+
+  function luxuryErrorText(data: any, status: number) {
+    const code = data && data.code;
+    if (code === 'LUXURY_TEMPLATE_UPGRADE_REQUIRED') return t(lang, 'studio.luxuryUpgradeRequired');
+    if (code === 'AUTH_REQUIRED' || status === 401) return t(lang, 'account.sessionExpired');
+    if (code === 'EDIT_LIMIT_REACHED') {
+      return tFormat(lang, 'studio.editLimitReached', {
+        limit: String(data && data.editsLimit != null ? data.editsLimit : ''),
+        plan: String(data && data.plan ? data.plan : plan ? localize(plan.name, lang) : ''),
+      });
+    }
+    if (code === 'DOWNLOAD_LIMIT_REACHED') {
+      return tFormat(lang, 'studio.downloadLimitReached', {
+        limit: String(data && data.downloadsLimit != null ? data.downloadsLimit : ''),
+        plan: String(plan ? localize(plan.name, lang) : ''),
+        next: 'Pro',
+      });
+    }
+    if (code === 'LUXURY_GENERATION_FAILED') return t(lang, 'account.noResumeDraft');
+    if (code === 'PDF_NOT_FOUND') return t(lang, 'studio.pdfFailed');
+    return (data && data.error) || `Luxury PDF failed (${status})`;
+  }
+
+  function downloadBlob(res: Response, label: string) {
+    return res.blob().then((blob) => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = pdfFilenameFromResponse(res);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setToast({ type: 'success', text: `${label}: ${t(lang, 'studio.downloadOk')}` });
+    });
+  }
+
+  async function onGenerateLuxury(
+    asset: 'resume' | 'cover_letter' | 'career_guide',
+    inputs: any,
+    label: string
+  ) {
+    if (!hasLuxuryPdfs || pdfBusy || luxBusy) return;
+    if (asset === 'resume') setPdfBusy(true);
+    else setLuxBusy(true);
+    try {
+      const res = await fetchPersonalizedLuxury(asset, inputs);
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setToast({ type: 'error', text: luxuryErrorText(data, res.status) });
+        return;
+      }
+      await downloadBlob(res, label);
+      setLuxModal(null);
+    } catch (err) {
+      setToast({
+        type: 'error',
+        text: err instanceof Error ? err.message : t(lang, 'studio.pdfFailed'),
+      });
+    } finally {
+      setPdfBusy(false);
+      setLuxBusy(false);
+    }
+  }
+
+  function openLuxModal(asset: 'cover_letter' | 'career_guide') {
+    try {
+      const saved = JSON.parse(localStorage.getItem('resumora_lux_inputs') || '{}');
+      setLuxForm((f) => ({ ...f, ...saved }));
+    } catch {
+      /* ignore */
+    }
+    setLuxModal(asset);
+  }
+
+  function submitLuxModal() {
+    const asset = luxModal;
+    if (!asset) return;
+    try {
+      localStorage.setItem('resumora_lux_inputs', JSON.stringify(luxForm));
+    } catch {
+      /* ignore */
+    }
+    const inputs =
+      asset === 'cover_letter'
+        ? {
+            jobTitle: luxForm.jobTitle,
+            company: luxForm.company,
+            jobDescription: luxForm.jobDescription,
+          }
+        : { targetRole: luxForm.targetRole || luxForm.jobTitle };
+    const label =
+      asset === 'cover_letter'
+        ? t(lang, `account.luxuryAsset.coverLetterGuide`)
+        : t(lang, `account.luxuryAsset.careerGuide`);
+    void onGenerateLuxury(asset, inputs, label);
   }
 
   async function downloadLuxuryPdf(fileName, label) {
@@ -492,15 +602,21 @@ export default function AccountPage() {
               <button
                 key={item.fileName}
                 type="button"
-                disabled={pdfBusy}
-                onClick={() => downloadLuxuryPdf(item.fileName, item.label)}
+                disabled={pdfBusy || luxBusy}
+                onClick={() =>
+                  item.key === 'resumeTemplates'
+                    ? onGenerateLuxury('resume', {}, item.label)
+                    : openLuxModal(
+                        item.key === 'coverLetterGuide' ? 'cover_letter' : 'career_guide'
+                      )
+                }
                 style={{
                   background:
                     'linear-gradient(135deg, var(--color-gold), var(--color-gold-bright))',
                   border: 0,
                   borderRadius: 999,
                   color: 'var(--color-navy)',
-                  cursor: pdfBusy ? 'wait' : 'pointer',
+                  cursor: pdfBusy || luxBusy ? 'wait' : 'pointer',
                   fontWeight: 700,
                   padding: '10px 18px',
                 }}
@@ -562,6 +678,82 @@ export default function AccountPage() {
         onConfirm={requestRefund}
         lang={lang}
       />
+
+      {luxModal ? (
+        <div
+          className="cancel-modal-backdrop"
+          role="presentation"
+          onClick={() => !luxBusy && setLuxModal(null)}
+        >
+          <div
+            className="cancel-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="lux-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 id="lux-modal-title">
+              {luxModal === 'cover_letter'
+                ? t(lang, 'account.luxuryAsset.coverLetterGuide')
+                : t(lang, 'account.luxuryAsset.careerGuide')}
+            </h2>
+            {luxModal === 'cover_letter' ? (
+              <>
+                <label className="account-field">
+                  {t(lang, 'account.luxury.jobTitle')}
+                  <input
+                    value={luxForm.jobTitle}
+                    onChange={(e) => setLuxForm({ ...luxForm, jobTitle: e.target.value })}
+                    placeholder="e.g. Product Manager"
+                  />
+                </label>
+                <label className="account-field">
+                  {t(lang, 'account.luxury.company')}
+                  <input
+                    value={luxForm.company}
+                    onChange={(e) => setLuxForm({ ...luxForm, company: e.target.value })}
+                  />
+                </label>
+                <label className="account-field">
+                  {t(lang, 'account.luxury.jobDescription')}
+                  <textarea
+                    rows={3}
+                    value={luxForm.jobDescription}
+                    onChange={(e) => setLuxForm({ ...luxForm, jobDescription: e.target.value })}
+                  />
+                </label>
+              </>
+            ) : (
+              <label className="account-field">
+                {t(lang, 'account.luxury.targetRole')}
+                <input
+                  value={luxForm.targetRole}
+                  onChange={(e) => setLuxForm({ ...luxForm, targetRole: e.target.value })}
+                  placeholder="e.g. Senior Data Engineer"
+                />
+              </label>
+            )}
+            <div className="cancel-modal__actions">
+              <button
+                type="button"
+                className="btn-keep"
+                onClick={() => setLuxModal(null)}
+                disabled={luxBusy}
+              >
+                {t(lang, 'cancel.keepPlan')}
+              </button>
+              <button
+                type="button"
+                className="btn-confirm-cancel"
+                onClick={submitLuxModal}
+                disabled={luxBusy}
+              >
+                {luxBusy ? t(lang, 'refund.working') : t(lang, 'account.luxury.generate')}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {toast ? (
         <div className={`account-toast account-toast--${toast.type}`} role="status">
