@@ -41,4 +41,18 @@ function evaluateEditAllowance(planId, editsUsed = 0) {
   };
 }
 
-module.exports = { TIER_MAX_EDITS, canonicalPlanId, evaluateEditAllowance };
+/**
+ * Edit-credit consumption rules (customer entitlement protection):
+ * - Initial resume creation NEVER consumes a free edit.
+ * - Only a customer-requested MODIFICATION of an existing resume consumes one.
+ * - Cover letters / career reports never consume resume edit credits.
+ * Returns { gated, consumed }: gated=true blocks the request (403),
+ * consumed=true means the caller must increment the lifetime counter.
+ */
+function editConsumption(hasExistingDraft, allowance) {
+  if (!hasExistingDraft) return { gated: false, consumed: false };
+  if (!allowance.allowed) return { gated: true, consumed: false };
+  return { gated: false, consumed: true };
+}
+
+module.exports = { TIER_MAX_EDITS, canonicalPlanId, evaluateEditAllowance, editConsumption };

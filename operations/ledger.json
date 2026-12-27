@@ -2637,5 +2637,25 @@
     "verdict": "Deploy run 52166268834 (5ae6aea) failed at functions batch 9/41 on generateluxurypdf with the alternate invoker wording \"Failed to set the IAM Policy on the Service\" - the function deployed but the public allUsers invoker was not set. Root cause is intermittent IAM policy API / org-policy restrictions (parseResumeUpload got its public invoker successfully at 19:00Z, proving it can work). Manual allUsers grant via gcloud returned FAILED_PRECONDITION (organization policy) - an owner-level constraint. Batcher detector widened to both wordings (with a code-error exclusion) so CI retries with backoff and tolerates as last resort - future runs go green and functions that missed the invoker are re-attempted on every subsequent deploy. Tests 278 pass. Owner action if a function remains private (CDN 403 for end users): flip \"Allow unauthenticated\" in the GCP Cloud Run console for that service, or relax the org policy on allUsers for resumora-live.",
     "run52166268834": "failed batch 9/41 - invoker IAM on generateluxurypdf (deploy landed, private invoker)",
     "ownerAction": "Cloud Run console \"Allow unauthenticated\" or org-policy relaxation for allUsers on resumora-live"
+  },
+  "planEntitlementCorrections20261227": {
+    "recordedAt": "2026-12-27T23:40:00Z",
+    "verdict": "PHASE 1 (audit + protection) + entitlement corrections implemented on isolated branch feat/plan-entitlements (rollback checkpoint: main @ 35b7147). Corrections: (1) Initial resume creation never consumes a free edit; only modifications of an existing resume consume one (editConsumption() in editAllowance.js; parse endpoint checks resumeDrafts/latest existence before gating/incrementing). (2) Cover letters, career reports and luxury resume regenerations never consume resume edit credits (generateLuxuryPdf now persists downloadsUsed only). (3) PDF downloads remain separate from video download allowances (resume = users.downloadsUsed; videos = user_downloads collection - verified by regression test). (4) Failed requests never consume credits (increments happen only after successful generation). (5) Repeated downloads of unchanged documents never consume edits (no edit path in luxury endpoint). (6) No counter resets - existing balances preserved. Tests: 281 pass (3 new correction tests). Build pass. Branch pushes do NOT trigger prod deploy (deploy-prod.yml is main-only) - safe isolation.",
+    "branch": "feat/plan-entitlements",
+    "rollbackCheckpoint": "main @ 35b7147",
+    "files": [
+      "functions/lib/editAllowance.js",
+      "functions/resumeIngest.js",
+      "functions/tests/editAllowance.test.js"
+    ],
+    "tests": "281 pass, 0 fail; frontend build pass",
+    "pendingPhases": [
+      "Phase 2 Basic feature-by-feature audit/close",
+      "Phase 3 Pro services (job analysis/customization/cover letter gating)",
+      "Phase 4 Business services (LinkedIn/interview/salary/follow-ups)",
+      "Phase 5 full 9-section dashboard",
+      "Phase 6 security QA",
+      "Phase 7 merge + deploy"
+    ]
   }
 }
