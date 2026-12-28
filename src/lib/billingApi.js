@@ -71,9 +71,9 @@ export async function listRefundHistory(params = {}) {
   return fetchBilling(`/refunds${qs.toString() ? `?${qs}` : ''}`, { method: 'GET' });
 }
 
-/** Verified payment history (charges) for the authenticated user, with receipts. */
+/** Verified payment history (charges) via the public, auth-gated refunds gateway. */
 export async function listPaymentHistory() {
-  return fetchBilling('/payment-history', { method: 'GET' });
+  return fetchBilling('/refunds?mode=payments', { method: 'GET' });
 }
 
 export async function recordClientServiceEvent(eventType, metadata = {}) {

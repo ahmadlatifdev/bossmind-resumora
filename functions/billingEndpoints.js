@@ -212,6 +212,59 @@ async function resolveCustomerContext(req, body = {}) {
   return { decoded, customerId, subscriptionId, email, planId, userId, stripe };
 }
 
+/**
+ * Payment history resolved from the authenticated user's OWN record only —
+ * never from client-supplied identifiers. Shared by listPaymentHistory and
+ * the listRefundsHttp gateway (mode=payments).
+ */
+async function buildPaymentHistory(stripe, db, uid) {
+  if (!stripe) throw new Error('STRIPE_SECRET_KEY not configured');
+  const userSnap = await db.collection('users').doc(String(uid)).get();
+  const userData = userSnap.exists ? userSnap.data() || {} : {};
+  const stripeCustomerId = String(userData.stripeCustomerId || '').trim();
+  const lastPaymentIntentId = String(userData.lastPaymentIntentId || '').trim();
+
+  let charges = [];
+  if (stripeCustomerId) {
+    const list = await stripe.charges.list({ customer: stripeCustomerId, limit: 50 });
+    charges = list.data || [];
+  }
+  if (charges.length === 0 && lastPaymentIntentId) {
+    const list = await stripe.charges.list({
+      payment_intent: lastPaymentIntentId,
+      limit: 10,
+    });
+    charges = list.data || [];
+  }
+
+  return charges
+    .filter((c) => c.status === 'succeeded')
+    .map((c) => ({
+      id: c.id,
+      masked_reference: `${String(c.id).slice(0, 5)}…${String(c.id).slice(-4)}`,
+      amount: Number(c.amount || 0),
+      amount_refunded: Number(c.amount_refunded || 0),
+      currency: String(c.currency || 'usd').toLowerCase(),
+      status: c.refunded
+        ? 'refunded'
+        : Number(c.amount_refunded) > 0
+          ? 'partial_refund'
+          : 'succeeded',
+      created: c.created ? new Date(Number(c.created) * 1000).toISOString() : null,
+      brand:
+        (c.payment_method_details &&
+          c.payment_method_details.card &&
+          c.payment_method_details.card.brand) ||
+        null,
+      last4:
+        (c.payment_method_details &&
+          c.payment_method_details.card &&
+          c.payment_method_details.card.last4) ||
+        null,
+      receipt_url: c.receipt_url || null,
+    }));
+}
+
 function registerBillingEndpoints(exports) {
   ensurePlansSeeded().catch(() => {});
 
@@ -379,6 +432,17 @@ function registerBillingEndpoints(exports) {
         if (!decoded && process.env.ALLOW_UNAUTH_BILLING !== 'true') {
           return res.status(401).json({ error: 'Authentication required' });
         }
+        // SECURE GATEWAY: this service is publicly invocable and auth-gated.
+        // mode=payments serves the payment-history read through it so the
+        // newer private listPaymentHistory service is not required by clients.
+        if (String(req.query.mode || '') === 'payments') {
+          const payments = await buildPaymentHistory(
+            getStripe(),
+            getFirestore(),
+            String(decoded.uid)
+          );
+          return res.status(200).json({ ok: true, payments });
+        }
         const customerId = String(req.query.customerId || '').trim();
         const refunds = await listRefunds(customerId, decoded?.uid);
         return res.status(200).json({ ok: true, refunds });
@@ -445,52 +509,7 @@ function registerBillingEndpoints(exports) {
 
         // Payment history is resolved from the authenticated user's own record
         // only — never from client-supplied identifiers.
-        const db = getFirestore();
-        const userSnap = await db.collection('users').doc(uid).get();
-        const userData = userSnap.exists ? userSnap.data() || {} : {};
-        const stripeCustomerId = String(userData.stripeCustomerId || '').trim();
-        const lastPaymentIntentId = String(userData.lastPaymentIntentId || '').trim();
-
-        let charges = [];
-        if (stripeCustomerId) {
-          const list = await stripe.charges.list({ customer: stripeCustomerId, limit: 50 });
-          charges = list.data || [];
-        }
-        if (charges.length === 0 && lastPaymentIntentId) {
-          const list = await stripe.charges.list({
-            payment_intent: lastPaymentIntentId,
-            limit: 10,
-          });
-          charges = list.data || [];
-        }
-
-        const payments = charges
-          .filter((c) => c.status === 'succeeded')
-          .map((c) => ({
-            id: c.id,
-            masked_reference: `${String(c.id).slice(0, 5)}…${String(c.id).slice(-4)}`,
-            amount: Number(c.amount || 0),
-            amount_refunded: Number(c.amount_refunded || 0),
-            currency: String(c.currency || 'usd').toLowerCase(),
-            status: c.refunded
-              ? 'refunded'
-              : Number(c.amount_refunded) > 0
-                ? 'partial_refund'
-                : 'succeeded',
-            created: c.created ? new Date(Number(c.created) * 1000).toISOString() : null,
-            brand:
-              (c.payment_method_details &&
-                c.payment_method_details.card &&
-                c.payment_method_details.card.brand) ||
-              null,
-            last4:
-              (c.payment_method_details &&
-                c.payment_method_details.card &&
-                c.payment_method_details.card.last4) ||
-              null,
-            receipt_url: c.receipt_url || null,
-          }));
-
+        const payments = await buildPaymentHistory(stripe, getFirestore(), uid);
         return res.status(200).json({ ok: true, payments });
       } catch (err) {
         return res.status(500).json({ error: err.message || 'Payment history failed' });

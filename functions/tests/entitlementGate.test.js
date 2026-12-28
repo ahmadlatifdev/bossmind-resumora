@@ -225,7 +225,7 @@ test('ownership + edit enforcement: client identities never trusted; sync never 
   );
 });
 
-test('deploy workflow: permission failures captured, not suppressed or relabeled (regression)', () => {
+test('deploy workflow: invoker status is READ-ONLY; failures use real exit codes (regression)', () => {
   const fs = require('node:fs');
   const path = require('node:path');
   const src = fs.readFileSync(
@@ -233,12 +233,19 @@ test('deploy workflow: permission failures captured, not suppressed or relabeled
     'utf8'
   );
   assert.ok(
-    src.includes('ERR_OUT=$(gcloud run services add-iam-policy-binding'),
-    'actual gcloud error captured'
+    src.includes('gcloud run services get-iam-policy'),
+    'workflow reads the policy instead of mutating it'
   );
-  assert.ok(src.includes('GRANT FAILED'), 'failures reported with codes');
-  assert.ok(src.includes('sed -E'), 'long tokens sanitized');
-  assert.ok(!src.includes('2>/dev/null'), 'no stderr suppression on permission checks');
+  assert.ok(!src.includes('add-iam-policy-binding'), 'no automatic allUsers grant attempts remain');
+  assert.ok(
+    src.includes('STATUS=$?') || src.includes('$? -ne 0'),
+    'failure determined by actual exit code'
+  );
+  assert.ok(
+    src.includes('PRIVATE (owner decision required') &&
+      src.includes('PUBLIC (handler auth enforces access)'),
+    'per-function status reported honestly'
+  );
 });
 
 test('refund accounting: remaining refundable cents uses the Charge amount_refunded', () => {

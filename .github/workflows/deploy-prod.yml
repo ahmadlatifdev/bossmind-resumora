@@ -155,26 +155,27 @@ jobs:
           echo "Rolling back hosting live channel to live-backup snapshot…"
           node scripts/ci/rollback-hosting-live.mjs
 
-      - name: Ensure public invoker on customer-facing functions
+      - name: Report public-invoker status (read-only, no permission changes)
         if: always()
         env:
           PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID || 'resumora-live' }}
         run: |
-          # Customer-facing endpoints authenticate inside the function itself
-          # (401 AUTH_REQUIRED) and require the hosting rewrite to reach them.
-          # Capture the ACTUAL sanitized Google Cloud error per function - never
-          # suppress it or relabel it. Secret values never appear in IAM errors;
-          # still truncate defensively.
+          # READ-ONLY: report whether each customer-facing function is publicly
+          # invocable. We NEVER attempt allUsers grants automatically — Cloud Run
+          # permissions change only with explicit owner approval.
           for FN in parseresumeupload generateresumepdf getresumedraft listpaymenthistory; do
-            ERR_OUT=$(gcloud run services add-iam-policy-binding "$FN" \
-              --region us-central1 --project "$PROJECT_ID" \
-              --member allUsers --role roles/run.invoker 2>&1 || true)
-            CODE=$(echo "$ERR_OUT" | grep -oE "FAILED_PRECONDITION|PERMISSION_DENIED|NOT_FOUND|ALREADY_EXISTS|Error: [^ ]+" | head -n 2 | tr '\n' ' ')
-            SANITIZED=$(printf '%s' "$ERR_OUT" | sed -E 's/[A-Za-z0-9_-]{20,}/<redacted>/g' | tail -n 2 | head -c 400)
-            if [ -z "$CODE" ]; then
-              echo "public invoker OK: $FN"
+            gcloud run services get-iam-policy "$FN" \
+              --region us-central1 --project "$PROJECT_ID" --format=json > /tmp/iam-$FN.json 2>/tmp/iam-$FN.err
+            STATUS=$?
+            if [ "$STATUS" -ne 0 ]; then
+              echo "IAM read failed: $FN (exit $STATUS)"
+              head -c 300 /tmp/iam-$FN.err | sed -E 's/[A-Za-z0-9_-]{20,}/<redacted>/g'
+              continue
+            fi
+            if grep -q '"allUsers"' /tmp/iam-$FN.json; then
+              echo "PUBLIC (handler auth enforces access): $FN"
             else
-              echo "GRANT FAILED $FN: codes=[$CODE] sanitized=[$SANITIZED]"
+              echo "PRIVATE (owner decision required before clients can reach it): $FN"
             fi
           done
 

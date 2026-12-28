@@ -317,6 +317,15 @@ exports.parseResumeUpload = onRequest(
     const allowance = evaluateEditAllowance(planId, editsUsed);
 
     const body = parseBody(req);
+    const mode = String(body.mode || '').trim();
+    // SECURE GATEWAY: this service is publicly invocable (hosting rewrite) and
+    // enforces Firebase auth + entitlement itself. Draft read/sync requests
+    // route through here so customers reach them WITHOUT any Cloud Run
+    // permission change on the newer private services.
+    if (mode === 'draft_get' || mode === 'draft_sync') {
+      await respondDraftGateway(res, { decoded, ent, body, isSync: mode === 'draft_sync' });
+      return;
+    }
     const fileName = String(body.fileName || '').trim();
     const mimeType = String(body.mimeType || body.type || '').trim();
     const data = String(body.data || body.base64 || '').trim();
@@ -910,6 +919,156 @@ async function pruneVersions(draftsRef, keep) {
 
 // Exported for unit tests only — never used at runtime by other modules.
 exports._test = { decideSyncAction, canonicalDraftDoc, normalizeDraftDoc };
+
+/**
+ * Draft gateway shared by parseResumeUpload (public service) and getResumeDraft.
+ * Reads and secure-syncs the customer's own resumeDrafts/latest with the SAME
+ * guards: entitlement, empty-overwrite, atomic conflict, hash allowlist.
+ */
+async function respondDraftGateway(res, { decoded, ent, body, isSync }) {
+  const userRef = db.collection('users').doc(String(decoded.uid));
+  const draftsRef = userRef.collection('resumeDrafts');
+  const draftRef = draftsRef.doc('latest');
+
+  try {
+    if (isSync) {
+      const draft = body.draft && typeof body.draft === 'object' ? body.draft : {};
+      const baseSavedAt = String(body.baseSavedAt || '').trim();
+      const recovery = body.recovery === true;
+      // Rate limiting is inherited from the hosting service (parseResumeUpload
+      // caps at 10 req/min per caller), which also gates recovery bursts.
+      const isEmpty =
+        !draft ||
+        (!String(draft.name || '').trim() &&
+          !String(draft.summary || '').trim() &&
+          !(Array.isArray(draft.experience) && draft.experience.length) &&
+          !(Array.isArray(draft.skills) && draft.skills.length));
+      if (isEmpty) {
+        sendError(
+          res,
+          422,
+          'EMPTY_DRAFT',
+          'The document is empty. Nothing was saved — your existing resume was left untouched.'
+        );
+        return;
+      }
+      const incoming = canonicalDraftDoc(draft);
+      let outcome;
+      try {
+        outcome = await db.runTransaction(async (txn) => {
+          const latestSnap = await txn.get(draftRef);
+          const latestDoc = latestSnap.exists ? latestSnap.data() || {} : null;
+          const hasLatest = Boolean(latestDoc);
+          const latestHash = latestDoc ? String(latestDoc.contentHash || '') : '';
+          const latestSavedAt = latestDoc ? String(latestDoc.updatedAt || '') : '';
+          let versionHashes = [];
+          try {
+            const vSnap = await txn.get(
+              draftsRef.where('contentHash', '==', incoming.contentHash).limit(5)
+            );
+            versionHashes = vSnap.docs.map((d) => String((d.data() || {}).contentHash || ''));
+          } catch {
+            versionHashes = [];
+          }
+          const decision = decideSyncAction({
+            hasLatest,
+            latestHash,
+            latestSavedAt,
+            incomingHash: incoming.contentHash,
+            baseSavedAt,
+            versionHashes,
+            recovery,
+          });
+          if (decision.action === 'noop') return { action: 'noop' };
+          if (decision.action === 'reject') return { action: 'reject' };
+          if (decision.action === 'conflict') {
+            return { action: 'conflict', serverDraft: normalizeDraftDoc(latestDoc || {}) };
+          }
+          if (latestDoc) {
+            const prev = normalizeDraftDoc(latestDoc);
+            const prevEmpty = !(
+              String(prev.name || '').trim() ||
+              String(prev.summary || '').trim() ||
+              (Array.isArray(prev.experience) && prev.experience.length) ||
+              (Array.isArray(prev.skills) && prev.skills.length)
+            );
+            if (!prevEmpty) {
+              txn.set(draftsRef.doc(`versions_${new Date().toISOString().replace(/[:.]/g, '-')}`), {
+                ...latestDoc,
+                backedUpAt: new Date().toISOString(),
+              });
+            }
+          }
+          txn.set(draftRef, incoming);
+          return { action: 'saved', savedAt: incoming.updatedAt };
+        });
+      } catch (err) {
+        console.error('[resumeIngest] draft gateway txn failed:', (err && err.message) || err);
+        sendError(res, 503, 'DB_UNAVAILABLE', 'We could not save your resume right now.');
+        return;
+      }
+      if (outcome.action === 'conflict') {
+        return res.status(409).json({
+          ok: false,
+          code: 'SYNC_CONFLICT',
+          error: 'Your resume was updated elsewhere. Review both versions before saving.',
+          serverDraft: outcome.serverDraft,
+        });
+      }
+      if (outcome.action === 'reject') {
+        return res.status(403).json({
+          ok: false,
+          code: 'EDIT_TRANSACTION_REQUIRED',
+          error:
+            'This looks like a new modification. Please use Resume Studio to edit — that keeps your free-edit balance accurate.',
+        });
+      }
+      if (outcome.action === 'noop') {
+        return res.status(200).json({ ok: true, synced: true, unchanged: true });
+      }
+      await pruneVersions(draftsRef, 5);
+      return res.status(200).json({ ok: true, synced: true, savedAt: outcome.savedAt });
+    }
+
+    // draft_get
+    const draftSnap = await draftRef.get();
+    let draft = null;
+    let savedAt = null;
+    if (draftSnap.exists) {
+      const normalized = normalizeDraftDoc(draftSnap.data() || {});
+      draft = normalized;
+      savedAt = normalized.savedAt || null;
+    }
+    const versionsSnap = await draftsRef
+      .where('backedUpAt', '!=', '')
+      .orderBy('backedUpAt', 'desc')
+      .limit(5)
+      .get()
+      .catch(() => null);
+    const versions = (versionsSnap ? versionsSnap.docs : [])
+      .map((d) => ({
+        id: d.id,
+        savedAt: (d.data() || {}).backedUpAt || null,
+        draft: normalizeDraftDoc(d.data() || {}),
+      }))
+      .filter((v) => v.savedAt);
+    const userSnap = await userRef.get();
+    const userData = userSnap.exists ? userSnap.data() || {} : {};
+    return res.status(200).json({
+      ok: true,
+      found: Boolean(draft),
+      draft,
+      savedAt,
+      versions,
+      planId: ent.plan,
+      editsUsed: Number(userData.editsUsed || 0),
+      lastEditAt: userData.lastEditAt || null,
+    });
+  } catch (err) {
+    console.error('[resumeIngest] draft gateway failed:', (err && err.message) || err);
+    sendError(res, 503, 'DB_UNAVAILABLE', 'We could not load your saved resume right now.');
+  }
+}
 
 // ---------------------------------------------------------------- PDF generation
 

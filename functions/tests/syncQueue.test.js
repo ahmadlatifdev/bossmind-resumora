@@ -121,3 +121,25 @@ test('sync decision: conflict wins over recovery', () => {
     { action: 'conflict' }
   );
 });
+
+test('secure gateway: draft + payment reads route through existing public services (static guard)', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const ingest = fs.readFileSync(path.join(__dirname, '..', 'resumeIngest.js'), 'utf8');
+  assert.ok(
+    ingest.includes("mode === 'draft_get' || mode === 'draft_sync'"),
+    'parse service dispatches draft read/sync modes'
+  );
+  assert.ok(ingest.includes('respondDraftGateway'), 'shared draft gateway handler exists');
+  const billing = fs.readFileSync(path.join(__dirname, '..', 'billingEndpoints.js'), 'utf8');
+  assert.ok(
+    billing.includes("String(req.query.mode || '') === 'payments'"),
+    'refunds service serves payment history via mode=payments'
+  );
+  const api = fs.readFileSync(
+    path.join(__dirname, '..', '..', 'src', 'lib', 'resumeApi.js'),
+    'utf8'
+  );
+  assert.ok(api.includes("mode: 'draft_get'"), 'client reads the draft through the gateway');
+  assert.ok(api.includes("mode: 'draft_sync'"), 'client syncs through the gateway');
+});

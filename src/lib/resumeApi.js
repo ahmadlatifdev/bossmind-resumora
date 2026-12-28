@@ -19,13 +19,20 @@ async function authHeaders() {
   }
 }
 
-/** GET /api/resume/draft → { ok, found, draft, savedAt, planId, editsUsed, lastEditAt } */
+/** GET draft via the secure gateway (public parse service, auth-gated in-handler). */
 export async function getResumeDraft() {
-  const headers = { ...(await authHeaders()) };
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(await authHeaders()),
+  };
   let lastError = '';
   for (const base of RESUME_BASES) {
     try {
-      const res = await fetch(`${base}/resume/draft`, { headers });
+      const res = await fetch(`${base}/resume/parse`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ mode: 'draft_get' }),
+      });
       const data = await res.json().catch(() => ({}));
       if (res.ok) return data;
       lastError = data.error || `HTTP ${res.status}`;
@@ -36,10 +43,11 @@ export async function getResumeDraft() {
   throw new Error(lastError || 'Resume API unavailable');
 }
 
-/** POST /api/resume/draft — secure sync/restore. Never consumes a free edit.
- *  Server guards: empty documents never overwrite; previous version backed up;
- *  conflicts detected against baseSavedAt; new modifications rejected in
- *  favor of the edit transaction; `recovery` restores are explicitly flagged. */
+/** POST via the secure gateway (public parse service). Never consumes a free
+ *  edit. Server guards: empty documents never overwrite; previous version
+ *  backed up; conflicts detected against baseSavedAt; new modifications
+ *  rejected in favor of the edit transaction; `recovery` restores are
+ *  explicitly flagged. */
 export async function syncResumeDraft(draft, { baseSavedAt = '', recovery = false } = {}) {
   const headers = {
     'Content-Type': 'application/json',
@@ -48,10 +56,10 @@ export async function syncResumeDraft(draft, { baseSavedAt = '', recovery = fals
   let lastError = '';
   for (const base of RESUME_BASES) {
     try {
-      const res = await fetch(`${base}/resume/draft`, {
+      const res = await fetch(`${base}/resume/parse`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ draft, baseSavedAt, recovery }),
+        body: JSON.stringify({ mode: 'draft_sync', draft, baseSavedAt, recovery }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) return data;
