@@ -6,7 +6,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { saveResumeDraft, loadResumeDraft, downloadTextFile } from '../lib/userAccess.js';
 import { getPlanById, localize } from '../lib/plans.js';
-import { getResumeDraft, syncResumeDraft } from '../lib/resumeApi.js';
+import { getResumeDraft, saveResumeWithSync, flushSyncQueue } from '../lib/resumeApi.js';
 import { recordClientServiceEvent } from '../lib/billingApi.js';
 import { setNextToast, consumeNextToast } from '../lib/toast.js';
 import JourneyStepper, { type StepperStep } from '../components/JourneyStepper';
@@ -85,6 +85,7 @@ export default function StudioPage() {
     }
   });
   const draftRef = useRef<HTMLDivElement>(null);
+  const [syncStatus, setSyncStatus] = useState<string>('');
   // The purchased plan comes ONLY from the authenticated server-side record
   // (AuthContext → Firestore users/{uid}.planId). LocalStorage selections are
   // never used as the plan — that caused Basic to be shown for Pro customers.
@@ -220,6 +221,12 @@ export default function StudioPage() {
     return () => window.clearTimeout(id);
   }, [actionParam, loading, parsed]);
 
+  // Retry any drafts that were queued while offline on a previous visit.
+  useEffect(() => {
+    if (!user || loading || !subscriptionActive) return;
+    flushSyncQueue({ onStatus: setSyncStatus }).catch(() => {});
+  }, [user, loading, subscriptionActive]);
+
   function applyParsed(p) {
     const draft = {
       source: 'upload_parsed',
@@ -246,8 +253,13 @@ export default function StudioPage() {
     });
     // Automatic secure sync: approved/saved drafts are mirrored server-side so
     // logout, login and device changes never lose the resume. Never consumes
-    // an edit (sync endpoint has empty-overwrite + version-history guards).
-    syncResumeDraft(draft).catch(() => {});
+    // an edit (sync endpoint has empty-overwrite + version-history + conflict
+    // guards). Failures retry with backoff, queue offline and self-report to
+    // the shared error memory.
+    setSyncStatus('syncing');
+    saveResumeWithSync(draft, { onStatus: setSyncStatus }).then((result) => {
+      if (result && result.conflict) setSyncStatus('conflict');
+    });
     setJustParsed(true);
     window.setTimeout(() => setJustParsed(false), 1600);
   }
@@ -849,6 +861,17 @@ export default function StudioPage() {
               {t(lang, 'studio.downloadDraft')}
             </button>
           </div>
+          {syncStatus ? (
+            <p className="muted small" role="status" aria-live="polite">
+              {syncStatus === 'conflict'
+                ? t(lang, 'studio.syncConflict')
+                : syncStatus === 'queued'
+                  ? t(lang, 'studio.syncQueued')
+                  : syncStatus === 'syncing'
+                    ? t(lang, 'studio.syncSyncing')
+                    : t(lang, 'studio.syncSynced')}
+            </p>
+          ) : null}
         </div>
       ) : null}
     </div>

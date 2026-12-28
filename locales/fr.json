@@ -795,5 +795,14 @@
   "viewer.techError": "Votre CV n’a pas pu être chargé pour le moment. Vérifiez votre connexion, assurez-vous d’être connecté, puis réessayez. Si le problème persiste, utilisez « Récupérer mon CV » ou contactez l’assistance.",
   "master.automationTitle": "Automatisation BossMind",
   "master.automationEvidence": "Preuve {time}",
-  "master.automationNoEvidence": "vérification indisponible"
+  "master.automationNoEvidence": "vérification indisponible",
+  "account.recoverSession": "Cette session",
+  "account.recoverIndexedDb": "Base du navigateur",
+  "account.recoverSelect": "Aperçu",
+  "account.recoverPreviewTitle": "Aperçu du candidat",
+  "account.recoverConfirmNote": "La restauration remplace votre CV enregistré actuel après votre confirmation. La consultation et la récupération ne consomment jamais de modification gratuite.",
+  "studio.syncSynced": "✓ Enregistré et synchronisé",
+  "studio.syncSyncing": "Enregistrement et synchronisation…",
+  "studio.syncQueued": "Enregistré sur cet appareil. La synchronisation réessaiera automatiquement.",
+  "studio.syncConflict": "Votre CV a été mis à jour ailleurs. Comparez les deux versions avant d’enregistrer."
 }

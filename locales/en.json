@@ -942,5 +942,14 @@
   "viewer.techError": "Your resume could not be loaded right now. Please check your connection, make sure you are signed in, and try again. If it still fails, use Recover My Resume or contact support.",
   "master.automationTitle": "BossMind Automation",
   "master.automationEvidence": "Evidence {time}",
-  "master.automationNoEvidence": "verification unavailable"
+  "master.automationNoEvidence": "verification unavailable",
+  "account.recoverSession": "This session",
+  "account.recoverIndexedDb": "Browser database",
+  "account.recoverSelect": "Preview",
+  "account.recoverPreviewTitle": "Candidate preview",
+  "account.recoverConfirmNote": "Restoring replaces your current saved resume after your confirmation. Viewing and recovering never consume a free edit.",
+  "studio.syncSynced": "✓ Saved and synchronized",
+  "studio.syncSyncing": "Saving and synchronizing…",
+  "studio.syncQueued": "Saved on this device. Sync will retry automatically.",
+  "studio.syncConflict": "Your resume was updated elsewhere. Review both versions before saving."
 }

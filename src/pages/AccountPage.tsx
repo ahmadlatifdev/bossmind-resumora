@@ -217,6 +217,7 @@ export default function AccountPage() {
   const [recoverBusy, setRecoverBusy] = useState(false);
   const [recoverCandidates, setRecoverCandidates] = useState<any[]>([]);
   const [recoverStatus, setRecoverStatus] = useState('');
+  const [recoverSelected, setRecoverSelected] = useState<any>(null);
   // Entitlements come ONLY from authenticated server-side records (Firestore
   // users/{uid}.planId via AuthContext). A locally selected or remembered plan
   // is NEVER treated as a purchased plan, and no fallback plan is invented.
@@ -344,12 +345,102 @@ export default function AccountPage() {
   }
 
   /** RECOVER MY RESUME — scan this browser's saved drafts + server version history. */
+  function looksLikeResume(parsed: any) {
+    return Boolean(
+      parsed &&
+      typeof parsed === 'object' &&
+      (parsed.name || parsed.summary || parsed.experience || parsed.skills)
+    );
+  }
+
+  async function scanIndexedDb() {
+    const found: any[] = [];
+    try {
+      if (!window.indexedDB || typeof indexedDB.databases !== 'function') return found;
+      const dbs = await indexedDB.databases();
+      for (const dbInfo of dbs.slice(0, 8)) {
+        const name = dbInfo.name || '';
+        if (!name) continue;
+        try {
+          await new Promise<void>((resolve) => {
+            let settled = false;
+            const done = () => {
+              if (!settled) {
+                settled = true;
+                resolve();
+              }
+            };
+            const req = indexedDB.open(name);
+            req.onsuccess = () => {
+              const idb = req.result;
+              const storeNames = Array.from(idb.objectStoreNames || []);
+              if (!storeNames.length) {
+                idb.close();
+                done();
+                return;
+              }
+              let pending = storeNames.length;
+              for (const store of storeNames) {
+                try {
+                  const tx = idb.transaction(store, 'readonly');
+                  const all = tx.objectStore(store).getAll();
+                  all.onsuccess = () => {
+                    for (const record of all.result || []) {
+                      if (looksLikeResume(record)) {
+                        found.push({ key: `${name}:${store}`, value: record });
+                      }
+                    }
+                    pending -= 1;
+                    if (pending <= 0) {
+                      idb.close();
+                      done();
+                    }
+                  };
+                  all.onerror = () => {
+                    pending -= 1;
+                    if (pending <= 0) {
+                      idb.close();
+                      done();
+                    }
+                  };
+                } catch {
+                  pending -= 1;
+                  if (pending <= 0) {
+                    idb.close();
+                    done();
+                  }
+                }
+              }
+            };
+            req.onerror = () => done();
+            window.setTimeout(done, 3000);
+          });
+        } catch {
+          /* next db */
+        }
+      }
+    } catch {
+      /* IndexedDB unavailable */
+    }
+    return found;
+  }
+
   async function openRecover() {
     setRecoverOpen(true);
     setRecoverBusy(true);
+    setRecoverSelected(null);
     setRecoverStatus(t(lang, 'account.recoverScanning'));
     setRecoverCandidates([]);
     const candidates: any[] = [];
+    const addLocal = (label: string, parsed: any) => {
+      candidates.push({
+        id: `local:${label}`,
+        source: 'local',
+        label: `${t(lang, 'account.recoverLocal')} — ${label}`,
+        savedAt: parsed.updatedAt || null,
+        draft: parsed,
+      });
+    };
     // 1. Local browser storage (runs entirely in the customer's browser).
     try {
       for (let i = 0; i < window.localStorage.length; i += 1) {
@@ -359,15 +450,28 @@ export default function AccountPage() {
         if (!raw) continue;
         try {
           const parsed = JSON.parse(raw);
-          if (
-            parsed &&
-            typeof parsed === 'object' &&
-            (parsed.name || parsed.summary || parsed.experience || parsed.skills)
-          ) {
+          if (looksLikeResume(parsed)) addLocal(key, parsed);
+        } catch {
+          /* not JSON */
+        }
+      }
+    } catch {
+      /* storage unavailable */
+    }
+    // 2. sessionStorage.
+    try {
+      for (let i = 0; i < window.sessionStorage.length; i += 1) {
+        const key = window.sessionStorage.key(i) || '';
+        if (!/resume|draft|cv/i.test(key)) continue;
+        const raw = window.sessionStorage.getItem(key);
+        if (!raw) continue;
+        try {
+          const parsed = JSON.parse(raw);
+          if (looksLikeResume(parsed)) {
             candidates.push({
-              id: `local:${key}`,
+              id: `session:${key}`,
               source: 'local',
-              label: `${t(lang, 'account.recoverLocal')} — ${key}`,
+              label: `${t(lang, 'account.recoverSession')} — ${key}`,
               savedAt: parsed.updatedAt || null,
               draft: parsed,
             });
@@ -377,9 +481,20 @@ export default function AccountPage() {
         }
       }
     } catch {
-      /* storage unavailable */
+      /* unavailable */
     }
-    // 2. Server version history.
+    // 3. IndexedDB (databases + object stores).
+    const idbRecords = await scanIndexedDb();
+    for (const rec of idbRecords.slice(0, 5)) {
+      candidates.push({
+        id: `indexeddb:${rec.key}`,
+        source: 'local',
+        label: `${t(lang, 'account.recoverIndexedDb')} — ${rec.key}`,
+        savedAt: rec.value.updatedAt || null,
+        draft: rec.value,
+      });
+    }
+    // 4. Server version history.
     try {
       const data = await getResumeDraft();
       if (Array.isArray(data.versions) && data.versions.length) {
@@ -389,7 +504,7 @@ export default function AccountPage() {
             source: 'server',
             label: `${t(lang, 'account.recoverServer')} — ${new Date(v.savedAt).toLocaleString()}`,
             savedAt: v.savedAt,
-            draft: null,
+            draft: v.draft,
           });
         }
       }
@@ -408,13 +523,8 @@ export default function AccountPage() {
     setRecoverBusy(true);
     setRecoverStatus('');
     try {
-      let draft = candidate.draft;
-      if (candidate.source === 'server') {
-        // Recover the specific saved version (restore = secure sync, no edit consumed).
-        const versions = await fetchServerVersion(candidate.id.replace('server:', ''));
-        draft = versions || null;
-      }
-      if (!draft) {
+      const draft = candidate.draft;
+      if (!draft || !looksLikeResume(draft)) {
         setRecoverStatus(t(lang, 'account.recoverFail'));
         return;
       }
@@ -425,19 +535,6 @@ export default function AccountPage() {
       setRecoverStatus(t(lang, 'account.recoverFail'));
     } finally {
       setRecoverBusy(false);
-    }
-  }
-
-  async function fetchServerVersion(versionId: string) {
-    // Version docs are stored under resumeDrafts/versions_* — restore by
-    // re-syncing them is handled server-side; the client re-uses the saved
-    // latest path. For safety, retrieve via the draft API's version list.
-    try {
-      const data = await getResumeDraft();
-      const v = (data.versions || []).find((x: any) => x.id === versionId);
-      return v ? v.draft || null : null;
-    } catch {
-      return null;
     }
   }
 
@@ -1811,11 +1908,13 @@ export default function AccountPage() {
                     <span>{c.label}</span>
                     <button
                       type="button"
-                      className="primary"
-                      onClick={() => confirmRecover(c)}
+                      className={
+                        recoverSelected && recoverSelected.id === c.id ? 'primary' : 'ghost'
+                      }
+                      onClick={() => setRecoverSelected(c)}
                       style={{ padding: '6px 12px', borderRadius: 999 }}
                     >
-                      {t(lang, 'account.recoverConfirm')}
+                      {t(lang, 'account.recoverSelect')}
                     </button>
                   </li>
                 ))}
@@ -1823,6 +1922,48 @@ export default function AccountPage() {
             ) : (
               <p className="muted">{t(lang, 'account.recoverNone')}</p>
             )}
+            {recoverSelected ? (
+              <div
+                style={{
+                  border: '1px solid var(--color-gold)',
+                  borderRadius: 8,
+                  padding: 12,
+                  marginTop: 10,
+                }}
+              >
+                <strong>{t(lang, 'account.recoverPreviewTitle')}</strong>
+                <p>
+                  <strong>{String(recoverSelected.draft?.name || '')}</strong>
+                  <span className="muted">
+                    {' '}
+                    {[recoverSelected.draft?.email, recoverSelected.draft?.phone]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </p>
+                {recoverSelected.draft?.summary ? (
+                  <p>{String(recoverSelected.draft.summary).slice(0, 240)}</p>
+                ) : null}
+                {recoverSelected.draft?.skills ? (
+                  <p className="muted">
+                    {t(lang, 'studio.skills')}:{' '}
+                    {Array.isArray(recoverSelected.draft.skills)
+                      ? recoverSelected.draft.skills.join(', ').slice(0, 160)
+                      : String(recoverSelected.draft.skills).slice(0, 160)}
+                  </p>
+                ) : null}
+                <p className="muted small">{t(lang, 'account.recoverConfirmNote')}</p>
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() => confirmRecover(recoverSelected)}
+                  disabled={recoverBusy}
+                  style={{ padding: '8px 14px', borderRadius: 999 }}
+                >
+                  {t(lang, 'account.recoverConfirm')}
+                </button>
+              </div>
+            ) : null}
             <div style={{ marginTop: 12 }}>
               <button type="button" className="btn-keep" onClick={() => setRecoverOpen(false)}>
                 {t(lang, 'viewer.close')}
