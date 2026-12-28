@@ -105,11 +105,18 @@ export default function SiteHeader({
 
         {!loading && !user ? (
           <>
-            <a href="/login" className="nav-login">
-              {t(lang || 'en', 'nav.logIn')}
-            </a>
-            <a href="/login" className="nav-login nav-login--ghost">
-              {t(lang || 'en', 'nav.signUp')}
+            <a
+              href="/login"
+              className="nav-login nav-login--gold"
+              style={{
+                background: 'var(--color-gold)',
+                color: '#0a1f3d',
+                fontWeight: 800,
+                border: '2px solid #b28a1c',
+                borderRadius: 999,
+              }}
+            >
+              {t(lang || 'en', 'nav.clientLogin')}
             </a>
           </>
         ) : null}
