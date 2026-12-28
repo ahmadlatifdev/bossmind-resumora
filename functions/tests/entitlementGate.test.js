@@ -193,6 +193,54 @@ test('resume storage: canonical shape, sync conflict guard, self-report (static 
   assert.ok(api.includes('flushSyncQueue'), 'queued drafts retry on the next visit');
 });
 
+test('ownership + edit enforcement: client identities never trusted; sync never touches editsUsed', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const ingest = fs.readFileSync(path.join(__dirname, '..', 'resumeIngest.js'), 'utf8');
+  const draftBlock = ingest.slice(
+    ingest.indexOf('exports.getResumeDraft'),
+    ingest.indexOf('exports.generateResumePDF')
+  );
+  assert.ok(
+    draftBlock.includes('decoded.uid') && draftBlock.includes('doc(String(decoded.uid))'),
+    'draft is resolved from the authenticated uid only (no client-supplied identity)'
+  );
+  assert.ok(
+    !/editsUsed/.test(draftBlock),
+    'the sync/read path never touches editsUsed (edit consumption stays in the server transaction)'
+  );
+  const billing = fs.readFileSync(path.join(__dirname, '..', 'billingEndpoints.js'), 'utf8');
+  const paymentBlock = billing.slice(
+    billing.indexOf('exports.listPaymentHistory'),
+    billing.indexOf('exports.getRevenueAnalytics')
+  );
+  assert.ok(
+    paymentBlock.includes('userData.stripeCustomerId') &&
+      paymentBlock.includes('userData.lastPaymentIntentId'),
+    'payment history resolves from the authenticated user record only'
+  );
+  assert.ok(
+    !/body\.customerId/.test(paymentBlock),
+    'payment history never accepts a client-supplied customer id'
+  );
+});
+
+test('deploy workflow: permission failures captured, not suppressed or relabeled (regression)', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const src = fs.readFileSync(
+    path.join(__dirname, '..', '..', '.github', 'workflows', 'deploy-prod.yml'),
+    'utf8'
+  );
+  assert.ok(
+    src.includes('ERR_OUT=$(gcloud run services add-iam-policy-binding'),
+    'actual gcloud error captured'
+  );
+  assert.ok(src.includes('GRANT FAILED'), 'failures reported with codes');
+  assert.ok(src.includes('sed -E'), 'long tokens sanitized');
+  assert.ok(!src.includes('2>/dev/null'), 'no stderr suppression on permission checks');
+});
+
 test('refund accounting: remaining refundable cents uses the Charge amount_refunded', () => {
   const { remainingRefundableCents } = require('../lib/refundEngine');
   assert.equal(remainingRefundableCents({ amount: 4900, amount_refunded: 0 }), 4900);
