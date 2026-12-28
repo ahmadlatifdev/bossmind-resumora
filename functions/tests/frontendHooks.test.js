@@ -75,3 +75,22 @@ test('the AccountPage apply-dedup ref is properly imported (regression)', () => 
   assert.ok(source.includes("import { useCallback, useEffect, useRef, useState } from 'react';"));
   assert.ok(source.includes('useRef'));
 });
+
+test('deploy workflow: public invoker recovery + ledger push race are guarded (regression)', () => {
+  const source = fs.readFileSync(
+    path.join(__dirname, '..', '..', '.github', 'workflows', 'deploy-prod.yml'),
+    'utf8'
+  );
+  assert.ok(
+    source.includes('Ensure public invoker on customer-facing functions'),
+    'workflow retries the allUsers grant after deploy'
+  );
+  assert.ok(
+    source.includes('getresumedraft') && source.includes('listpaymenthistory'),
+    'new customer-facing functions are in the public-invoker list'
+  );
+  assert.ok(
+    source.includes('git pull --rebase --autostash origin main'),
+    'ledger push rebases over concurrent commits (no more false deploy failures)'
+  );
+});
