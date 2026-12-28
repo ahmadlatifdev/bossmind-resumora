@@ -26,9 +26,47 @@ const { stripeApiSecrets, getStripeClient } = require('./lib/stripeSecrets');
 // ./lib/serviceDelivery (calculateRefundAmount) — shared by the preview and
 // the processing endpoints. No separate rates, no hardcoded percentages.
 
+// Remaining refundable cents live in ./lib/refundEngine (charge-level, capture-aware).
+
 /**
- * Remaining refundable cents on a Stripe Charge (Stripe docs: amount_refunded).
+ * Validate the purchase identity submitted with a refund confirmation.
+ * chargeId and currency are REQUIRED and must match the server-resolved
+ * purchase exactly. Returns { ok:true } or { ok:false, code, error }.
  */
+function validateRefundIdentity({ clientChargeId, clientCurrency, purchase }) {
+  const chargeId = String(clientChargeId || '').trim();
+  const currency = String(clientCurrency || '')
+    .trim()
+    .toLowerCase();
+  if (!chargeId || !currency) {
+    return {
+      ok: false,
+      code: 'REFUND_PURCHASE_IDENTITY_REQUIRED',
+      error: 'The confirmed purchase identity (charge and currency) is required.',
+    };
+  }
+  if (chargeId !== purchase.chargeId || currency !== purchase.currency) {
+    return {
+      ok: false,
+      code: 'REFUND_PURCHASE_MISMATCH',
+      error: 'The purchase you confirmed no longer matches. Please refresh the preview.',
+    };
+  }
+  return { ok: true };
+}
+
+/**
+ * Duplicate-submission guard shared by the refund processing endpoint:
+ * a processed refund for this customer is terminal — never create a second
+ * financial transaction.
+ */
+function isRefundAlreadyProcessed(userData = {}) {
+  return Boolean(
+    String(userData.paymentStatus || '') === 'refunded' ||
+    userData.refundedAt ||
+    userData.entitlementState === 'revoked'
+  );
+}
 
 /**
  * Resolve the SINGLE verified, eligible purchase shared by the refund preview
@@ -377,21 +415,11 @@ function registerBillingEndpoints(exports) {
         if (!purchase) {
           return res.status(400).json({ error: 'No eligible payment found to refund' });
         }
-        const {
-          paymentIntentId,
-          remainingCents,
-          chargedAt,
-          chargeId,
-          currency: purchaseCurrency,
-        } = purchase;
+        const { paymentIntentId, remainingCents, chargedAt, chargeId } = purchase;
 
         // Duplicate-submission guard: a processed refund for this customer is
         // terminal — never create a second financial transaction.
-        if (
-          String(userData.paymentStatus || '') === 'refunded' ||
-          userData.refundedAt ||
-          userData.entitlementState === 'revoked'
-        ) {
+        if (isRefundAlreadyProcessed(userData)) {
           return res.status(409).json({
             error: 'A refund has already been processed for this account.',
             code: 'REFUND_ALREADY_PROCESSED',
@@ -426,21 +454,19 @@ function registerBillingEndpoints(exports) {
           });
         }
 
-        // Bind the confirmation to the exact approved purchase identity: the
-        // charge and currency from the preview must match the server-resolved
-        // purchase (client values are validated, never used as the source).
-        const clientChargeId = String(body.chargeId || '').trim();
-        const clientCurrency = String(body.currency || '')
-          .trim()
-          .toLowerCase();
-        if (
-          (clientChargeId && clientChargeId !== chargeId) ||
-          (clientCurrency && clientCurrency !== purchaseCurrency)
-        ) {
-          return res.status(409).json({
-            error: 'The purchase you confirmed no longer matches. Please refresh the preview.',
-            code: 'REFUND_PURCHASE_MISMATCH',
-          });
+        // REQUIRED purchase identity: the charge and currency from the approved
+        // preview must match the server-resolved purchase exactly. Missing or
+        // mismatched identifiers are rejected (client values are validated,
+        // never used as the source).
+        const identity = validateRefundIdentity({
+          clientChargeId: String(body.chargeId || ''),
+          clientCurrency: String(body.currency || ''),
+          purchase,
+        });
+        if (!identity.ok) {
+          return res
+            .status(identity.code === 'REFUND_PURCHASE_IDENTITY_REQUIRED' ? 400 : 409)
+            .json({ error: identity.error, code: identity.code });
         }
 
         const stripeRefund = await stripe.refunds.create(
@@ -450,7 +476,12 @@ function registerBillingEndpoints(exports) {
             reason: 'requested_by_customer',
             metadata: { source: 'client_self_service', uid },
           },
-          { idempotencyKey: `client_refund_${uid}_${paymentIntentId}` }
+          {
+            // Idempotency bound to the exact approved charge + amount: concurrent
+            // duplicate requests resolve to ONE Stripe refund; a changed amount
+            // produces a different key and is rejected by the amount check above.
+            idempotencyKey: `client_refund_${uid}_${chargeId}_${refundAmount}`,
+          }
         );
 
         // Revoke entitlement immediately after a successful refund.
@@ -597,4 +628,9 @@ function registerBillingEndpoints(exports) {
   );
 }
 
-module.exports = { registerBillingEndpoints };
+module.exports = {
+  registerBillingEndpoints,
+  resolveRefundablePurchase,
+  validateRefundIdentity,
+  isRefundAlreadyProcessed,
+};

@@ -14,15 +14,13 @@ function formatUsd(cents) {
 
 /**
  * Remaining refundable cents on a Stripe Charge. Stripe tracks partial
- * refunds on the CHARGE object via amount_refunded. Captured payments may
- * differ from the authorized amount, so amount_captured is authoritative
- * when present.
+ * refunds on the CHARGE object via amount_refunded. When amount_captured is
+ * PRESENT it is authoritative — including an explicit zero, which yields a
+ * zero refundable balance (the authorized amount is never substituted).
  */
 function remainingRefundableCents(charge) {
-  const captured =
-    Number(charge.amount_captured) > 0
-      ? Number(charge.amount_captured)
-      : Number(charge.amount || 0);
+  const hasCapture = charge && 'amount_captured' in charge && Number(charge.amount_captured) >= 0;
+  const captured = hasCapture ? Number(charge.amount_captured) : Number(charge.amount || 0);
   return Math.max(0, captured - Number(charge.amount_refunded || 0));
 }
 

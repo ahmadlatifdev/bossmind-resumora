@@ -86,6 +86,11 @@ test('refund accounting: remaining refundable cents uses the Charge amount_refun
     remainingRefundableCents({ amount: 4900, amount_captured: 3200, amount_refunded: 1000 }),
     2200
   );
+  // Explicit zero capture is authoritative — never substitute the authorized amount.
+  assert.equal(
+    remainingRefundableCents({ amount: 4900, amount_captured: 0, amount_refunded: 0 }),
+    0
+  );
 });
 
 test('refund submissions require an approved expected amount (static guard)', () => {
@@ -95,6 +100,10 @@ test('refund submissions require an approved expected amount (static guard)', ()
   assert.ok(src.includes('EXPECTED_REFUND_REQUIRED'), 'missing approved amount is rejected');
   assert.ok(src.includes('REFUND_AMOUNT_CHANGED'), 'drifted amount is rejected');
   assert.ok(src.includes('REFUND_PURCHASE_MISMATCH'), 'purchase identity mismatch is rejected');
+  assert.ok(
+    src.includes('REFUND_PURCHASE_IDENTITY_REQUIRED'),
+    'missing purchase identity is rejected'
+  );
   assert.ok(
     src.includes('resolveRefundablePurchase'),
     'preview and processing share one purchase resolver'
@@ -127,5 +136,11 @@ test('both refund submit paths require a verified preview (client static guard)'
   assert.ok(
     src.includes('disabled={!refundPreview}'),
     'confirm disabled without a verified preview'
+  );
+  // Cancellation path must send the SAME identifiers as the refund modal.
+  assert.ok(src.includes("chargeId: preview.charge_id || ''"), 'cancel path submits the charge id');
+  assert.ok(
+    src.includes("currency: preview.currency || 'usd'"),
+    'cancel path submits the currency'
   );
 });

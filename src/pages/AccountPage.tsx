@@ -277,7 +277,11 @@ export default function AccountPage() {
       const approvedCents = preview ? Number(preview.refund_cents) : null;
       await processClientRefund(
         Number.isFinite(approvedCents) && approvedCents != null
-          ? { expectedRefundCents: approvedCents }
+          ? {
+              expectedRefundCents: approvedCents,
+              chargeId: preview.charge_id || '',
+              currency: preview.currency || 'usd',
+            }
           : {}
       );
       setModalOpen(false);

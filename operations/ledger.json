@@ -2893,5 +2893,22 @@
       "authenticated 54-feature E2E + screenshots (owner browser)",
       "Firebase auth emulator (local credentials)"
     ]
+  },
+  "refundMandatoryCorrections20261228": {
+    "recordedAt": "2026-12-28T08:00:00Z",
+    "verdict": "Three refund defects from the 7e181b7 review resolved, with handler-level tests. (1) BOTH refund paths (cancellation + refund modal) submit approved amount + chargeId + currency: confirmCancel now sends chargeId/currency alongside expectedRefundCents (guarded by static test). (2) Purchase identity is REQUIRED server-side: new validateRefundIdentity rejects missing/empty identifiers (400 REFUND_PURCHASE_IDENTITY_REQUIRED) and mismatches (409 REFUND_PURCHASE_MISMATCH) against the server-resolved purchase from the authenticated user doc - client values are validated, never the source. (3) Explicit zero amount_captured is authoritative: remainingRefundableCents treats a PRESENT amount_captured (including 0) as the captured amount - zero capture yields zero refundable balance and the resolver returns null; the authorized amount is never substituted. (4) Same verified purchase/currency/progress/calculation on every path (shared resolveRefundablePurchase + calculateRefundAmount). (5) Concurrency: Stripe refund idempotency key bound to uid+charge+approved amount (client_refund_<uid>_<chargeId>_<amount>) so concurrent duplicates collapse to ONE refund; extracted isRefundAlreadyProcessed for the terminal duplicate guard. Tests: NEW emulator handler spec functions/tests/emulator/emulator-refund.spec.js (9/9 pass: latest_charge resolution, zero capture, partial refunds, fully-refunded exclusion, capture<authorization, identity missing/mismatch/ok, duplicate markers, idempotency binding, Firestore user-record read) with MOCKED Stripe + real Firestore emulator; unit 313 pass; emulator editcredits 12/12; build pass. No real financial transactions.",
+    "files": [
+      "functions/billingEndpoints.js",
+      "functions/lib/refundEngine.js",
+      "src/pages/AccountPage.tsx",
+      "functions/tests/entitlementGate.test.js",
+      "functions/tests/emulator/emulator-refund.spec.js"
+    ],
+    "tests": "unit 313 pass; emulator refund handler spec 9/9; emulator editcredits 12/12; build pass",
+    "publicAccess": "NOT enabled (Cloud Run auth required)",
+    "blocked": [
+      "live Stripe test-mode E2E (owner Stripe test keys)",
+      "owner-browser 54-feature E2E"
+    ]
   }
 }
