@@ -2776,5 +2776,23 @@
       "6 endpoints after deploy",
       "authenticated 4-button click-through (owner browser)"
     ]
+  },
+  "paymentPlanIdentificationFix20261228": {
+    "recordedAt": "2026-12-28T02:20:00Z",
+    "verdict": "Payment/plan-identification corrections (highest priority). (1) Client no longer assigns Basic or uses the locally selected plan as a purchased plan: AccountPage plan = getPlanById(planId) with NO readSelectedPlan/NO basic fallback; non-purchasers see No-active-plan state + pricing link. (2) Refund preview never uses advertised prices: getRefundPreview derives the actual paid total ONLY from verified server-side payment records (subscription invoices, then Stripe charges); when no verified payment exists it returns verification_unavailable with zero amounts; the hardcoded 2900 fallback in getRefundPreviewV2 removed (V2 now derives from charges with stripeApiSecrets). (3) Client cancel modal sends NO amounts, shows a localized verification-unavailable message and keeps confirmation disabled; the fabricated catch-block preview is deleted; raw internal reason strings are no longer displayed. (4) Cancel button hidden without an eligible purchase; refund button already gated. (5) processClientRefund duplicate guard: paymentStatus=refunded / refundedAt / entitlementState=revoked -> 409 REFUND_ALREADY_PROCESSED. (6) Plan card shows paid/refunded payment status from the user doc (localized) and a No-active-plan state. (7) Hosting-only fast path 52204245054 SUCCEEDED - fixed dashboard frontend is live. Tests: 302 pass; build pass. Commit 055f355.",
+    "files": [
+      "functions/billingEndpoints.js",
+      "src/pages/AccountPage.tsx",
+      "locales/en.json",
+      "locales/fr.json",
+      "locales/es.json"
+    ],
+    "tests": "302 pass, 0 fail; frontend build pass",
+    "hostingOnlyRun": "52204245054 success (dashboard frontend live)",
+    "remainingOwnerActions": [
+      "Cloud Run allow-unauthenticated for 4 private-invoker endpoints",
+      "authenticated click-through (owner browser)",
+      "payment test-mode E2E with synthetic customers (needs Stripe test keys)"
+    ]
   }
 }
