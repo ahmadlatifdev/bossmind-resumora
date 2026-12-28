@@ -258,17 +258,33 @@ export default function AccountPage() {
     setBusy(true);
     setPreviewError('');
     try {
-      await processClientRefund();
+      const approvedCents = preview ? Number(preview.refund_cents) : null;
+      await processClientRefund(
+        Number.isFinite(approvedCents) && approvedCents != null
+          ? { expectedRefundCents: approvedCents }
+          : {}
+      );
       setModalOpen(false);
       setToast({ type: 'success', text: t(lang, 'cancel.successToast') });
       await loadRefunds();
-      // Redirect to the homepage after a brief pause so the user sees the confirmation.
       window.setTimeout(() => {
         window.location.assign('/');
       }, 1500);
     } catch (err) {
-      setPreviewError(err.message || t(lang, 'cancel.error'));
-      setToast({ type: 'error', text: err.message || t(lang, 'cancel.error') });
+      const message = String(err instanceof Error ? err.message : '');
+      if (/REFUND_AMOUNT_CHANGED|refund amount changed/i.test(message)) {
+        // Amounts moved since the preview — refresh eligibility, keep confirm disabled.
+        setPreview(null);
+        setPreviewError(t(lang, 'cancel.amountChanged'));
+        setModalOpen(true);
+      } else if (/REFUND_ALREADY_PROCESSED|already been processed/i.test(message)) {
+        setPreview(null);
+        setPreviewError(t(lang, 'cancel.alreadyProcessed'));
+        setModalOpen(true);
+      } else {
+        setPreviewError(message || t(lang, 'cancel.error'));
+        setToast({ type: 'error', text: message || t(lang, 'cancel.error') });
+      }
     } finally {
       setBusy(false);
     }

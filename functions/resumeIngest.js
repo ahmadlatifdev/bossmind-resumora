@@ -31,12 +31,12 @@ const { getAuth } = require('firebase-admin/auth');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const {
   evaluateEditAllowance,
-  canonicalPlanId,
   editConsumption,
   resolveEditDecision,
 } = require('./lib/editAllowance');
 const { planSummary, getPlanCapabilities } = require('./lib/resumePlans');
 const { runDraftEditTransaction } = require('./lib/draftEditTxn');
+const { resolveActiveEntitlement } = require('./lib/entitlementGate');
 const {
   buildResumePdf,
   buildResumeTwoPage,
@@ -93,17 +93,6 @@ async function verifyIdToken(req) {
     return await getAuth().verifyIdToken(match[1]);
   } catch {
     return null;
-  }
-}
-
-async function getPlanId(uid) {
-  if (!uid) return '';
-  try {
-    const snap = await db.collection('users').doc(String(uid)).get();
-    if (!snap.exists) return '';
-    return canonicalPlanId((snap.data() || {}).planId);
-  } catch {
-    return '';
   }
 }
 
@@ -294,7 +283,34 @@ exports.parseResumeUpload = onRequest(
       );
       return;
     }
-    const planId = (await getPlanId(decoded.uid)) || 'basic';
+    // ACTIVE entitlement gate: a stale planId alone is never proof of access.
+    // Unpaid, refunded and revoked accounts are rejected; authorized
+    // complimentary access (planId 'advanced') is preserved.
+    let ent;
+    try {
+      ent = await resolveActiveEntitlement(db, decoded.uid);
+    } catch (err) {
+      sendError(
+        res,
+        503,
+        'ENTITLEMENT_LOOKUP_FAILED',
+        'We could not verify your plan right now. Please try again in a moment.'
+      );
+      return;
+    }
+    if (!ent.active) {
+      sendError(
+        res,
+        403,
+        'ENTITLEMENT_INACTIVE',
+        ent.reason === 'revoked'
+          ? 'Your plan access has been revoked or refunded. Please purchase a plan to continue.'
+          : 'An active purchased plan is required for this service.',
+        { reason: ent.reason, plan: ent.plan }
+      );
+      return;
+    }
+    const planId = ent.plan || 'basic';
     const userRef = db.collection('users').doc(String(decoded.uid));
     const userSnap = await userRef.get();
     const editsUsed = Number((userSnap.data() || {}).editsUsed || 0);
@@ -636,7 +652,34 @@ exports.generateResumePDF = onRequest(
       sendError(res, 401, 'AUTH_REQUIRED', 'Authentication required. Please sign in.');
       return;
     }
-    const planId = (await getPlanId(decoded.uid)) || 'basic';
+    // ACTIVE entitlement gate: a stale planId alone is never proof of access.
+    // Unpaid, refunded and revoked accounts are rejected; authorized
+    // complimentary access (planId 'advanced') is preserved.
+    let ent;
+    try {
+      ent = await resolveActiveEntitlement(db, decoded.uid);
+    } catch (err) {
+      sendError(
+        res,
+        503,
+        'ENTITLEMENT_LOOKUP_FAILED',
+        'We could not verify your plan right now. Please try again in a moment.'
+      );
+      return;
+    }
+    if (!ent.active) {
+      sendError(
+        res,
+        403,
+        'ENTITLEMENT_INACTIVE',
+        ent.reason === 'revoked'
+          ? 'Your plan access has been revoked or refunded. Please purchase a plan to continue.'
+          : 'An active purchased plan is required for this service.',
+        { reason: ent.reason, plan: ent.plan }
+      );
+      return;
+    }
+    const planId = ent.plan || 'basic';
     const userRef = db.collection('users').doc(String(decoded.uid));
     const userSnap = await userRef.get();
     const downloadsUsed = Number((userSnap.data() || {}).downloadsUsed || 0);
@@ -759,7 +802,34 @@ exports.generateLuxuryPdf = onRequest(
       return;
     }
 
-    const planId = (await getPlanId(decoded.uid)) || 'basic';
+    // ACTIVE entitlement gate: a stale planId alone is never proof of access.
+    // Unpaid, refunded and revoked accounts are rejected; authorized
+    // complimentary access (planId 'advanced') is preserved.
+    let ent;
+    try {
+      ent = await resolveActiveEntitlement(db, decoded.uid);
+    } catch (err) {
+      sendError(
+        res,
+        503,
+        'ENTITLEMENT_LOOKUP_FAILED',
+        'We could not verify your plan right now. Please try again in a moment.'
+      );
+      return;
+    }
+    if (!ent.active) {
+      sendError(
+        res,
+        403,
+        'ENTITLEMENT_INACTIVE',
+        ent.reason === 'revoked'
+          ? 'Your plan access has been revoked or refunded. Please purchase a plan to continue.'
+          : 'An active purchased plan is required for this service.',
+        { reason: ent.reason, plan: ent.plan }
+      );
+      return;
+    }
+    const planId = ent.plan || 'basic';
     const userRef = db.collection('users').doc(String(decoded.uid));
     const userSnap = await userRef.get();
     const userData = userSnap.data() || {};
@@ -921,7 +991,34 @@ exports.analyzeJobMatch = onRequest(
       sendError(res, 401, 'AUTH_REQUIRED', 'Authentication required. Please sign in.');
       return;
     }
-    const planId = (await getPlanId(decoded.uid)) || 'basic';
+    // ACTIVE entitlement gate: a stale planId alone is never proof of access.
+    // Unpaid, refunded and revoked accounts are rejected; authorized
+    // complimentary access (planId 'advanced') is preserved.
+    let ent;
+    try {
+      ent = await resolveActiveEntitlement(db, decoded.uid);
+    } catch (err) {
+      sendError(
+        res,
+        503,
+        'ENTITLEMENT_LOOKUP_FAILED',
+        'We could not verify your plan right now. Please try again in a moment.'
+      );
+      return;
+    }
+    if (!ent.active) {
+      sendError(
+        res,
+        403,
+        'ENTITLEMENT_INACTIVE',
+        ent.reason === 'revoked'
+          ? 'Your plan access has been revoked or refunded. Please purchase a plan to continue.'
+          : 'An active purchased plan is required for this service.',
+        { reason: ent.reason, plan: ent.plan }
+      );
+      return;
+    }
+    const planId = ent.plan || 'basic';
     const caps = getPlanCapabilities(planId);
     if (!caps.jobAssistant) {
       sendError(
@@ -1135,7 +1232,34 @@ exports.careerServices = onRequest(
       sendError(res, 401, 'AUTH_REQUIRED', 'Authentication required. Please sign in.');
       return;
     }
-    const planId = (await getPlanId(decoded.uid)) || 'basic';
+    // ACTIVE entitlement gate: a stale planId alone is never proof of access.
+    // Unpaid, refunded and revoked accounts are rejected; authorized
+    // complimentary access (planId 'advanced') is preserved.
+    let ent;
+    try {
+      ent = await resolveActiveEntitlement(db, decoded.uid);
+    } catch (err) {
+      sendError(
+        res,
+        503,
+        'ENTITLEMENT_LOOKUP_FAILED',
+        'We could not verify your plan right now. Please try again in a moment.'
+      );
+      return;
+    }
+    if (!ent.active) {
+      sendError(
+        res,
+        403,
+        'ENTITLEMENT_INACTIVE',
+        ent.reason === 'revoked'
+          ? 'Your plan access has been revoked or refunded. Please purchase a plan to continue.'
+          : 'An active purchased plan is required for this service.',
+        { reason: ent.reason, plan: ent.plan }
+      );
+      return;
+    }
+    const planId = ent.plan || 'basic';
     const caps = getPlanCapabilities(planId);
 
     const body = parseBody(req);
@@ -1256,7 +1380,34 @@ exports.customizeResume = onRequest(
       sendError(res, 401, 'AUTH_REQUIRED', 'Authentication required. Please sign in.');
       return;
     }
-    const planId = (await getPlanId(decoded.uid)) || 'basic';
+    // ACTIVE entitlement gate: a stale planId alone is never proof of access.
+    // Unpaid, refunded and revoked accounts are rejected; authorized
+    // complimentary access (planId 'advanced') is preserved.
+    let ent;
+    try {
+      ent = await resolveActiveEntitlement(db, decoded.uid);
+    } catch (err) {
+      sendError(
+        res,
+        503,
+        'ENTITLEMENT_LOOKUP_FAILED',
+        'We could not verify your plan right now. Please try again in a moment.'
+      );
+      return;
+    }
+    if (!ent.active) {
+      sendError(
+        res,
+        403,
+        'ENTITLEMENT_INACTIVE',
+        ent.reason === 'revoked'
+          ? 'Your plan access has been revoked or refunded. Please purchase a plan to continue.'
+          : 'An active purchased plan is required for this service.',
+        { reason: ent.reason, plan: ent.plan }
+      );
+      return;
+    }
+    const planId = ent.plan || 'basic';
     const caps = getPlanCapabilities(planId);
     if (!caps.jobAssistant) {
       sendError(

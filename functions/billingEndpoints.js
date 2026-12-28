@@ -10,14 +10,17 @@ const {
   listRefunds,
   ensurePlansSeeded,
   saveRefundRecord,
+  getServiceProgress,
+  calculateRefundAmount,
 } = require('./lib/serviceDelivery');
 const { buildRefundPreview, cancelSubscriptionWithRefund } = require('./lib/refundEngine');
 const { buildRefundPreviewV2 } = require('./lib/refundEngineV2');
 const { computeRevenueAnalytics, predictChurnRisk } = require('./lib/analyticsEngine');
 const { stripeApiSecrets, getStripeClient } = require('./lib/stripeSecrets');
 
-/** Prorated client self-service refund rate (e.g. 33% of the one-time payment). */
-const CLIENT_REFUND_RATE = 0.33;
+// The ONLY refund calculation is the approved service-delivery policy in
+// ./lib/serviceDelivery (calculateRefundAmount) — shared by the preview and
+// the processing endpoints. No separate rates, no hardcoded percentages.
 
 function loadEnvFiles() {
   try {
@@ -312,15 +315,20 @@ function registerBillingEndpoints(exports) {
           userData.lastPaymentIntentId || userData.payment_intent_id || ''
         ).trim();
 
-        let refundAmount = 0;
+        // Resolve the single verified, eligible purchase (never trust client ids):
+        // exclude already-refunded charges and account for partial refunds via
+        // amount_refunded, so the remaining refundable balance is exact.
+        let totalPaidCents = 0;
         let chargedAt = null;
 
         if (paymentIntentId) {
           try {
             const pi = await stripe.paymentIntents.retrieve(paymentIntentId);
-            const chargeable = Number(pi.amount_received || pi.amount || 0);
-            if (pi.status === 'succeeded' && chargeable > 0) {
-              refundAmount = Math.floor(chargeable * CLIENT_REFUND_RATE);
+            if (pi.status === 'succeeded') {
+              totalPaidCents = Math.max(
+                0,
+                Number(pi.amount_received || pi.amount || 0) - Number(pi.amount_refunded || 0)
+              );
               chargedAt = pi.created ? new Date(Number(pi.created) * 1000).toISOString() : null;
             }
           } catch (_) {
@@ -328,19 +336,24 @@ function registerBillingEndpoints(exports) {
           }
         }
 
-        if (!refundAmount && stripeCustomerId) {
-          const charges = await stripe.charges.list({ customer: stripeCustomerId, limit: 5 });
-          const charge = charges.data.find((c) => c.paid && !c.refunded);
+        if (totalPaidCents <= 0 && stripeCustomerId) {
+          const charges = await stripe.charges.list({ customer: stripeCustomerId, limit: 20 });
+          const charge = charges.data.find(
+            (c) => c.paid && !c.refunded && Number(c.amount || 0) > Number(c.amount_refunded || 0)
+          );
           if (charge) {
             paymentIntentId = charge.payment_intent ? String(charge.payment_intent) : '';
-            refundAmount = Math.floor((Number(charge.amount) || 0) * CLIENT_REFUND_RATE);
+            totalPaidCents = Math.max(
+              0,
+              Number(charge.amount || 0) - Number(charge.amount_refunded || 0)
+            );
             chargedAt = charge.created
               ? new Date(Number(charge.created) * 1000).toISOString()
               : null;
           }
         }
 
-        if (!paymentIntentId || refundAmount <= 0) {
+        if (!paymentIntentId || totalPaidCents <= 0) {
           return res.status(400).json({ error: 'No eligible payment found to refund' });
         }
 
@@ -354,6 +367,27 @@ function registerBillingEndpoints(exports) {
           return res.status(409).json({
             error: 'A refund has already been processed for this account.',
             code: 'REFUND_ALREADY_PROCESSED',
+          });
+        }
+
+        // ONE authoritative refund calculation — the approved service-delivery
+        // policy, identical to the preview endpoint.
+        const planId = String(userData.planId || '').trim();
+        const progress = await getServiceProgress(stripeCustomerId, '', planId);
+        const calc = calculateRefundAmount(progress, totalPaidCents);
+        const refundAmount = Math.max(0, Math.floor(Number(calc.refundCents) || 0));
+        if (refundAmount <= 0) {
+          return res.status(400).json({ error: 'No refundable balance under the refund policy' });
+        }
+
+        // The processed amount must EXACTLY match what the customer approved.
+        const body = parseBody(req);
+        const expectedCents = Number(body.expectedRefundCents);
+        if (Number.isFinite(expectedCents) && expectedCents !== refundAmount) {
+          return res.status(409).json({
+            error: 'The refund amount changed since you reviewed it. Please refresh the preview.',
+            code: 'REFUND_AMOUNT_CHANGED',
+            currentRefundCents: refundAmount,
           });
         }
 

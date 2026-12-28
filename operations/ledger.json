@@ -3066,5 +3066,35 @@
       "authenticated click-through (owner browser)",
       "payment test-mode E2E with synthetic customers (needs Stripe test keys)"
     ]
+  },
+  "activeEntitlementAndRefundConsistency20261228": {
+    "recordedAt": "2026-12-28T03:40:00Z",
+    "verdict": "Active-entitlement hardening + refund consistency + translations repaired. (1) NEW functions/lib/entitlementGate.js: resolveActiveEntitlement evaluates the ACTIVE state from the user doc (paid/subscriptionStatus=active/hasActiveSubscription, minus refunded/refundedAt/entitlementState=revoked/subscriptionStatus=revoked; authorized complimentary planId=advanced preserved). ALL SIX resume endpoints (parse, pdf, luxury, job-match, customize, career-services) now reject unpaid/refunded/revoked accounts with 403 ENTITLEMENT_INACTIVE before any capability check - a stale planId alone never grants access. DB lookup failure -> 503, never access. (2) Refund consistency: CLIENT_REFUND_RATE 0.33 REMOVED; processClientRefund now uses the SAME authoritative calculateRefundAmount(progress, totalPaidCents) policy as the preview; totalPaidCents accounts for amount_refunded (partial refunds) and excludes refunded charges; client sends expectedRefundCents and a mismatch returns 409 REFUND_AMOUNT_CHANGED; duplicate guard 409 REFUND_ALREADY_PROCESSED kept. (3) AuthContext: Firestore is now AUTHORITATIVE for active state - stale custom-token claims can never restore revoked/refunded entitlements; revoked fields force inactive. (4) Translations repaired: account.interview.title/restricted, account.career.*, account.docs.*, account.support.*, account.videos.open, career action labels, pricing.proceedCheckout FR/ES (keys had been lost); NEW translationCoverage.test.js guard scans all customer-facing files and fails on any missing EN/FR/ES key (admin console allowlisted as documented debt). Tests: 309 pass, 0 fail; emulator 12/12 (real txn); build pass.",
+    "files": [
+      "functions/lib/entitlementGate.js",
+      "functions/resumeIngest.js",
+      "functions/billingEndpoints.js",
+      "src/auth/AuthContext.tsx",
+      "src/pages/AccountPage.tsx",
+      "src/lib/billingApi.js",
+      "functions/tests/entitlementGate.test.js",
+      "functions/tests/translationCoverage.test.js",
+      "locales/en.json",
+      "locales/fr.json",
+      "locales/es.json"
+    ],
+    "tests": "309 pass, 0 fail; emulator 12/12; build pass",
+    "endpointsProtected": [
+      "parse",
+      "pdf",
+      "luxury-pdf",
+      "job-match",
+      "resume/customize",
+      "career-services"
+    ],
+    "refundPolicy": "single authoritative calculateRefundAmount (service-delivery policy) shared by preview + processing",
+    "ownerActionsRemaining": [
+      "Cloud Run allow-unauthenticated for 4 private-invoker endpoints (protection now deployed first, per instruction)"
+    ]
   }
 }

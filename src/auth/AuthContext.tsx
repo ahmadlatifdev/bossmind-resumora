@@ -51,18 +51,29 @@ async function resolveSubscription(user: User): Promise<SubscriptionState> {
     const snap = await getDoc(doc(db, 'users', user.uid));
     if (snap.exists()) {
       const data = snap.data() as Record<string, unknown>;
-      console.log('AuthContext User Data:', data);
+      // Firestore is AUTHORITATIVE for the active state: stale custom-token
+      // claims must never restore a revoked/refunded entitlement.
+      const revoked =
+        String(data.paymentStatus || '').toLowerCase() === 'refunded' ||
+        Boolean(data.refundedAt) ||
+        String(data.entitlementState || '').toLowerCase() === 'revoked' ||
+        String(data.subscriptionStatus || data.subscription_status || '').toLowerCase() ===
+          'revoked';
+      state.active = false;
       if (typeof data.planId === 'string' && data.planId) state.planId = data.planId;
       const status = String(data.subscriptionStatus || data.subscription_status || '');
       if (
-        data.hasActiveSubscription === true ||
-        data.paid === true ||
-        status.toLowerCase() === 'active' ||
-        data.planId === 'advanced'
+        !revoked &&
+        (data.hasActiveSubscription === true ||
+          data.paid === true ||
+          status.toLowerCase() === 'active' ||
+          data.planId === 'advanced')
       ) {
         state.active = true;
       }
     } else {
+      state.active = false;
+      state.planId = null;
       console.log('[AuthContext] no user doc found for', user.uid);
     }
   } catch (err) {
