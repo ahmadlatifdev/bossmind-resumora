@@ -753,5 +753,22 @@
   "account.support.confirmation": "Demande d’assistance reçue. Votre numéro de référence : {ref}",
   "account.support.error": "Impossible d’envoyer votre demande. Veuillez réessayer.",
   "videos.remainingActual": "{n} téléchargements de vidéos restants",
-  "videos.remainingUnlimited": "Téléchargements de vidéos illimités"
+  "videos.remainingUnlimited": "Téléchargements de vidéos illimités",
+  "account.freeEditsTitle": "Mes modifications de CV gratuites",
+  "account.freeEditsLead": "Incluses dans votre plan. Seules les modifications approuvées et enregistrées consomment une modification.",
+  "account.freeEditsTotal": "Total des modifications gratuites incluses : {n}",
+  "account.freeEditsUsed": "Modifications déjà utilisées : {n}",
+  "account.freeEditsHistory": "Historique : {n} modification(s) enregistrée(s)",
+  "account.freeEditsNoHistory": "Aucune modification enregistrée pour le moment.",
+  "account.freeEditsLastEdit": "Dernière modification : {date}",
+  "account.freeEditsEdit": "Modifier mon CV",
+  "account.freeEditsPreview": "Aperçu des modifications",
+  "account.freeEditsSave": "Approuver et enregistrer",
+  "account.freeEditsDownload": "Télécharger le CV mis à jour",
+  "payments.listTitle": "Historique des paiements",
+  "payments.listLead": "Transactions vérifiées pour ce compte.",
+  "payments.receipt": "Télécharger le reçu",
+  "payments.loading": "Chargement de l’historique des paiements…",
+  "payments.error": "Impossible de charger votre historique de paiements. Veuillez réessayer.",
+  "payments.amount": "{amount} {currency}"
 }

@@ -55,22 +55,25 @@ export const SERVICE_PLANS = Object.freeze([
     features: {
       en: [
         'Resume Studio — structured resume draft',
+        'Resume analysis & improvement',
         'ATS optimization',
-        '3 video downloads',
+        'Professional resume PDF',
         'EN / FR / ES delivery',
         '1 free edit',
       ],
       fr: [
         'Studio CV — brouillon de CV structuré',
+        'Analyse et amélioration du CV',
         'Optimisation ATS',
-        '3 téléchargements vidéo',
+        'CV PDF professionnel',
         'Livraison EN / FR / ES',
         '1 modification gratuite',
       ],
       es: [
         'Estudio de CV — borrador de CV estructurado',
+        'Análisis y mejora del CV',
         'Optimización ATS',
-        '3 descargas de video',
+        'CV PDF profesional',
         'Entrega EN / FR / ES',
         '1 edición gratuita',
       ],
@@ -121,20 +124,26 @@ export const SERVICE_PLANS = Object.freeze([
     features: {
       en: [
         'Everything in Basic',
-        '5 video downloads',
-        'Luxury PDF templates & career guides',
+        'Job description analysis & resume customization',
+        'Qualification comparison & missing skills',
+        'Personalized cover letter',
+        'Interview preparation (Standard)',
         '2 free edits',
       ],
       fr: [
         'Tout le plan Basic',
-        '5 téléchargements vidéo',
-        'Modèles PDF premium et guides carrière',
+        'Analyse d’offres et personnalisation du CV',
+        'Comparaison des qualifications et compétences manquantes',
+        'Lettre de motivation personnalisée',
+        'Préparation aux entretiens (Standard)',
         '2 modifications gratuites',
       ],
       es: [
         'Todo el plan Básico',
-        '5 descargas de video',
-        'Plantillas PDF premium y guías de carrera',
+        'Análisis de ofertas y personalización del CV',
+        'Comparación de cualificaciones y habilidades faltantes',
+        'Carta de presentación personalizada',
+        'Preparación de entrevistas (Estándar)',
         '2 ediciones gratuitas',
       ],
     },
@@ -177,34 +186,55 @@ export const SERVICE_PLANS = Object.freeze([
     stripePaymentLink: CANONICAL_STRIPE_PAYMENT_LINKS.professional,
     intervalLabel: { en: 'One-time', fr: 'Paiement unique', es: 'Pago único' },
     blurb: {
-      en: 'Everything in Pro, plus unlimited video downloads.',
-      fr: 'Tout le plan Pro, plus téléchargements vidéo illimités.',
-      es: 'Todo el plan Pro, más descargas de video ilimitadas.',
+      en: 'Everything in Pro, plus a complete career development suite.',
+      fr: 'Tout le plan Pro, plus une suite complète de développement de carrière.',
+      es: 'Todo el plan Pro, más una suite completa de desarrollo profesional.',
     },
     badge: null,
     highlighted: false,
     features: {
-      en: ['Everything in Pro', 'Unlimited video downloads', '3 free edits'],
-      fr: ['Tout le plan Pro', 'Téléchargements vidéo illimités', '3 modifications gratuites'],
-      es: ['Todo el plan Pro', 'Descargas de video ilimitadas', '3 ediciones gratuitas'],
+      en: [
+        'Everything in Pro',
+        'Advanced interview preparation & personalized answers',
+        'Career background analysis & action plan',
+        'LinkedIn optimization & salary negotiation',
+        'Follow-up and thank-you emails',
+        '3 free edits',
+      ],
+      fr: [
+        'Tout le plan Pro',
+        'Préparation avancée aux entretiens et réponses personnalisées',
+        'Analyse du parcours et plan d’action de carrière',
+        'Optimisation LinkedIn et négociation salariale',
+        'Courriels de suivi et de remerciement',
+        '3 modifications gratuites',
+      ],
+      es: [
+        'Todo el plan Pro',
+        'Preparación avanzada de entrevistas y respuestas personalizadas',
+        'Análisis de trayectoria y plan de acción profesional',
+        'Optimización de LinkedIn y negociación salarial',
+        'Correos de seguimiento y agradecimiento',
+        '3 ediciones gratuitas',
+      ],
     },
     servicesBreakdown: {
       en: [
         {
           title: 'Everything in Pro',
-          detail: 'Resume Studio plus unlimited video downloads.',
+          detail: 'Resume Studio plus the full career development suite.',
         },
       ],
       fr: [
         {
           title: 'Tout le plan Pro',
-          detail: 'Studio CV plus téléchargements vidéo illimités.',
+          detail: 'Studio CV plus la suite complète de développement de carrière.',
         },
       ],
       es: [
         {
           title: 'Todo el plan Pro',
-          detail: 'Estudio de CV más descargas de video ilimitadas.',
+          detail: 'Estudio de CV más la suite completa de desarrollo profesional.',
         },
       ],
     },
@@ -224,6 +254,9 @@ export const SERVICE_PLANS = Object.freeze([
   {
     id: 'advanced',
     name: { en: 'Enterprise', fr: 'Enterprise', es: 'Empresa' },
+    // PAUSED: Enterprise is hidden from all public pricing/checkout surfaces
+    // until explicit owner authorization. Config is preserved internally.
+    hidden: true,
     priceLabel: '$110',
     priceCents: 11000,
     stripePriceId: CANONICAL_STRIPE_PRICE_IDS.advanced,
@@ -428,11 +461,20 @@ export function getExpectedCentsForPlan(planId) {
 // Per-tier delivery limits — Basic / Pro / Business deliver different amounts.
 // `advanced` (Enterprise) is Coming Soon; its limits mirror Pro until launch.
 export const TIER_LIMITS = Object.freeze({
-  basic: { maxDownloads: 3, hasLuxuryPdfs: false, editsLimit: 1 },
-  balanced: { maxDownloads: 5, hasLuxuryPdfs: true, editsLimit: 2 },
-  professional: { maxDownloads: Infinity, hasLuxuryPdfs: true, editsLimit: 3 },
+  // Public plans no longer include video downloads (videos are reserved for
+  // the paused Enterprise plan). maxDownloads is kept in the structure for
+  // internal/Enterprise use only.
+  basic: { maxDownloads: 0, hasLuxuryPdfs: false, editsLimit: 1 },
+  balanced: { maxDownloads: 0, hasLuxuryPdfs: true, editsLimit: 2 },
+  professional: { maxDownloads: 0, hasLuxuryPdfs: true, editsLimit: 3 },
   advanced: { maxDownloads: 5, hasLuxuryPdfs: true, editsLimit: 3 },
 });
+
+/**
+ * Plans publicly visible and purchasable. Enterprise (`advanced`) is paused
+ * and must never appear in pricing cards, comparisons or checkout.
+ */
+export const PUBLIC_PLAN_IDS = Object.freeze(['basic', 'balanced', 'professional']);
 
 export function getTierLimits(planId) {
   return TIER_LIMITS[planId] || TIER_LIMITS.basic;

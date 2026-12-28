@@ -753,5 +753,22 @@
   "account.support.confirmation": "Solicitud de soporte recibida. Su número de referencia: {ref}",
   "account.support.error": "No pudimos enviar su solicitud. Inténtelo de nuevo.",
   "videos.remainingActual": "{n} descargas de videos restantes",
-  "videos.remainingUnlimited": "Descargas de videos ilimitadas"
+  "videos.remainingUnlimited": "Descargas de videos ilimitadas",
+  "account.freeEditsTitle": "Mis ediciones de CV gratuitas",
+  "account.freeEditsLead": "Incluidas en su plan. Solo los cambios aprobados y guardados consumen una edición.",
+  "account.freeEditsTotal": "Total de ediciones gratuitas incluidas: {n}",
+  "account.freeEditsUsed": "Ediciones utilizadas anteriormente: {n}",
+  "account.freeEditsHistory": "Historial: {n} cambio(s) guardado(s)",
+  "account.freeEditsNoHistory": "Aún no hay ediciones guardadas.",
+  "account.freeEditsLastEdit": "Última modificación: {date}",
+  "account.freeEditsEdit": "Editar mi CV",
+  "account.freeEditsPreview": "Vista previa de cambios",
+  "account.freeEditsSave": "Aprobar y guardar cambios",
+  "account.freeEditsDownload": "Descargar CV actualizado",
+  "payments.listTitle": "Historial de pagos",
+  "payments.listLead": "Transacciones verificadas de esta cuenta.",
+  "payments.receipt": "Descargar recibo",
+  "payments.loading": "Cargando historial de pagos…",
+  "payments.error": "No pudimos cargar su historial de pagos. Inténtelo de nuevo.",
+  "payments.amount": "{amount} {currency}"
 }

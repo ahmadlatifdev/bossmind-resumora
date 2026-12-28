@@ -900,5 +900,22 @@
   "account.support.confirmation": "Support request received. Your reference number: {ref}",
   "account.support.error": "We could not submit your request. Please try again.",
   "videos.remainingActual": "{n} video downloads remaining",
-  "videos.remainingUnlimited": "Unlimited video downloads"
+  "videos.remainingUnlimited": "Unlimited video downloads",
+  "account.freeEditsTitle": "My Free Resume Edits",
+  "account.freeEditsLead": "Included with your plan. Only approved and saved changes consume an edit.",
+  "account.freeEditsTotal": "Total included free edits: {n}",
+  "account.freeEditsUsed": "Previously used edits: {n}",
+  "account.freeEditsHistory": "Edit history: {n} saved change(s)",
+  "account.freeEditsNoHistory": "No saved edits yet.",
+  "account.freeEditsLastEdit": "Last modification: {date}",
+  "account.freeEditsEdit": "Edit My Resume",
+  "account.freeEditsPreview": "Preview Changes",
+  "account.freeEditsSave": "Approve & Save Changes",
+  "account.freeEditsDownload": "Download Updated Resume",
+  "payments.listTitle": "Payment History",
+  "payments.listLead": "Verified transactions for this account.",
+  "payments.receipt": "Download receipt",
+  "payments.loading": "Loading payment history…",
+  "payments.error": "We could not load your payment history. Please try again.",
+  "payments.amount": "{amount} {currency}"
 }

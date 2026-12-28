@@ -9,6 +9,7 @@ import {
   getPlanById,
   readSelectedPlan,
   isStripeTestMode,
+  PUBLIC_PLAN_IDS,
 } from '../lib/plans.js';
 import { t, tFormat } from '../lib/i18n.js';
 import { useLangOptional } from '../i18n/LangContext';
@@ -20,12 +21,12 @@ function initialSelectedPlanId() {
   try {
     const params = new URLSearchParams(window.location.search);
     const fromUrl = params.get('plan');
-    if (fromUrl && getPlanById(fromUrl)) return fromUrl;
+    if (fromUrl && PUBLIC_PLAN_IDS.includes(getPlanById(fromUrl)?.id)) return fromUrl;
   } catch (_) {
     /* ignore */
   }
   const remembered = readSelectedPlan();
-  if (remembered && getPlanById(remembered)) return remembered;
+  if (remembered && PUBLIC_PLAN_IDS.includes(getPlanById(remembered)?.id)) return remembered;
   return SERVICE_PLANS.find((plan) => plan.highlighted)?.id ?? SERVICE_PLANS[0].id;
 }
 
@@ -216,8 +217,9 @@ function PricingInner() {
 
   function handleSelect(planId) {
     // Selection only changes highlight + breakdown — never mutates SERVICE_PLANS prices/features.
+    // Enterprise (advanced) is paused: it can never be selected or purchased.
     const plan = getPlanById(planId);
-    if (!plan) return;
+    if (!plan || !PUBLIC_PLAN_IDS.includes(plan.id)) return;
     setSelectedPlanId(plan.id);
     rememberSelectedPlan(plan.id);
     try {
@@ -297,18 +299,20 @@ function PricingInner() {
         </div>
       ) : null}
 
-      <section className="plans-grid plans-grid--4" aria-label={t(lang, 'pricing.title')}>
-        {plans.map((plan) => (
-          <PlanCard
-            key={plan.id}
-            plan={plan}
-            lang={lang}
-            selected={selectedPlanId === plan.id}
-            busyPlanId={busyPlanId}
-            onSelect={handleSelect}
-            onChoose={handleChoose}
-          />
-        ))}
+      <section className="plans-grid plans-grid--3" aria-label={t(lang, 'pricing.title')}>
+        {plans
+          .filter((plan) => PUBLIC_PLAN_IDS.includes(plan.id))
+          .map((plan) => (
+            <PlanCard
+              key={plan.id}
+              plan={plan}
+              lang={lang}
+              selected={selectedPlanId === plan.id}
+              busyPlanId={busyPlanId}
+              onSelect={handleSelect}
+              onChoose={handleChoose}
+            />
+          ))}
       </section>
 
       {selectedPlan ? (

@@ -11,14 +11,16 @@ import { useEffect, useState } from 'react';
 import { db } from './firebase';
 import { doc, getDoc } from 'firebase/firestore';
 
-/** Resolve the video-library flag. Defaults to enabled when the doc is missing/unreadable. */
+/** Resolve the video-library flag. Videos are PAUSED: they are reserved for the
+ * paused Enterprise plan and are OFF for Basic/Pro/Business. Defaults to
+ * DISABLED unless an admin explicitly enables the flag. */
 export async function isVideosEnabled() {
   try {
     const snap = await getDoc(doc(db, 'settings', 'features'));
-    if (!snap.exists()) return true;
-    return (snap.data() || {}).videos_enabled !== false;
+    if (!snap.exists()) return false;
+    return (snap.data() || {}).videos_enabled === true;
   } catch {
-    return true;
+    return false;
   }
 }
 

@@ -176,12 +176,8 @@ function HomePage() {
       nameKey: 'plans.business.name',
       blurbKey: 'plans.business.blurb',
     },
-    {
-      id: 'price_110',
-      price: '$110',
-      nameKey: 'plans.enterprise.name',
-      blurbKey: 'plans.enterprise.blurb',
-    },
+    // Enterprise ($110) is PAUSED: removed from public pricing. Its config
+    // (price_110 mapping above) is preserved for internal use only.
   ] as const;
 
   return (
@@ -193,23 +189,15 @@ function HomePage() {
         {t(lang, 'home.heroSub')}
       </p>
 
-      <div className="v6-pricing-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 w-full mb-12">
+      <div className="v6-pricing-grid grid grid-cols-1 md:grid-cols-3 gap-6 w-full mb-12">
         {homePlans.map((plan) => (
           <div
             key={plan.id}
             id={`plan-${plan.id}`}
             className="pricing-plan cursor-pointer border-2 border-gray-200/40 dark:border-gray-700 bg-white/80 dark:bg-gray-900/70 rounded-2xl p-6 text-center"
-            aria-disabled={plan.id === 'price_110' || undefined}
-            onClick={plan.id === 'price_110' ? undefined : () => handlePlanClick(plan.id)}
+            onClick={() => handlePlanClick(plan.id)}
           >
-            <h3 className="text-xl font-semibold mb-2 tracking-wide">
-              {t(lang, plan.nameKey)}
-              {plan.id === 'price_110' && (
-                <small style={{ display: 'block', color: '#e8c456' }}>
-                  {t(lang, 'home.comingSoonBtn')}
-                </small>
-              )}
-            </h3>
+            <h3 className="text-xl font-semibold mb-2 tracking-wide">{t(lang, plan.nameKey)}</h3>
             <p className="home-price text-3xl font-bold text-[color:var(--color-gold)]">
               {plan.price}{' '}
               <span className="text-sm font-normal opacity-70">
