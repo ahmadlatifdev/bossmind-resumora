@@ -636,6 +636,30 @@ test('buildCoverLetter: customer-edited text is used verbatim (never invented)',
   assert.ok(text.includes('My edited introduction sentence.'));
 });
 
+test('buildCoverLetter: overflowing approved text paginates — nothing discarded, no mangled punctuation', () => {
+  const { buildCoverLetter, countPdfPages } = require('../lib/resumePdf');
+  const filler =
+    'with measurable results, cross-functional leadership and delivery across distributed teams ';
+  const longParagraphs = [];
+  for (let i = 1; i <= 12; i += 1) {
+    longParagraphs.push(`Paragraph ${i} explains a professional background ${filler.repeat(4)}.`);
+  }
+  const coverText = `Dear Hiring Team,\n\n${longParagraphs.join('\n\n')}\n\nSincerely,\nJane Smith`;
+  const pdf = buildCoverLetter(LUX_DRAFT, { jobTitle: 'PM', coverText }, 'en');
+  const text = pdf.toString('latin1');
+  // Extract the actual text runs (PDF stream tokens separate wrapped lines).
+  const runs = [...text.matchAll(/\(([^)]*)\)\s*Tj/g)].map((m) => m[1]);
+  const flat = runs.join(' ').replace(/\s+/g, ' ');
+  // Every customer-approved paragraph survives.
+  for (const para of longParagraphs) {
+    const expected = para.replace(/\s+/g, ' ');
+    assert.ok(flat.includes(expected), `paragraph preserved: ${para.slice(0, 30)}`);
+  }
+  assert.ok(flat.includes('Sincerely, Jane Smith'));
+  assert.ok(!/\?\?/.test(flat), 'paragraph breaks never render as question marks');
+  assert.ok(countPdfPages(pdf) > 1, 'overflow flows to additional pages instead of being cut');
+});
+
 test('buildCareerPack: exactly 2 pages with 30-60-90, LinkedIn, outreach, interview sections', () => {
   const { buildCareerPack, countPdfPages } = require('../lib/resumePdf');
   const pdf = buildCareerPack(LUX_DRAFT, { targetRole: 'Data Lead' }, 'en');

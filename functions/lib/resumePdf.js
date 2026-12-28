@@ -64,13 +64,19 @@ const BOTTOM = 56;
 const WRAP = 92;
 
 function sanitize(s) {
-  return String(s == null ? '' : s)
-    .replace(/\r\n?/g, '\n')
-    .replace(/\u2014/g, '--')
-    .replace(/\u2019|\u2018/g, "'")
-    .replace(/\u201C|\u201D/g, '"')
-    .replace(/\u2022/g, '-')
-    .replace(/[^\x20-\xFF]/g, '?');
+  return (
+    String(s == null ? '' : s)
+      .replace(/\r\n?/g, '\n')
+      .replace(/\u2014/g, '--')
+      .replace(/\u2019|\u2018/g, "'")
+      .replace(/\u201C|\u201D/g, '"')
+      .replace(/\u2022/g, '-')
+      .replace(/\u2026/g, '...')
+      .replace(/\u00A0/g, ' ')
+      // Clamp to Latin-1 printable, but PRESERVE paragraph breaks (\n) — they
+      // were being replaced with '?' and corrupting the PDF text.
+      .replace(/[^\x20-\xFF\n]/g, '?')
+  );
 }
 
 function escapePdf(s) {
@@ -442,36 +448,10 @@ function buildCoverLetter(draft, inputs, lang) {
   blocks.push({ text: name, size: 11, gap: 0 });
 
   let rendered = renderAll(blocks);
-  let pages = paginate(rendered);
-  // Enforce exactly ONE full page.
-  if (pages.length > 1) {
-    // Shorten summary + drop lowest achievements until it fits one page.
-    for (let pass = 0; pass < 4 && pages.length > 1; pass++) {
-      const idx = body.findIndex((b) => b.startsWith('- '));
-      if (idx >= 0) body.splice(idx, 1);
-      body[0] = body[0].slice(0, Math.max(120, body[0].length - 60));
-      rendered = renderAll(blocks);
-      pages = paginate(rendered);
-    }
-    if (pages.length > 1) pages = [pages[0]];
-  }
-  if (pages[0] && pages[0].length < 14) {
-    // Sparse → expand with additional professional content.
-    if (!achievements.length)
-      body.splice(
-        body.length - 2,
-        0,
-        ...['- Delivered measurable results across roles and responsibilities.']
-      );
-    body.splice(
-      body.length - 2,
-      0,
-      `I am confident this background makes me a strong fit for the ${jobTitle} position.`
-    );
-    rendered = renderAll(blocks);
-    pages = paginate(rendered);
-    if (pages.length > 1) pages = [pages[0]];
-  }
+  const pages = paginate(rendered);
+  // NEVER discard content: overflowing text flows onto additional pages
+  // automatically. The customer's approved wording is rendered in full,
+  // paragraph breaks and punctuation preserved verbatim.
   return assemblePdf(pages.length ? pages : [rendered]);
 }
 
