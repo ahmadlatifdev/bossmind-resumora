@@ -3065,5 +3065,18 @@
     ],
     "ownerActionIfPolicyBlocksWif": "Enable Allow unauthenticated invocations on Cloud Run services getresumedraft and listpaymenthistory (us-central1, project resumora-live)",
     "tests": "functions suite pass incl. new workflow regression guards"
+  },
+  "deployPipelineRepairVerified20261228": {
+    "recordedAt": "2026-12-28T21:35:00Z",
+    "verdict": "Repaired pipeline verified GREEN: manual run 52375419120 completed success (Test pass + Build&Deploy pass + ledger push rebase fixed). The new Ensure-public-invoker step ran and showed, with evidence, that the ORG POLICY blocks the allUsers grant from BOTH the assistant account and the WIF deploy identity: all four attempts (parseresumeupload, generateresumepdf, getresumedraft, listpaymenthistory) logged WARN private-invoker. Live state after the run: /api/resume/parse -> 401 (working, retains its pre-policy allUsers grant), /api/resume/pdf -> 401 (working), /api/resume/draft -> 403, /api/payment-history -> 403. The two blocked services are deployed and healthy; they only lack the Cloud Run public-invoker binding. EXACT OWNER ACTION: Cloud Run console -> getresumedraft + listpaymenthistory (us-central1, project resumora-live) -> Permissions -> Add principal allUsers / role Cloud Run Invoker (or Security -> Allow unauthenticated invocations). This is the same action previously documented for the four gated endpoints (luxury-pdf, job-match, career-services, customize). Functions remain internally protected (401 -> 403 entitlement gate -> capability checks).",
+    "run": "52375419120 conclusion=success (first fully green run; ledger-push race fixed)",
+    "blockedByOrgPolicy": ["getresumedraft", "listpaymenthistory"],
+    "working": [
+      "/api/resume/parse 401",
+      "/api/resume/pdf 401",
+      "pricing 3 cards no video",
+      "entitlement gate active Pro 2/2 edits"
+    ],
+    "ownerAction": "Enable Allow unauthenticated invocations on Cloud Run services getresumedraft and listpaymenthistory (us-central1, resumora-live). No other change required."
   }
 }
