@@ -929,5 +929,15 @@
   "viewer.close": "Return to Dashboard",
   "viewer.empty": "Your resume is still empty. Open Resume Studio to build it.",
   "account.freeEditsHistorical": "Earlier edit usage predates the change log and is counted in “Previously used edits”.",
-  "account.downloadError": "We could not download the PDF. Please try again."
+  "account.downloadError": "We could not download the PDF. Please try again.",
+  "account.recoverResume": "Recover My Resume",
+  "account.recoverScanning": "Scanning this browser and your saved versions…",
+  "account.recoverFound": "Available drafts found. Select one to restore it (never consumes an edit).",
+  "account.recoverNone": "No previous resume drafts were found in this browser or in your saved versions. Open Resume Studio to create or upload your resume — your first creation is free.",
+  "account.recoverLocal": "This browser",
+  "account.recoverServer": "Saved version",
+  "account.recoverConfirm": "Restore",
+  "account.recoverDone": "Your resume was restored and synchronized. Open View My Resume to see it.",
+  "account.recoverFail": "The restore could not be completed. Please try again.",
+  "viewer.techError": "Your resume could not be loaded right now. Please check your connection, make sure you are signed in, and try again. If it still fails, use Recover My Resume or contact support."
 }

@@ -782,5 +782,15 @@
   "viewer.close": "Volver al panel",
   "viewer.empty": "Su CV aún está vacío. Abra el Estudio de CV para crearlo.",
   "account.freeEditsHistorical": "El uso anterior de ediciones es anterior al registro de cambios y se cuenta en « Ediciones utilizadas ».",
-  "account.downloadError": "No pudimos descargar el PDF. Inténtelo de nuevo."
+  "account.downloadError": "No pudimos descargar el PDF. Inténtelo de nuevo.",
+  "account.recoverResume": "Recuperar mi CV",
+  "account.recoverScanning": "Analizando este navegador y sus versiones guardadas…",
+  "account.recoverFound": "Se encontraron borradores disponibles. Seleccione uno para restaurarlo (nunca consume una edición).",
+  "account.recoverNone": "No se encontraron borradores anteriores en este navegador ni en sus versiones guardadas. Abra el Estudio de CV para crear o subir su CV; la primera creación es gratuita.",
+  "account.recoverLocal": "Este navegador",
+  "account.recoverServer": "Versión guardada",
+  "account.recoverConfirm": "Restaurar",
+  "account.recoverDone": "Su CV fue restaurado y sincronizado. Abra « Ver mi CV » para verlo.",
+  "account.recoverFail": "No se pudo completar la restauración. Inténtelo de nuevo.",
+  "viewer.techError": "Su CV no se pudo cargar en este momento. Compruebe su conexión, asegúrese de haber iniciado sesión e inténtelo de nuevo. Si persiste, use « Recuperar mi CV » o contacte soporte."
 }

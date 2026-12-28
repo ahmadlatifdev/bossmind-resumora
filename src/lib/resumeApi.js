@@ -35,6 +35,31 @@ export async function getResumeDraft() {
   throw new Error(lastError || 'Resume API unavailable');
 }
 
+/** POST /api/resume/draft — secure sync/restore. Never consumes a free edit.
+ *  Server guards: empty documents never overwrite; previous version backed up. */
+export async function syncResumeDraft(draft) {
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(await authHeaders()),
+  };
+  let lastError = '';
+  for (const base of RESUME_BASES) {
+    try {
+      const res = await fetch(`${base}/resume/draft`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ draft }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) return data;
+      lastError = data.error || `HTTP ${res.status}`;
+    } catch (err) {
+      lastError = err?.message || 'Network error';
+    }
+  }
+  throw new Error(lastError || 'Resume sync failed');
+}
+
 /** POST /api/resume/pdf → returns the PDF as a Blob (downloads never consume an edit). */
 export async function downloadResumePdf({ draft = null, template = 'clean', lang = 'en' } = {}) {
   const headers = {

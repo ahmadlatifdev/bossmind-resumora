@@ -9,7 +9,7 @@ import {
   listRefundHistory,
   listPaymentHistory,
 } from '../lib/billingApi.js';
-import { getResumeDraft, downloadResumePdf } from '../lib/resumeApi.js';
+import { getResumeDraft, downloadResumePdf, syncResumeDraft } from '../lib/resumeApi.js';
 import ResumeViewer from '../components/ResumeViewer';
 import { getPlanById, localize, getTierLimits } from '../lib/plans.js';
 import { requestEmailVerification } from '../lib/authActions';
@@ -213,6 +213,10 @@ export default function AccountPage() {
   const [viewerError, setViewerError] = useState('');
   const [downloadBusy, setDownloadBusy] = useState(false);
   const [downloadError, setDownloadError] = useState('');
+  const [recoverOpen, setRecoverOpen] = useState(false);
+  const [recoverBusy, setRecoverBusy] = useState(false);
+  const [recoverCandidates, setRecoverCandidates] = useState<any[]>([]);
+  const [recoverStatus, setRecoverStatus] = useState('');
   // Entitlements come ONLY from authenticated server-side records (Firestore
   // users/{uid}.planId via AuthContext). A locally selected or remembered plan
   // is NEVER treated as a purchased plan, and no fallback plan is invented.
@@ -330,12 +334,110 @@ export default function AccountPage() {
         setViewerDraft(null);
         setViewerError(t(lang, 'account.noResume'));
       }
-    } catch (err) {
+    } catch {
       setViewerDraft(null);
-      setViewerError(err instanceof Error ? err.message : t(lang, 'account.noResume'));
+      setViewerError(t(lang, 'viewer.techError'));
     } finally {
       setViewerBusy(false);
       setViewerOpen(true);
+    }
+  }
+
+  /** RECOVER MY RESUME — scan this browser's saved drafts + server version history. */
+  async function openRecover() {
+    setRecoverOpen(true);
+    setRecoverBusy(true);
+    setRecoverStatus(t(lang, 'account.recoverScanning'));
+    setRecoverCandidates([]);
+    const candidates: any[] = [];
+    // 1. Local browser storage (runs entirely in the customer's browser).
+    try {
+      for (let i = 0; i < window.localStorage.length; i += 1) {
+        const key = window.localStorage.key(i) || '';
+        if (!/resume|draft|cv/i.test(key)) continue;
+        const raw = window.localStorage.getItem(key);
+        if (!raw) continue;
+        try {
+          const parsed = JSON.parse(raw);
+          if (
+            parsed &&
+            typeof parsed === 'object' &&
+            (parsed.name || parsed.summary || parsed.experience || parsed.skills)
+          ) {
+            candidates.push({
+              id: `local:${key}`,
+              source: 'local',
+              label: `${t(lang, 'account.recoverLocal')} — ${key}`,
+              savedAt: parsed.updatedAt || null,
+              draft: parsed,
+            });
+          }
+        } catch {
+          /* not JSON */
+        }
+      }
+    } catch {
+      /* storage unavailable */
+    }
+    // 2. Server version history.
+    try {
+      const data = await getResumeDraft();
+      if (Array.isArray(data.versions) && data.versions.length) {
+        for (const v of data.versions) {
+          candidates.push({
+            id: `server:${v.id}`,
+            source: 'server',
+            label: `${t(lang, 'account.recoverServer')} — ${new Date(v.savedAt).toLocaleString()}`,
+            savedAt: v.savedAt,
+            draft: null,
+          });
+        }
+      }
+    } catch {
+      /* server unreachable — local scan still shown */
+    }
+    setRecoverCandidates(candidates);
+    setRecoverBusy(false);
+    setRecoverStatus(
+      candidates.length ? t(lang, 'account.recoverFound') : t(lang, 'account.recoverNone')
+    );
+  }
+
+  async function confirmRecover(candidate: any) {
+    if (recoverBusy) return;
+    setRecoverBusy(true);
+    setRecoverStatus('');
+    try {
+      let draft = candidate.draft;
+      if (candidate.source === 'server') {
+        // Recover the specific saved version (restore = secure sync, no edit consumed).
+        const versions = await fetchServerVersion(candidate.id.replace('server:', ''));
+        draft = versions || null;
+      }
+      if (!draft) {
+        setRecoverStatus(t(lang, 'account.recoverFail'));
+        return;
+      }
+      await syncResumeDraft(draft);
+      setToast({ type: 'success', text: t(lang, 'account.recoverDone') });
+      setRecoverOpen(false);
+    } catch {
+      setRecoverStatus(t(lang, 'account.recoverFail'));
+    } finally {
+      setRecoverBusy(false);
+    }
+  }
+
+  async function fetchServerVersion(versionId: string) {
+    // Version docs are stored under resumeDrafts/versions_* — restore by
+    // re-syncing them is handled server-side; the client re-uses the saved
+    // latest path. For safety, retrieve via the draft API's version list.
+    try {
+      const data = await getResumeDraft();
+      const v = (data.versions || []).find((x: any) => x.id === versionId);
+      return v ? v.draft || null : null;
+    } catch {
+      return null;
     }
   }
 
@@ -363,8 +465,8 @@ export default function AccountPage() {
       a.remove();
       URL.revokeObjectURL(url);
       setToast({ type: 'success', text: t(lang, 'studio.downloadDraft') });
-    } catch (err) {
-      setDownloadError(err instanceof Error ? err.message : t(lang, 'account.downloadError'));
+    } catch {
+      setDownloadError(t(lang, 'account.downloadError'));
     } finally {
       setDownloadBusy(false);
     }
@@ -1123,6 +1225,23 @@ export default function AccountPage() {
           >
             {downloadBusy ? t(lang, 'studio.downloading') : t(lang, 'account.freeEditsDownload')}
           </button>
+          <button
+            type="button"
+            onClick={openRecover}
+            disabled={recoverBusy}
+            style={{
+              display: 'inline-block',
+              padding: '10px 18px',
+              borderRadius: 999,
+              border: '1px dashed var(--color-gold)',
+              background: 'transparent',
+              color: 'var(--color-navy)',
+              textDecoration: 'none',
+              cursor: 'pointer',
+            }}
+          >
+            {t(lang, 'account.recoverResume')}
+          </button>
         </div>
       </section>
 
@@ -1657,6 +1776,61 @@ export default function AccountPage() {
         onDownload={downloadUpdatedResume}
         downloadBusy={downloadBusy}
       />
+
+      {recoverOpen ? (
+        <div
+          className="cancel-modal-backdrop"
+          role="presentation"
+          onClick={() => setRecoverOpen(false)}
+        >
+          <div
+            className="cancel-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="recover-title"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: 640, width: '94vw' }}
+          >
+            <h2 id="recover-title">{t(lang, 'account.recoverResume')}</h2>
+            <p className="muted">{recoverStatus || t(lang, 'account.recoverScanning')}</p>
+            {recoverBusy ? (
+              <p className="muted">{t(lang, 'account.recoverScanning')}</p>
+            ) : recoverCandidates.length ? (
+              <ul style={{ listStyle: 'none', padding: 0 }}>
+                {recoverCandidates.map((c) => (
+                  <li
+                    key={c.id}
+                    style={{
+                      marginBottom: 8,
+                      display: 'flex',
+                      gap: 10,
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <span>{c.label}</span>
+                    <button
+                      type="button"
+                      className="primary"
+                      onClick={() => confirmRecover(c)}
+                      style={{ padding: '6px 12px', borderRadius: 999 }}
+                    >
+                      {t(lang, 'account.recoverConfirm')}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted">{t(lang, 'account.recoverNone')}</p>
+            )}
+            <div style={{ marginTop: 12 }}>
+              <button type="button" className="btn-keep" onClick={() => setRecoverOpen(false)}>
+                {t(lang, 'viewer.close')}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {luxModal ? (
         <div

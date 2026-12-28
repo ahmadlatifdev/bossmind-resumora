@@ -6,7 +6,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { saveResumeDraft, loadResumeDraft, downloadTextFile } from '../lib/userAccess.js';
 import { getPlanById, localize } from '../lib/plans.js';
-import { getResumeDraft } from '../lib/resumeApi.js';
+import { getResumeDraft, syncResumeDraft } from '../lib/resumeApi.js';
 import { recordClientServiceEvent } from '../lib/billingApi.js';
 import { setNextToast, consumeNextToast } from '../lib/toast.js';
 import JourneyStepper, { type StepperStep } from '../components/JourneyStepper';
@@ -244,6 +244,10 @@ export default function StudioPage() {
       education: (p.education || []).join('\n'),
       skills: (p.skills || []).join('\n'),
     });
+    // Automatic secure sync: approved/saved drafts are mirrored server-side so
+    // logout, login and device changes never lose the resume. Never consumes
+    // an edit (sync endpoint has empty-overwrite + version-history guards).
+    syncResumeDraft(draft).catch(() => {});
     setJustParsed(true);
     window.setTimeout(() => setJustParsed(false), 1600);
   }

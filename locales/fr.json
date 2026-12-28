@@ -782,5 +782,15 @@
   "viewer.close": "Retour au tableau de bord",
   "viewer.empty": "Votre CV est encore vide. Ouvrez le Studio CV pour le créer.",
   "account.freeEditsHistorical": "Les modifications antérieures datent d’avant le journal des changements et sont comptées dans « Modifications déjà utilisées ».",
-  "account.downloadError": "Impossible de télécharger le PDF. Veuillez réessayer."
+  "account.downloadError": "Impossible de télécharger le PDF. Veuillez réessayer.",
+  "account.recoverResume": "Récupérer mon CV",
+  "account.recoverScanning": "Analyse de ce navigateur et de vos versions enregistrées…",
+  "account.recoverFound": "Brouillons disponibles trouvés. Sélectionnez-en un pour le restaurer (ne consomme jamais de modification).",
+  "account.recoverNone": "Aucun brouillon de CV antérieur n’a été trouvé dans ce navigateur ni dans vos versions enregistrées. Ouvrez le Studio CV pour créer ou téléverser votre CV — la première création est gratuite.",
+  "account.recoverLocal": "Ce navigateur",
+  "account.recoverServer": "Version enregistrée",
+  "account.recoverConfirm": "Restaurer",
+  "account.recoverDone": "Votre CV a été restauré et synchronisé. Ouvrez « Voir mon CV » pour le consulter.",
+  "account.recoverFail": "La restauration n’a pas pu aboutir. Veuillez réessayer.",
+  "viewer.techError": "Votre CV n’a pas pu être chargé pour le moment. Vérifiez votre connexion, assurez-vous d’être connecté, puis réessayez. Si le problème persiste, utilisez « Récupérer mon CV » ou contactez l’assistance."
 }
