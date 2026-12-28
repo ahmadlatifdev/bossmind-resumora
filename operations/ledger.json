@@ -2922,5 +2922,40 @@
       "scope regression test: const purchase / const stripeCustomerId / chargeId destructure all before saveRefundRecord use"
     ],
     "publicAccess": "NOT enabled (Cloud Run auth required)"
+  },
+  "proPaymentRecovery20261228": {
+    "recordedAt": "2026-12-28T16:00:00Z",
+    "verdict": "OWNER PRO PAYMENT LOCATED, VERIFIED AND RESTORED (no re-charge, no refund, no repurchase).",
+    "payment": {
+      "plan": "Pro ($49)",
+      "checkout_email": "privategate777@gmail.com (Stripe Link wallet email)",
+      "account_email": "ahmadlatifzz20@gmail.com (Firebase Auth, name Ahmed Abd El Latif)",
+      "business_email": "bossmind369@gmail.com has no Firestore users doc and no Auth lookup result (Identity Platform API 404)",
+      "amount": "49.00 USD",
+      "status": "paid (PaymentIntent succeeded, 4900 received, 0 refunded, no dispute)",
+      "payment_date": "2026-12-27T18:14:21Z",
+      "masked_references": "session cs_live_bg2V…04Nm · pi_3UrL…Uj5E · charge ch_3UrL…K16 (brand=link)",
+      "receipt": "Stripe-hosted receipt available on the charge (pay.stripe.com receipt URL)"
+    },
+    "rootCause": "The new Pro purchase was granted correctly (paid=true, planId=balanced, paymentStatus=paid, entitlementState=active) but the OLD 2026-11-08 refund markers (refundedAt, revokedReason) of the previous Basic purchase were never cleared by the webhook grant, and both AuthContext and the server entitlementGate treated ANY historical refundedAt as terminal revocation. The account therefore displayed Inactive/revoked and the six endpoints would return 403 ENTITLEMENT_INACTIVE.",
+    "correctiveAction": [
+      "Production restore: verified ownership (client_reference_id + metadata.firebaseUid = uid; $49 charge succeeded) then nulled refundedAt/revokedReason/revokedAt on users/Tg4CVVXKi9X2E3JbAk3QX4L8W8b2 (PATCH with existence precondition). editsUsed=1 preserved -> 1 free edit remaining (2 included). Purchase history and dates untouched.",
+      "Code fix commit 58de0a7: webhook grant now deletes refundedAt/revokedReason/revokedAt on every new purchase; AuthContext + entitlementGate treat a bare refundedAt as revoked ONLY when no newer active state exists (paid/paymentStatus=paid/entitlementState=active supersede). Regression tests added (316->317 functions tests)."
+    ],
+    "planRestructure20261228": {
+      "prices": "Basic $29 / Pro $49 / Business $79 (unchanged). All one-time. Enterprise $110 config preserved internally.",
+      "edits": "Basic 1 / Pro 2 / Business 3 free edits (server-enforced, unchanged); dashboard My Free Resume Edits section added (total/used/remaining/history/last-edit + 4 studio buttons).",
+      "videos": "Removed from public plans: feature copy, blurb, allowances, dashboard card, chat/FAQ/support/promo wording (EN/FR/ES). Video downloads zeroed server-side for Basic/Pro/Business (advanced keeps 5). Video assets, catalog, pipeline, admin pages PRESERVED. Kill switch defaults OFF (fail-closed). Reserved for paused Enterprise.",
+      "enterprise": "Paused and hidden: removed from homepage cards, PricingPage grid/sticky/selection, Coming Soon ad removed. OPEN_FOR_SALE (server) already excludes advanced. No new Enterprise purchases.",
+      "refunds": "video_generated excluded from service-delivery refund milestones (professional/pro 5->4 non-video); preview V1+V2 now use user-record planId/customerId (exact parity with processing); refund/cancel controls hidden unless a verified eligible payment exists; /api/payment-history endpoint + Payment History dashboard section with masked refs and Stripe receipts.",
+      "tests": "functions 317 pass; root tsx suites 13 pass; legacy-price 8 pass; revoke-guard 7 pass; emulator refund 10/10 + editcredits 12/12; build pass."
+    },
+    "rollbackCheckpoint": "git tag rollback-checkpoint-20261228-restructure -> c1515d7",
+    "publicAccess": "Cloud Run Require authentication remains selected; no public-access change made.",
+    "blocked": [
+      "browser-based 54-feature journey E2E + screenshots (owner session)",
+      "Stripe test-mode handler E2E (owner test keys)",
+      "Firebase Auth account lookup via Identity Platform API (returns 404; no local service account)"
+    ]
   }
 }
