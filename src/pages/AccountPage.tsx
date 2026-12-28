@@ -605,23 +605,33 @@ export default function AccountPage() {
         setRecoverStatus(t(lang, 'account.recoverFail'));
         return;
       }
+      // Restorations replace the CURRENT resume, so the exact current version
+      // must be referenced (mandatory version protection).
+      let currentSavedAt = '';
+      try {
+        const cur = await getResumeDraft();
+        currentSavedAt = (cur && cur.savedAt) || '';
+      } catch {
+        currentSavedAt = '';
+      }
       if (candidate.source === 'local') {
         // Cross-account protection: browser-storage candidates have
         // unidentified ownership on shared machines. Require explicit
         // ownership confirmation AND a server-issued one-time grant bound to
-        // this exact document hash.
+        // this exact document hash + current server version.
         if (!recoverOwnershipConfirmed) {
           setRecoverStatus(t(lang, 'account.recoverOwnershipRequired'));
           return;
         }
-        const grant = await requestRecoveryGrant(draft);
+        const grant = await requestRecoveryGrant(draft, { acknowledgedOwnership: true });
         await syncResumeDraft(draft, {
           recovery: true,
           recoveryGrantId: String(grant.grantId || ''),
+          baseSavedAt: currentSavedAt,
         });
       } else {
         // Server version-history restore: authorized by the stored hash itself.
-        await syncResumeDraft(draft, { baseSavedAt: candidate.savedAt || '' });
+        await syncResumeDraft(draft, { baseSavedAt: currentSavedAt });
       }
       setToast({ type: 'success', text: t(lang, 'account.recoverDone') });
       setRecoverOpen(false);
@@ -2163,26 +2173,40 @@ export default function AccountPage() {
                 }}
               >
                 <strong>{t(lang, 'account.recoverPreviewTitle')}</strong>
-                <p>
-                  <strong>{String(recoverSelected.draft?.name || '')}</strong>
-                  <span className="muted">
-                    {' '}
-                    {[recoverSelected.draft?.email, recoverSelected.draft?.phone]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                </p>
-                {recoverSelected.draft?.summary ? (
-                  <p>{String(recoverSelected.draft.summary).slice(0, 240)}</p>
-                ) : null}
-                {recoverSelected.draft?.skills ? (
+                {recoverSelected.source === 'local' && !recoverOwnershipConfirmed ? (
                   <p className="muted">
-                    {t(lang, 'studio.skills')}:{' '}
-                    {Array.isArray(recoverSelected.draft.skills)
-                      ? recoverSelected.draft.skills.join(', ').slice(0, 160)
-                      : String(recoverSelected.draft.skills).slice(0, 160)}
+                    {t(lang, 'account.recoverMaskedNote')}
+                    <br />
+                    {t(lang, 'account.recoverMaskedSource')}: {recoverSelected.label}
+                    <br />
+                    {t(lang, 'account.recoverMaskedSize')}:{' '}
+                    {String(JSON.stringify(recoverSelected.draft || {}).length)}{' '}
+                    {t(lang, 'account.recoverMaskedChars')}
                   </p>
-                ) : null}
+                ) : (
+                  <>
+                    <p>
+                      <strong>{String(recoverSelected.draft?.name || '')}</strong>
+                      <span className="muted">
+                        {' '}
+                        {[recoverSelected.draft?.email, recoverSelected.draft?.phone]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                    </p>
+                    {recoverSelected.draft?.summary ? (
+                      <p>{String(recoverSelected.draft.summary).slice(0, 240)}</p>
+                    ) : null}
+                    {recoverSelected.draft?.skills ? (
+                      <p className="muted">
+                        {t(lang, 'studio.skills')}:{' '}
+                        {Array.isArray(recoverSelected.draft.skills)
+                          ? recoverSelected.draft.skills.join(', ').slice(0, 160)
+                          : String(recoverSelected.draft.skills).slice(0, 160)}
+                      </p>
+                    ) : null}
+                  </>
+                )}
                 <p className="muted small">{t(lang, 'account.recoverConfirmNote')}</p>
                 {recoverSelected.source === 'local' ? (
                   <label className="flex items-start gap-2 text-xs" style={{ marginBottom: 8 }}>

@@ -826,5 +826,9 @@
   "account.coverEditLabel": "Vista previa y edición de su carta de presentación",
   "account.coverEditPlaceholder": "Genere una vista previa para revisar y editar su carta personalizada antes de descargarla.",
   "account.recoverOwnershipConfirm": "Este documento se encontró en este dispositivo con propiedad no identificada. Confirmo que es mi propio CV.",
-  "account.recoverOwnershipRequired": "Confirme que este documento es suyo antes de restaurarlo."
+  "account.recoverOwnershipRequired": "Confirme que este documento es suyo antes de restaurarlo.",
+  "account.recoverMaskedNote": "Los datos personales están ocultos hasta que confirme que este documento es suyo.",
+  "account.recoverMaskedSource": "Encontrado en",
+  "account.recoverMaskedSize": "Tamaño",
+  "account.recoverMaskedChars": "caracteres"
 }

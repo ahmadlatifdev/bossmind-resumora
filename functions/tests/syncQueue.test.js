@@ -83,13 +83,25 @@ test('sync decision: no-op, initial, conflict, version restore, recovery, reject
     decideSyncAction({
       hasLatest: true,
       latestHash: 'h1',
-      latestSavedAt: '',
+      latestSavedAt: 't1',
       incomingHash: 'h2',
-      baseSavedAt: '',
+      baseSavedAt: 't1',
       versionHashes: ['h2'],
     }),
     { action: 'restore' },
-    'a known version backup can be restored'
+    'a known version backup can be restored when the CURRENT version is referenced'
+  );
+  assert.deepEqual(
+    decideSyncAction({
+      hasLatest: true,
+      latestHash: 'h1',
+      latestSavedAt: 't1',
+      incomingHash: 'h2',
+      baseSavedAt: 't0',
+      versionHashes: ['h2'],
+    }),
+    { action: 'conflict' },
+    'historical restorations still require the exact current-version reference'
   );
   assert.deepEqual(
     decideSyncAction({
@@ -102,7 +114,20 @@ test('sync decision: no-op, initial, conflict, version restore, recovery, reject
       recoveryGrant: true,
     }),
     { action: 'restore' },
-    'a server-validated recovery grant authorizes restore'
+    'a server-validated recovery grant authorizes restore when the current version is referenced'
+  );
+  assert.deepEqual(
+    decideSyncAction({
+      hasLatest: true,
+      latestHash: 'h1',
+      latestSavedAt: 't1',
+      incomingHash: 'h2',
+      baseSavedAt: 't0',
+      versionHashes: [],
+      recoveryGrant: true,
+    }),
+    { action: 'conflict' },
+    'a recovery grant cannot replace a version the user did not review'
   );
   assert.deepEqual(
     decideSyncAction({
@@ -139,10 +164,16 @@ test('secure gateway: draft + payment reads route through existing public servic
   const path = require('node:path');
   const ingest = fs.readFileSync(path.join(__dirname, '..', 'resumeIngest.js'), 'utf8');
   assert.ok(
-    ingest.includes("mode === 'draft_get' || mode === 'draft_sync'"),
-    'parse service dispatches draft read/sync modes'
+    ingest.includes(
+      "mode === 'draft_get' || mode === 'draft_sync' || mode === 'draft_recovery_grant'"
+    ),
+    'parse service dispatches draft read/sync AND recovery-grant modes'
   );
   assert.ok(ingest.includes('respondDraftGateway'), 'shared draft gateway handler exists');
+  assert.ok(
+    ingest.includes("'OWNERSHIP_CONFIRMATION_REQUIRED'"),
+    'server refuses grants without acknowledged ownership'
+  );
   const billing = fs.readFileSync(path.join(__dirname, '..', 'billingEndpoints.js'), 'utf8');
   assert.ok(
     billing.includes("String(req.query.mode || '') === 'payments'"),
@@ -154,4 +185,16 @@ test('secure gateway: draft + payment reads route through existing public servic
   );
   assert.ok(api.includes("mode: 'draft_get'"), 'client reads the draft through the gateway');
   assert.ok(api.includes("mode: 'draft_sync'"), 'client syncs through the gateway');
+  assert.ok(
+    api.includes("mode: 'draft_recovery_grant'"),
+    'client requests recovery grants through the gateway'
+  );
+  const account = fs.readFileSync(
+    path.join(__dirname, '..', '..', 'src', 'pages', 'AccountPage.tsx'),
+    'utf8'
+  );
+  assert.ok(
+    account.includes('recoverMaskedNote'),
+    'unidentified browser candidates mask PII until ownership is confirmed'
+  );
 });

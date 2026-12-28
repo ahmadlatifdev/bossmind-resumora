@@ -826,5 +826,9 @@
   "account.coverEditLabel": "Aperçu et modification de votre lettre de motivation",
   "account.coverEditPlaceholder": "Générez un aperçu pour relire et modifier votre lettre personnalisée avant de la télécharger.",
   "account.recoverOwnershipConfirm": "Ce document a été trouvé sur cet appareil avec une propriété non identifiée. Je confirme qu’il s’agit de mon propre CV.",
-  "account.recoverOwnershipRequired": "Veuillez confirmer que ce document vous appartient avant de le restaurer."
+  "account.recoverOwnershipRequired": "Veuillez confirmer que ce document vous appartient avant de le restaurer.",
+  "account.recoverMaskedNote": "Les informations personnelles sont masquées jusqu’à ce que vous confirmiez que ce document vous appartient.",
+  "account.recoverMaskedSource": "Trouvé dans",
+  "account.recoverMaskedSize": "Taille",
+  "account.recoverMaskedChars": "caractères"
 }

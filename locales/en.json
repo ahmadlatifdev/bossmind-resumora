@@ -973,5 +973,9 @@
   "account.coverEditLabel": "Preview and edit your cover letter",
   "account.coverEditPlaceholder": "Generate a preview to review and edit your personalized cover letter before downloading.",
   "account.recoverOwnershipConfirm": "This document was found on this device with unidentified ownership. I confirm it is my own resume.",
-  "account.recoverOwnershipRequired": "Please confirm that this document is yours before restoring."
+  "account.recoverOwnershipRequired": "Please confirm that this document is yours before restoring.",
+  "account.recoverMaskedNote": "Personal details are hidden until you confirm this is your document.",
+  "account.recoverMaskedSource": "Found in",
+  "account.recoverMaskedSize": "Size",
+  "account.recoverMaskedChars": "characters"
 }

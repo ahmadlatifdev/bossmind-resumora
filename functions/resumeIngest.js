@@ -320,11 +320,16 @@ exports.parseResumeUpload = onRequest(
     const body = parseBody(req);
     const mode = String(body.mode || '').trim();
     // SECURE GATEWAY: this service is publicly invocable (hosting rewrite) and
-    // enforces Firebase auth + entitlement itself. Draft read/sync requests
-    // route through here so customers reach them WITHOUT any Cloud Run
-    // permission change on the newer private services.
-    if (mode === 'draft_get' || mode === 'draft_sync') {
-      await respondDraftGateway(res, { decoded, ent, body, isSync: mode === 'draft_sync' });
+    // enforces Firebase auth + entitlement itself. Draft read/sync/recovery-
+    // grant requests route through here so customers reach them WITHOUT any
+    // Cloud Run permission change on the newer private services.
+    if (mode === 'draft_get' || mode === 'draft_sync' || mode === 'draft_recovery_grant') {
+      await respondDraftGateway(res, {
+        decoded,
+        ent,
+        body,
+        isSync: mode === 'draft_sync',
+      });
       return;
     }
     const fileName = String(body.fileName || '').trim();
@@ -663,11 +668,15 @@ function decideSyncAction({
   if (!hasLatest) return { action: 'initial' };
   if (recoveryGrant === true) {
     // Grant validated server-side (hash + expiry + single-use) inside the
-    // transaction; a newer server version still wins.
-    if (baseSavedAt && latestSavedAt && baseSavedAt < latestSavedAt) return { action: 'conflict' };
+    // transaction; the client must still reference the EXACT current version
+    // it is replacing — restorations never bypass version protection.
+    if (latestSavedAt && baseSavedAt !== latestSavedAt) return { action: 'conflict' };
     return { action: 'restore' };
   }
   if (Array.isArray(versionHashes) && versionHashes.includes(incomingHash)) {
+    // Historical restorations are version-authorized by their stored hash,
+    // AND must reference the exact current version being replaced.
+    if (latestSavedAt && baseSavedAt !== latestSavedAt) return { action: 'conflict' };
     return { action: 'restore' };
   }
   // MANDATORY version reference: an unversioned request never overwrites.
@@ -684,13 +693,27 @@ function decideSyncAction({
  */
 const RECOVERY_GRANT_TTL_MS = 5 * 60 * 1000;
 
-async function issueRecoveryGrant(db, uid, contentHash) {
+async function issueRecoveryGrant(
+  db,
+  uid,
+  contentHash,
+  { currentSavedAt = '', acknowledgedOwnership = false } = {}
+) {
+  if (!acknowledgedOwnership) {
+    const err = new Error('Ownership confirmation is required before recovery.');
+    err.code = 'OWNERSHIP_CONFIRMATION_REQUIRED';
+    throw err;
+  }
   const ref = db.collection('users').doc(String(uid)).collection('recoveryGrants').doc();
   const now = Date.now();
   const expiresAt = new Date(now + RECOVERY_GRANT_TTL_MS).toISOString();
   await ref.set({
     uid: String(uid),
     contentHash: String(contentHash),
+    // The exact server version reviewed when the grant was requested —
+    // restorations cannot replace a version that changed afterwards.
+    currentSavedAt: String(currentSavedAt || ''),
+    acknowledgedOwnership: true,
     expiresAt,
     used: false,
     createdAt: new Date(now).toISOString(),
@@ -715,10 +738,13 @@ async function validateRecoveryGrantTx(txn, uid, grantId, contentHash) {
   if (String(g.contentHash || '') !== String(contentHash)) {
     return { ok: false, code: 'RECOVERY_GRANT_HASH_MISMATCH' };
   }
+  if (g.acknowledgedOwnership !== true) {
+    return { ok: false, code: 'RECOVERY_GRANT_OWNERSHIP_UNCONFIRMED' };
+  }
   if (!g.expiresAt || new Date(g.expiresAt).getTime() < Date.now()) {
     return { ok: false, code: 'RECOVERY_GRANT_EXPIRED' };
   }
-  return { ok: true, ref };
+  return { ok: true, ref, currentSavedAt: String(g.currentSavedAt || '') };
 }
 
 /** Normalize ANY stored draft doc into the flat resume object clients expect. */
@@ -840,6 +866,7 @@ exports.getResumeDraft = onRequest(
             let grantValid = false;
             let grantFailCode = '';
             let grantRef = null;
+            let grantCurrentSavedAt = '';
             if (recoveryRequested) {
               const g = await validateRecoveryGrantTx(
                 txn,
@@ -850,6 +877,7 @@ exports.getResumeDraft = onRequest(
               grantValid = g.ok;
               grantFailCode = g.code || '';
               grantRef = g.ref || null;
+              grantCurrentSavedAt = g.currentSavedAt || '';
             }
             const decision = decideSyncAction({
               hasLatest,
@@ -1032,8 +1060,29 @@ async function respondDraftGateway(res, { decoded, ent, body, isSync }) {
         return;
       }
       const incoming = canonicalDraftDoc(draft);
-      const grant = await issueRecoveryGrant(db, decoded.uid, incoming.contentHash);
-      return res.status(200).json({ ok: true, grantId: grant.grantId, expiresAt: grant.expiresAt });
+      // Capture the exact current server version the user reviewed.
+      let currentSavedAt = '';
+      try {
+        const curSnap = await draftRef.get();
+        if (curSnap.exists) currentSavedAt = String((curSnap.data() || {}).updatedAt || '');
+      } catch {
+        currentSavedAt = '';
+      }
+      try {
+        const grant = await issueRecoveryGrant(db, decoded.uid, incoming.contentHash, {
+          currentSavedAt,
+          acknowledgedOwnership: body.acknowledgedOwnership === true,
+        });
+        return res
+          .status(200)
+          .json({ ok: true, grantId: grant.grantId, expiresAt: grant.expiresAt });
+      } catch (err) {
+        if (err && err.code === 'OWNERSHIP_CONFIRMATION_REQUIRED') {
+          sendError(res, 400, err.code, err.message);
+          return;
+        }
+        throw err;
+      }
     }
 
     if (isSync) {
@@ -1102,6 +1151,16 @@ async function respondDraftGateway(res, { decoded, ent, body, isSync }) {
           if (decision.action === 'reject') return { action: 'reject' };
           if (recoveryRequested && !grantValid) {
             return { action: 'grant_invalid', code: grantFailCode };
+          }
+          // The grant was issued against a specific server version — if the
+          // resume changed since then, the restore must be re-reviewed.
+          if (
+            grantValid &&
+            grantCurrentSavedAt &&
+            latestSavedAt &&
+            grantCurrentSavedAt !== latestSavedAt
+          ) {
+            return { action: 'conflict', serverDraft: normalizeDraftDoc(latestDoc || {}) };
           }
           if (decision.action === 'conflict') {
             return { action: 'conflict', serverDraft: normalizeDraftDoc(latestDoc || {}) };

@@ -44,7 +44,7 @@ export async function getResumeDraft() {
 }
 
 /** Request a one-time server recovery grant bound to this document. */
-export async function requestRecoveryGrant(draft) {
+export async function requestRecoveryGrant(draft, { acknowledgedOwnership = false } = {}) {
   const headers = {
     'Content-Type': 'application/json',
     ...(await authHeaders()),
@@ -55,7 +55,7 @@ export async function requestRecoveryGrant(draft) {
       const res = await fetch(`${base}/resume/parse`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ mode: 'draft_recovery_grant', draft }),
+        body: JSON.stringify({ mode: 'draft_recovery_grant', draft, acknowledgedOwnership }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) return data;
