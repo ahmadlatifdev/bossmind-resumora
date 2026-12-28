@@ -671,16 +671,22 @@ test('normalizeDraftForHash produces stable, comparable objects', () => {
   assert.equal(intake.hashString(JSON.stringify(a)), intake.hashString(JSON.stringify(b)));
 });
 
-test('parse persistence is transactional with requestId dedup + content hash', () => {
+test('parse persistence uses the shared production transaction (dedup + stale + hash)', () => {
   const fs = require('node:fs');
   const path = require('node:path');
   const src = fs.readFileSync(path.join(__dirname, '..', 'resumeIngest.js'), 'utf8');
-  assert.ok(src.includes('db.runTransaction'), 'atomic persistence via Firestore transaction');
-  assert.ok(src.includes('lastEditRequestId'), 'requestId dedup stored');
-  assert.ok(src.includes('draftUnchanged(final.parsed'), 'unchanged submissions never charged');
+  assert.ok(
+    src.includes('runDraftEditTransaction'),
+    'handlers use the shared production transaction'
+  );
+  const txn = fs.readFileSync(path.join(__dirname, '..', 'lib', 'draftEditTxn.js'), 'utf8');
+  assert.ok(txn.includes('resolveEditDecision'), 'ordered decision inside the transaction');
+  assert.ok(txn.includes('recentEditRequestIds'), 'persistent dedup list');
+  assert.ok(txn.includes("'stale'"), 'atomic stale-version rejection');
+  assert.ok(txn.includes('lastEditContentHash'), 'content hash persisted');
   assert.ok(
     src.includes("'DB_UNAVAILABLE'"),
-    'DB read/write failures surface 503, never treated as new creation'
+    'DB failures surface 503, never treated as new creation'
   );
 });
 

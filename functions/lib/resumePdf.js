@@ -385,12 +385,18 @@ function buildCoverLetter(draft, inputs, lang) {
   const jobTitle = sanitize(inputs.jobTitle).trim() || 'the open position';
   const company = sanitize(inputs.company).trim();
   const jd = sanitize(inputs.jobDescription || '').trim();
+  const hiringManager = sanitize(inputs.hiringManager).trim();
+  const additionalInfo = sanitize(inputs.additionalInfo || '').trim();
   const name = sanitize(draft.name).trim() || 'Resumora Client';
   const summary = arr(draft.summary).join(' ').slice(0, 260) || `a focused professional`;
   const skills = arr(draft.skills).slice(0, 6).join(', ');
   const achievements = topAchievements(draft.experience, 3);
 
-  const greeting = company ? `Dear ${company} Hiring Team,` : 'Dear Hiring Manager,';
+  const greeting = hiringManager
+    ? `Dear ${hiringManager},`
+    : company
+      ? `Dear ${company} Hiring Team,`
+      : 'Dear Hiring Manager,';
   const body = [];
   body.push(
     `I am writing to apply for the ${jobTitle} role${company ? ` at ${company}` : ''}. ${summary}.`
@@ -410,7 +416,10 @@ function buildCoverLetter(draft, inputs, lang) {
       `I bring these strengths to the ${jobTitle} role and would welcome the chance to discuss how they fit your needs.`
     );
   }
-  body.push('Thank you for your consideration.');
+  if (additionalInfo) {
+    body.push(additionalInfo);
+  }
+  body.push('Thank you for your consideration. I would welcome the opportunity to interview.');
   body.push('Sincerely,');
 
   const blocks = [];

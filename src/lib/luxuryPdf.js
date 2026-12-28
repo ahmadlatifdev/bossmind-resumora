@@ -11,14 +11,18 @@ export const LUXURY_PDFS = Object.freeze([
   {
     key: 'resumeTemplates',
     fileName: 'luxury-resume-templates.pdf',
-    label: 'Luxury Resume Templates',
+    label: 'Generate My Professional Resume',
   },
   {
     key: 'coverLetterGuide',
     fileName: 'luxury-cover-letter-guide.pdf',
-    label: 'Luxury Cover Letter Guide',
+    label: 'Generate My Cover Letter',
   },
-  { key: 'careerGuide', fileName: 'luxury-career-guide.pdf', label: 'Luxury Career Guide' },
+  {
+    key: 'careerGuide',
+    fileName: 'luxury-career-guide.pdf',
+    label: 'Generate My Career Action Plan',
+  },
 ]);
 
 /** POST the asset name; returns the raw fetch Response (PDF bytes on success). */
@@ -45,7 +49,7 @@ export async function fetchLuxuryPdf(fileName) {
  * Personalized luxury document (resume / cover_letter / career_guide).
  * Fresh token every call; returns the raw Response (PDF bytes on success).
  */
-export async function fetchPersonalizedLuxury(asset, inputs = {}) {
+export async function fetchPersonalizedLuxury(asset, inputs = {}, lang = 'en') {
   let token = '';
   try {
     token = auth.currentUser ? await auth.currentUser.getIdToken(true) : '';
@@ -60,7 +64,7 @@ export async function fetchPersonalizedLuxury(asset, inputs = {}) {
   return fetch('/api/luxury-pdf', {
     method: 'POST',
     headers,
-    body: JSON.stringify({ asset, inputs }),
+    body: JSON.stringify({ asset, inputs, lang }),
   });
 }
 

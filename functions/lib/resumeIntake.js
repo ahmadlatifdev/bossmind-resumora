@@ -1049,17 +1049,20 @@ function validateCustomization(draft, submitted, approvedSummary) {
   const sub = submitted && typeof submitted === 'object' ? submitted : {};
   const list = (v) => (Array.isArray(v) ? v : []).map((x) => String(x).trim()).filter(Boolean);
   const problems = [];
+  // Scalars compared exactly.
+  for (const k of ['name', 'email', 'phone', 'location']) {
+    if (String(base[k] || '').trim() !== String(sub[k] || '').trim())
+      problems.push(`modified:${k}`);
+  }
+  // Arrays compared element-for-element (order preserved, facts protected).
   for (const k of [
-    'name',
-    'email',
-    'phone',
-    'location',
     'experience',
     'education',
     'certifications',
     'languages',
     'projects',
     'awards',
+    'links',
   ]) {
     if (JSON.stringify(list(base[k])) !== JSON.stringify(list(sub[k])))
       problems.push(`modified:${k}`);

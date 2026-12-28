@@ -809,11 +809,11 @@
   "account.remainingDownloads": "Remaining downloads: {n}",
   "account.luxuryAccessYes": "Luxury PDFs included",
   "account.luxuryAccessNo": "Luxury PDFs not included (Pro/Business)",
-  "account.luxuryPdfsTitle": "Luxury PDFs",
-  "account.luxuryPdfsLead": "Download your premium branded templates and career guides.",
-  "account.luxuryAsset.resumeTemplates": "Luxury Resume Templates",
-  "account.luxuryAsset.coverLetterGuide": "Luxury Cover Letter Guide",
-  "account.luxuryAsset.careerGuide": "Luxury Career Guide",
+  "account.luxuryPdfsTitle": "My Professional Documents",
+  "account.luxuryPdfsLead": "Create, personalize, preview and download your professional resume, cover letter and career action plan.",
+  "account.luxuryAsset.resumeTemplates": "Generate My Professional Resume",
+  "account.luxuryAsset.coverLetterGuide": "Generate My Cover Letter",
+  "account.luxuryAsset.careerGuide": "Generate My Career Action Plan",
   "account.invoicesNote": "Receipts are emailed by Stripe after each payment. Contact support if you need a receipt resent.",
   "account.sessionExpired": "Your session has expired. Please sign in again.",
   "account.luxury.jobTitle": "Job Title",
@@ -850,5 +850,9 @@
   "account.job.applyError": "Could not save the tailored resume. Please try again.",
   "account.job.applying": "Saving…",
   "account.job.draftChanged": "Your resume changed since you previewed the tailoring. Please re-run the job analysis.",
-  "account.job.previewMismatch": "The saved resume does not match the approved preview. Please re-run the analysis and try again."
+  "account.job.previewMismatch": "The saved resume does not match the approved preview. Please re-run the analysis and try again.",
+  "account.docs.lead": "Create, upload, improve and manage your professional resume in one secure workspace.",
+  "account.luxury.hiringManager": "Hiring manager’s name (optional)",
+  "account.luxury.additionalInfo": "Additional relevant information (optional)",
+  "account.luxury.language": "Document language"
 }

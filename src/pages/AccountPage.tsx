@@ -149,6 +149,9 @@ export default function AccountPage() {
     jobTitle: '',
     company: '',
     jobDescription: '',
+    hiringManager: '',
+    additionalInfo: '',
+    language: '',
     targetRole: '',
   });
   const [luxBusy, setLuxBusy] = useState(false);
@@ -366,13 +369,14 @@ export default function AccountPage() {
   async function onGenerateLuxury(
     asset: 'resume' | 'cover_letter' | 'career_guide',
     inputs: any,
-    label: string
+    label: string,
+    docLang: string = lang
   ) {
     if (!hasLuxuryPdfs || pdfBusy || luxBusy) return;
     if (asset === 'resume') setPdfBusy(true);
     else setLuxBusy(true);
     try {
-      const res = await fetchPersonalizedLuxury(asset, inputs);
+      const res = await fetchPersonalizedLuxury(asset, inputs, docLang);
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         setToast({ type: 'error', text: luxuryErrorText(data, res.status) });
@@ -497,8 +501,6 @@ export default function AccountPage() {
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
-          customizedResume: jobResult.customizedResume,
-          tailoredSummary: jobResult.tailoredSummary || '',
           draftVersion: jobResult.draftVersion || '',
           requestId: applyRequestIdRef.current,
           lang,
@@ -556,13 +558,16 @@ export default function AccountPage() {
             jobTitle: luxForm.jobTitle,
             company: luxForm.company,
             jobDescription: luxForm.jobDescription,
+            hiringManager: luxForm.hiringManager,
+            additionalInfo: luxForm.additionalInfo,
           }
         : { targetRole: luxForm.targetRole || luxForm.jobTitle };
+    const docLang = luxForm.language || lang;
     const label =
       asset === 'cover_letter'
         ? t(lang, `account.luxuryAsset.coverLetterGuide`)
         : t(lang, `account.luxuryAsset.careerGuide`);
-    void onGenerateLuxury(asset, inputs, label);
+    void onGenerateLuxury(asset, inputs, label, docLang);
   }
 
   async function downloadLuxuryPdf(fileName, label) {
@@ -1132,6 +1137,32 @@ export default function AccountPage() {
                     value={luxForm.jobDescription}
                     onChange={(e) => setLuxForm({ ...luxForm, jobDescription: e.target.value })}
                   />
+                </label>
+                <label className="account-field">
+                  {t(lang, 'account.luxury.hiringManager')}
+                  <input
+                    value={luxForm.hiringManager}
+                    onChange={(e) => setLuxForm({ ...luxForm, hiringManager: e.target.value })}
+                  />
+                </label>
+                <label className="account-field">
+                  {t(lang, 'account.luxury.additionalInfo')}
+                  <textarea
+                    rows={2}
+                    value={luxForm.additionalInfo}
+                    onChange={(e) => setLuxForm({ ...luxForm, additionalInfo: e.target.value })}
+                  />
+                </label>
+                <label className="account-field">
+                  {t(lang, 'account.luxury.language')}
+                  <select
+                    value={luxForm.language || lang}
+                    onChange={(e) => setLuxForm({ ...luxForm, language: e.target.value })}
+                  >
+                    <option value="en">{t(lang, 'lang.en')}</option>
+                    <option value="fr">{t(lang, 'lang.fr')}</option>
+                    <option value="es">{t(lang, 'lang.es')}</option>
+                  </select>
                 </label>
               </>
             ) : (

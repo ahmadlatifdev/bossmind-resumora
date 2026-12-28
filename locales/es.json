@@ -661,11 +661,11 @@
   "account.remainingDownloads": "Descargas restantes: {n}",
   "account.luxuryAccessYes": "PDF premium incluidos",
   "account.luxuryAccessNo": "PDF premium no incluidos (Pro/Business)",
-  "account.luxuryPdfsTitle": "PDF premium",
-  "account.luxuryPdfsLead": "Descargue sus plantillas premium y guías de carrera.",
-  "account.luxuryAsset.resumeTemplates": "Plantillas de CV premium",
-  "account.luxuryAsset.coverLetterGuide": "Guía de carta de presentación premium",
-  "account.luxuryAsset.careerGuide": "Guía de carrera premium",
+  "account.luxuryPdfsTitle": "Mis documentos profesionales",
+  "account.luxuryPdfsLead": "Cree, personalice, previsualice y descargue su CV, carta de presentación y plan de acción profesional.",
+  "account.luxuryAsset.resumeTemplates": "Generar mi CV profesional",
+  "account.luxuryAsset.coverLetterGuide": "Generar mi carta de presentación",
+  "account.luxuryAsset.careerGuide": "Generar mi plan de acción profesional",
   "account.invoicesNote": "Stripe envía los recibos por correo tras cada pago. Contacte a soporte si necesita reenviar un recibo.",
   "account.sessionExpired": "Su sesión ha expirado. Inicie sesión de nuevo.",
   "account.luxury.jobTitle": "Puesto",
@@ -702,5 +702,9 @@
   "account.job.applyError": "No se pudo guardar el CV personalizado. Inténtelo de nuevo.",
   "account.job.applying": "Guardando…",
   "account.job.draftChanged": "Su CV cambió desde la vista previa. Vuelva a ejecutar el análisis de la oferta.",
-  "account.job.previewMismatch": "El CV guardado no coincide con la vista previa aprobada. Vuelva a ejecutar el análisis."
+  "account.job.previewMismatch": "El CV guardado no coincide con la vista previa aprobada. Vuelva a ejecutar el análisis.",
+  "account.docs.lead": "Cree, suba, mejore y gestione su CV profesional en un espacio de trabajo seguro.",
+  "account.luxury.hiringManager": "Nombre del responsable de contratación (opcional)",
+  "account.luxury.additionalInfo": "Información adicional relevante (opcional)",
+  "account.luxury.language": "Idioma del documento"
 }
