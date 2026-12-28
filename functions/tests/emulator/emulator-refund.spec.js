@@ -172,6 +172,35 @@ test('concurrent requests: refund idempotency key binds to the exact charge + ap
   );
 });
 
+test('handler scope: purchase + stripeCustomerId declared before saveRefundRecord uses (false-positive guard)', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'billingEndpoints.js'), 'utf8');
+  const start = src.indexOf('exports.processClientRefund =');
+  const end = src.indexOf('exports.getRefundPreviewV2 =');
+  const block = src.slice(start, end);
+  const decl = (name) => {
+    const i = block.indexOf(name);
+    return i;
+  };
+  // Both bindings are declared inside the same handler scope...
+  assert.ok(block.includes('const stripeCustomerId ='), 'stripeCustomerId declared in handler');
+  assert.ok(
+    block.includes('const purchase = await resolveRefundablePurchase'),
+    'purchase declared in handler'
+  );
+  assert.ok(
+    block.includes('const { paymentIntentId, remainingCents, chargedAt, chargeId } = purchase'),
+    'chargeId destructured from purchase in handler'
+  );
+  // ...and BEFORE the saveRefundRecord call that consumes them.
+  const saveIdx = block.indexOf('saveRefundRecord({');
+  const purchaseIdx = decl('const purchase =');
+  const custIdx = decl('const stripeCustomerId =');
+  assert.ok(purchaseIdx !== -1 && purchaseIdx < saveIdx, 'purchase declared before use');
+  assert.ok(custIdx !== -1 && custIdx < saveIdx, 'stripeCustomerId declared before use');
+});
+
 test('emulator: refund resolver reads the user record from Firestore (demo project)', async () => {
   const uid = `refund-user-${Date.now()}`;
   await db.collection('users').doc(uid).set({
