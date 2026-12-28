@@ -53,6 +53,8 @@ jobs:
         run: npm run test:billing
         env:
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+      - name: Frontend hook-import guard (undefined-hook crash prevention)
+        run: node --test functions/tests/frontendHooks.test.js
 
   build-and-deploy:
     name: Build + Deploy (Hosting + Functions)
