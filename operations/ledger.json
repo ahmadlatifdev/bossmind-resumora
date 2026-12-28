@@ -3200,5 +3200,23 @@
       "memorySyncWorker deployment (replacement plan)",
       "authenticated screenshots + journey verification"
     ]
+  },
+  "runtimeDefectRound20261229": {
+    "recordedAt": "2026-12-29T05:30:00Z",
+    "verdict": "Runtime ReferenceError FIXED (4ec9cbb): grantCurrentSavedAt is now declared AND used in BOTH sync transactions with identical grant validation + grant-version conflict checks; regression test scans every runTransaction scope for declaration-before-use. Ownership confirmation resets whenever the selected candidate changes or the recovery dialog reopens (per-document confirmation). Permanent CI gate added (d3abc02): the deploy test job runs strict ESLint no-undef/no-unused-vars (scripts/eslint-undef.config.cjs) over the production gateways - the exact defect class is now a build-blocking failure. Legacy dead code removed; gate currently clean. Incident registered in bossmind_memory as fix_deployed_pending_verification. Four-button dashboard + recovery gateway routing + masked previews verified present in CURRENT source (review snapshot was stale).",
+    "files": [
+      "functions/resumeIngest.js",
+      "src/pages/AccountPage.tsx",
+      "functions/tests/syncQueue.test.js",
+      "functions/lib/sharedMemory.js",
+      "scripts/eslint-undef.config.cjs",
+      ".github/workflows/deploy-prod.yml"
+    ],
+    "tests": "346 functions tests pass; strict eslint gate exit 0; build pass",
+    "outstanding": [
+      "authenticated end-to-end recovery integration tests + screenshots (owner browser + deployed gateway)",
+      "24h/7-day autonomous verification (future work)",
+      "memorySyncWorker deployment (awaiting owner approval)"
+    ]
   }
 }
