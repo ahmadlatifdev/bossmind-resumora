@@ -3236,5 +3236,19 @@
       "24h/7-day autonomous verification (future work)",
       "memorySyncWorker deployment (awaiting owner approval)"
     ]
+  },
+  "deploymentAndNavRound20261229": {
+    "recordedAt": "2026-12-29T00:05:00Z",
+    "verdict": "Deployment investigation: the reviewer-flagged run 52410084873 was CANCELLED BY DESIGN (concurrency supersession) - a replacement existed (52411870860) but FAILED at the Test job on a STALE workflow assertion (frontendHooks still expected the removed allUsers-grant step). Fixed in e0e32b1: guard updated to the read-only invoker status + deployment-health steps. Head run 52412891443 now in progress (watcher armed) carrying ALL corrections. Current-source re-verification: grantCurrentSavedAt declared in BOTH transactions (4ec9cbb); ownership reset on candidate change/reopen (3 sites); four gold cards present. New this round: authenticated nav simplified to Home · Dashboard · Language · Log Out (Pricing/Reels/Studio only when signed out); service grid exactly 2x2 desktop / 1-col mobile via CSS; deployment_health/current START+RESULT records written by the workflow; master dashboard Deployments row now derives real status and flags interrupted/cancelled runs without recorded completion.",
+    "files": [
+      "src/components/SiteHeader.tsx",
+      "src/pages/AccountPage.tsx",
+      "src/pages/account.css",
+      ".github/workflows/deploy-prod.yml",
+      "functions/lib/masterDashboard.js",
+      "functions/tests/frontendHooks.test.js"
+    ],
+    "tests": "346 functions tests pass; build pass",
+    "deployRun": "52412891443 in progress"
   }
 }
