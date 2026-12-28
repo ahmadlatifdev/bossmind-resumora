@@ -3185,5 +3185,20 @@
       "memory worker replacement (plan awaiting owner approval)",
       "24h/7-day autonomous verification (future work)"
     ]
+  },
+  "consolidatedRound20261229": {
+    "recordedAt": "2026-12-29T04:00:00Z",
+    "verdict": "Consolidated corrections (6e5f546). CURRENT-SOURCE verification for items the review marked missing (stale snapshot): (a) exactly FOUR gold service cards in AccountPage (keys resume/job/career/account, verified count 4); (b) draft_recovery_grant routed in the parse dispatcher + handler + client; (c) VERSION_REQUIRED enforced in both sync endpoints; (d) recoverMaskedNote masks PII until ownership confirmation. NEW FIXES this round: edited cover letters render EXACTLY the approved text - auto greeting/signature no longer duplicate the approved text (only the server-generated path injects them); sanitize transliterates en-dash/euro/pound/yen. Memory worker replacement prepared in-repo (functions/lib/memorySyncWorker.js, pure logic + injected deps: outbox drain, receipts, heartbeat, backoff, dead-letter, circuit) with 5 isolated unit tests - NOT deployed, awaiting owner approval; the existing external worker is preserved. Tests: 345 pass; build pass. Not declaring customer-visible completion: authenticated screenshots and end-to-end journey verification remain owner-gated.",
+    "files": [
+      "functions/lib/resumePdf.js",
+      "functions/tests/resumeIntake.test.js",
+      "functions/lib/memorySyncWorker.js",
+      "functions/tests/memorySyncWorker.test.js"
+    ],
+    "tests": "345 functions tests pass; build pass",
+    "pendingOwnerApproval": [
+      "memorySyncWorker deployment (replacement plan)",
+      "authenticated screenshots + journey verification"
+    ]
   }
 }
