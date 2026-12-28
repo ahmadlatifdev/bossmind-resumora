@@ -671,16 +671,22 @@ test('normalizeDraftForHash produces stable, comparable objects', () => {
   assert.equal(intake.hashString(JSON.stringify(a)), intake.hashString(JSON.stringify(b)));
 });
 
-test('parse persistence is transactional with requestId dedup + content hash', () => {
+test('parse persistence uses the shared production transaction (dedup + stale + hash)', () => {
   const fs = require('node:fs');
   const path = require('node:path');
   const src = fs.readFileSync(path.join(__dirname, '..', 'resumeIngest.js'), 'utf8');
-  assert.ok(src.includes('db.runTransaction'), 'atomic persistence via Firestore transaction');
-  assert.ok(src.includes('lastEditRequestId'), 'requestId dedup stored');
-  assert.ok(src.includes('draftUnchanged(final.parsed'), 'unchanged submissions never charged');
+  assert.ok(
+    src.includes('runDraftEditTransaction'),
+    'handlers use the shared production transaction'
+  );
+  const txn = fs.readFileSync(path.join(__dirname, '..', 'lib', 'draftEditTxn.js'), 'utf8');
+  assert.ok(txn.includes('resolveEditDecision'), 'ordered decision inside the transaction');
+  assert.ok(txn.includes('recentEditRequestIds'), 'persistent dedup list');
+  assert.ok(txn.includes("'stale'"), 'atomic stale-version rejection');
+  assert.ok(txn.includes('lastEditContentHash'), 'content hash persisted');
   assert.ok(
     src.includes("'DB_UNAVAILABLE'"),
-    'DB read/write failures surface 503, never treated as new creation'
+    'DB failures surface 503, never treated as new creation'
   );
 });
 
@@ -920,6 +926,38 @@ test('customizeDraftForJd: real customization (summary swap + skill reorder, fac
   // Without a tailored summary the original is kept.
   const c2 = intake.customizeDraftForJd(draft, { matchedSkills: [] });
   assert.equal(c2.summary, 'Old summary.');
+});
+
+test('validateCustomization: persists EXACTLY the approved preview, rejects anything else', () => {
+  const draft = {
+    name: 'Jane Smith',
+    email: 'jane@example.com',
+    summary: 'Old summary.',
+    skills: ['Figma', 'SQL', 'Roadmapping'],
+    experience: ['2019 - Present  Globex'],
+  };
+  const approved = {
+    ...draft,
+    summary: 'Tailored summary.',
+    skills: ['SQL', 'Figma', 'Roadmapping'],
+  };
+  // Exact approved preview passes.
+  assert.deepEqual(intake.validateCustomization(draft, approved, 'Tailored summary.'), {
+    ok: true,
+  });
+  // Experience tampered → rejected.
+  const tamperedExp = { ...approved, experience: ['1990 - 1999  Fake Co'] };
+  assert.equal(intake.validateCustomization(draft, tamperedExp, 'Tailored summary.').ok, false);
+  // Skills must be a permutation (no new invented skills).
+  const addedSkill = { ...approved, skills: ['SQL', 'Figma', 'Roadmapping', 'Rocket Science'] };
+  const v1 = intake.validateCustomization(draft, addedSkill, 'Tailored summary.');
+  assert.equal(v1.ok, false);
+  assert.ok(v1.problems.includes('skills:not-a-permutation'));
+  // Summary must equal the approved preview text.
+  const otherSummary = { ...approved, summary: 'Something else.' };
+  const v2 = intake.validateCustomization(draft, otherSummary, 'Tailored summary.');
+  assert.equal(v2.ok, false);
+  assert.ok(v2.problems.includes('summary:not-the-approved-preview'));
 });
 
 test('glued single-line resume text still populates all four core sections', () => {

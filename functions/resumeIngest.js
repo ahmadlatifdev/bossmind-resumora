@@ -36,6 +36,7 @@ const {
   resolveEditDecision,
 } = require('./lib/editAllowance');
 const { planSummary, getPlanCapabilities } = require('./lib/resumePlans');
+const { runDraftEditTransaction } = require('./lib/draftEditTxn');
 const {
   buildResumePdf,
   buildResumeTwoPage,
@@ -515,78 +516,12 @@ exports.parseResumeUpload = onRequest(
 
     let txnResult;
     try {
-      txnResult = await db.runTransaction(async (txn) => {
-        const uSnap = await txn.get(userRef);
-        const dSnap = await txn.get(draftRef);
-        const uData = uSnap.data() || {};
-        const dData = dSnap.data() || {};
-        const freshEditsUsed = Number(uData.editsUsed || 0);
-        const freshAllowance = evaluateEditAllowance(planId, freshEditsUsed);
-
-        // Ordered decision: dedup → unchanged → gate → consume/save.
-        const decision = resolveEditDecision({
-          requestId,
-          lastRequestId: uData.lastEditRequestId,
-          unchanged: intake.draftUnchanged(final.parsed, dData.parsed),
-          hasDraft: dSnap.exists,
-          allowance: freshAllowance,
-        });
-
-        if (decision === 'dedupe') {
-          return {
-            kind: 'dedupe',
-            parsed: dData.parsed || final.parsed,
-            editsUsed: freshEditsUsed,
-          };
-        }
-
-        if (decision === 'unchanged') {
-          return {
-            kind: 'unchanged',
-            parsed: dData.parsed || final.parsed,
-            editsUsed: freshEditsUsed,
-          };
-        }
-
-        if (decision === 'gated') {
-          return { kind: 'gated', editsUsed: freshEditsUsed, limit: freshAllowance.limit };
-        }
-
-        const consumed = decision === 'consume';
-        const editsRemainingNow = Math.max(
-          0,
-          freshAllowance.limit - freshEditsUsed - (consumed ? 1 : 0)
-        );
-        const downloadsUsedNow = Number(uData.downloadsUsed || 0);
-        const planInfoNow = {
-          ...planSummary(planId, downloadsUsedNow),
-          editsRemaining: editsRemainingNow,
-          editConsumed: consumed,
-          initialCreation: !dSnap.exists,
-        };
-
-        txn.set(
-          userRef,
-          {
-            lastEditRequestId: requestId || null,
-            lastEditContentHash: newContentHash,
-            ...(consumed ? { editsUsed: freshEditsUsed + 1 } : {}),
-          },
-          { merge: true }
-        );
-        txn.set(draftRef, {
-          parsed: final.parsed,
-          review,
-          plan: planInfoNow,
-          missing: final.missing,
-          updatedAt: new Date().toISOString(),
-          contentHash: newContentHash,
-        });
-        return {
-          kind: 'saved',
-          consumed,
-          editsUsed: freshEditsUsed + (consumed ? 1 : 0),
-        };
+      txnResult = await runDraftEditTransaction(db, {
+        userRef,
+        draftRef,
+        requestId,
+        draft: final.parsed,
+        planId,
       });
     } catch (err) {
       console.error(
@@ -623,7 +558,7 @@ exports.parseResumeUpload = onRequest(
     const planInfo = {
       ...planSummary(planId, downloadsUsed),
       editsRemaining: Math.max(0, allowance.limit - finalEditsUsed),
-      editConsumed: txnResult.kind === 'saved' ? txnResult.consumed : false,
+      editConsumed: txnResult.kind === 'consume',
       initialCreation: !hasExistingDraft,
       unchanged: txnResult.kind === 'unchanged',
       dedupe: txnResult.kind === 'dedupe',
@@ -1012,6 +947,8 @@ exports.analyzeJobMatch = onRequest(
     const lang = ['en', 'fr', 'es'].includes(String(body.lang)) ? String(body.lang) : 'en';
 
     let draft = {};
+    let matchDraftVersion = 'v1';
+    let matchDraftError = null;
     try {
       const snap = await db
         .collection('users')
@@ -1019,9 +956,23 @@ exports.analyzeJobMatch = onRequest(
         .collection('resumeDrafts')
         .doc('latest')
         .get();
-      if (snap.exists) draft = (snap.data() || {}).parsed || {};
-    } catch {
-      /* fallback matching still works from the JD alone */
+      if (snap.exists) {
+        draft = (snap.data() || {}).parsed || {};
+        matchDraftVersion = String((snap.data() || {}).updatedAt || 'v1');
+      }
+    } catch (err) {
+      // Database read failure is explicit — never treated as "no resume".
+      matchDraftError = (err && err.code) || (err && err.message);
+      console.error('[analyzeJobMatch] draft read failed:', matchDraftError);
+    }
+    if (matchDraftError) {
+      sendError(
+        res,
+        503,
+        'DB_UNAVAILABLE',
+        'We could not read your saved resume right now. Please try again in a moment.'
+      );
+      return;
     }
     const draftText = JSON.stringify({
       summary: draft.summary || '',
@@ -1074,6 +1025,28 @@ exports.analyzeJobMatch = onRequest(
       missing: [],
     });
 
+    // Server-controlled approved preview: bound to this user + this exact draft
+    // version. Saving later trusts ONLY this stored copy, never client input.
+    const customizedPreview = intake.customizeDraftForJd(draft, result);
+    try {
+      await db
+        .collection('users')
+        .doc(String(decoded.uid))
+        .collection('resumeCustomizations')
+        .doc(matchDraftVersion)
+        .set({
+          customizedResume: customizedPreview,
+          tailoredSummary: String(result.tailoredSummary || ''),
+          jdHash: intake.hashString(jobDescription),
+          at: new Date().toISOString(),
+        });
+    } catch (err) {
+      console.warn(
+        '[analyzeJobMatch] preview store failed:',
+        (err && err.code) || (err && err.message)
+      );
+    }
+
     res.status(200).json({
       ok: true,
       code: 'OK',
@@ -1090,7 +1063,8 @@ exports.analyzeJobMatch = onRequest(
         alignmentScore: Math.max(0, Math.min(100, Number(result.alignmentScore) || 0)),
       },
       tailoredSummary: result.tailoredSummary || '',
-      customizedResume: intake.customizeDraftForJd(draft, result),
+      customizedResume: customizedPreview,
+      draftVersion: matchDraftVersion,
       transferableSkills: result.transferableSkills || [],
       customizationSuggestions: result.customizationSuggestions || [],
       achievementSuggestions: result.achievementSuggestions || [],
@@ -1296,16 +1270,16 @@ exports.customizeResume = onRequest(
     }
 
     const body = parseBody(req);
-    const jobDescription = String(body.jobDescription || '').trim();
     const requestId = String(body.requestId || '')
       .trim()
       .slice(0, 64);
-    if (jobDescription.length < 40) {
+    const clientDraftVersion = String(body.draftVersion || '').trim();
+    if (!clientDraftVersion) {
       sendError(
         res,
         400,
-        'JOB_DESCRIPTION_REQUIRED',
-        'Please paste the job description to customize against.'
+        'DRAFT_VERSION_REQUIRED',
+        'The draft version is required to save the tailored resume.'
       );
       return;
     }
@@ -1348,88 +1322,70 @@ exports.customizeResume = onRequest(
       return;
     }
 
-    // Compute the tailored draft (restructure only, never invent).
-    const lang = ['en', 'fr', 'es'].includes(String(body.lang))
-      ? String(body.lang)
-      : intake.detectLanguage(JSON.stringify(draft));
-    const draftText = JSON.stringify(draft);
-    let match = null;
+    // Server-controlled approved preview: stored by analyzeJobMatch, bound to
+    // the authenticated user + the exact draft version. The client-supplied
+    // values are NEVER trusted as proof of approval.
+    let customized = null;
+    let approvedSummary = '';
     try {
-      const answer = await askGemini(intake.buildJobPrompt(jobDescription, draftText, lang));
-      const json = extractJson(answer);
-      if (json && typeof json === 'object') {
-        const parsed = jobMatchSchema.parse(json);
-        if ((parsed.keywords || []).length > 0) match = parsed;
+      const previewSnap = await db
+        .collection('users')
+        .doc(String(decoded.uid))
+        .collection('resumeCustomizations')
+        .doc(clientDraftVersion)
+        .get();
+      if (previewSnap.exists) {
+        customized = (previewSnap.data() || {}).customizedResume || null;
+        approvedSummary = String((previewSnap.data() || {}).tailoredSummary || '').trim();
       }
     } catch (err) {
-      console.warn('[customizeResume] AI failed, deterministic:', err && err.message);
+      console.error(
+        '[customizeResume] preview read failed:',
+        (err && err.code) || (err && err.message)
+      );
+      sendError(
+        res,
+        503,
+        'DB_UNAVAILABLE',
+        'We could not verify your preview right now. Please try again.'
+      );
+      return;
     }
-    if (!match) match = intake.jobMatchFallback(jobDescription, draft);
-    const customized = intake.customizeDraftForJd(draft, match);
+    if (!customized) {
+      sendError(
+        res,
+        409,
+        'PREVIEW_NOT_FOUND',
+        'The approved preview is no longer available. Please re-run the job analysis.'
+      );
+      return;
+    }
 
-    // Atomic save with modification semantics (dedup -> unchanged -> gate -> consume).
-    const newContentHash = intake.hashString(
-      JSON.stringify(intake.normalizeDraftForHash(customized))
-    );
+    // Integrity: the stored preview must still match the current saved resume.
+    const validation = intake.validateCustomization(draft, customized, approvedSummary);
+    if (!validation.ok) {
+      sendError(
+        res,
+        409,
+        'PREVIEW_STALE',
+        'The resume changed since the preview was approved. Please re-run the job analysis.',
+        { problems: validation.problems }
+      );
+      return;
+    }
+
+    // Atomic save with modification semantics (dedup → unchanged → stale →
+    // gate → consume). The draft version is re-checked INSIDE the transaction.
     let txnResult;
     try {
-      txnResult = await db.runTransaction(async (txn) => {
-        const uSnap = await txn.get(userRef);
-        const dSnap = await txn.get(draftRef);
-        const uData = uSnap.data() || {};
-        const dData = dSnap.data() || {};
-        const freshEditsUsed = Number(uData.editsUsed || 0);
-        const freshAllowance = evaluateEditAllowance(planId, freshEditsUsed);
-        const decision = resolveEditDecision({
-          requestId,
-          lastRequestId: uData.lastEditRequestId,
-          recentRequestIds: uData.recentEditRequestIds,
-          unchanged: intake.draftUnchanged(customized, dData.parsed),
-          hasDraft: dSnap.exists,
-          allowance: freshAllowance,
-        });
-        if (decision === 'dedupe') {
-          return { kind: 'dedupe', parsed: dData.parsed || customized, editsUsed: freshEditsUsed };
-        }
-        if (decision === 'unchanged') {
-          return {
-            kind: 'unchanged',
-            parsed: dData.parsed || customized,
-            editsUsed: freshEditsUsed,
-          };
-        }
-        if (decision === 'gated') {
-          return { kind: 'gated', editsUsed: freshEditsUsed, limit: freshAllowance.limit };
-        }
-        const consumed = decision === 'consume';
-        txn.set(
-          userRef,
-          {
-            lastEditRequestId: requestId || null,
-            lastEditContentHash: newContentHash,
-            ...(requestId
-              ? {
-                  recentEditRequestIds: [
-                    ...new Set([
-                      ...(Array.isArray(uData.recentEditRequestIds)
-                        ? uData.recentEditRequestIds
-                        : []),
-                      requestId,
-                    ]),
-                  ].slice(-10),
-                }
-              : {}),
-            ...(consumed ? { editsUsed: freshEditsUsed + 1 } : {}),
-          },
-          { merge: true }
-        );
-        txn.set(draftRef, {
-          parsed: customized,
-          updatedAt: new Date().toISOString(),
-          contentHash: newContentHash,
-          customizedForJd: true,
-        });
-        return { kind: 'saved', consumed, editsUsed: freshEditsUsed + (consumed ? 1 : 0) };
+      txnResult = await runDraftEditTransaction(db, {
+        userRef,
+        draftRef,
+        requestId,
+        draft: customized,
+        planId,
+        expectedVersion: clientDraftVersion,
+        draftFields: { customizedForJd: true },
       });
     } catch (err) {
       console.error(
@@ -1441,6 +1397,17 @@ exports.customizeResume = onRequest(
         503,
         'DB_UNAVAILABLE',
         'We could not save your tailored resume right now. Please try again.'
+      );
+      return;
+    }
+
+    if (txnResult.kind === 'stale') {
+      sendError(
+        res,
+        409,
+        'DRAFT_CHANGED',
+        'Your resume changed since you previewed the tailoring. Please re-run the job analysis.',
+        { editsUsed: txnResult.editsUsed }
       );
       return;
     }
@@ -1458,7 +1425,7 @@ exports.customizeResume = onRequest(
 
     writeAudit(decoded.uid, {
       mime: 'application/json',
-      bytes: jobDescription.length,
+      bytes: JSON.stringify(customized).length,
       plan: planId,
       outcome: 'ok',
       code: 'CUSTOMIZE_OK',
@@ -1470,7 +1437,7 @@ exports.customizeResume = onRequest(
       ok: true,
       code: 'OK',
       parsed: txnResult.parsed,
-      editConsumed: txnResult.kind === 'saved' ? txnResult.consumed : false,
+      editConsumed: txnResult.kind === 'consume',
       unchanged: txnResult.kind === 'unchanged',
       dedupe: txnResult.kind === 'dedupe',
       plan: {

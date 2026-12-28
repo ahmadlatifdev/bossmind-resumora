@@ -149,6 +149,9 @@ export default function AccountPage() {
     jobTitle: '',
     company: '',
     jobDescription: '',
+    hiringManager: '',
+    additionalInfo: '',
+    language: '',
     targetRole: '',
   });
   const [luxBusy, setLuxBusy] = useState(false);
@@ -161,6 +164,7 @@ export default function AccountPage() {
   const [careerResult, setCareerResult] = useState<{ sections: any[] } | null>(null);
   const [careerError, setCareerError] = useState('');
   const [customizeBusy, setCustomizeBusy] = useState(false);
+  const applyRequestIdRef = useRef('');
   const isProOrBusiness = ['balanced', 'professional', 'advanced'].includes(planId);
   const isBusiness = ['professional', 'advanced'].includes(planId);
   const [toast, setToast] = useState(null);
@@ -365,13 +369,14 @@ export default function AccountPage() {
   async function onGenerateLuxury(
     asset: 'resume' | 'cover_letter' | 'career_guide',
     inputs: any,
-    label: string
+    label: string,
+    docLang: string = lang
   ) {
     if (!hasLuxuryPdfs || pdfBusy || luxBusy) return;
     if (asset === 'resume') setPdfBusy(true);
     else setLuxBusy(true);
     try {
-      const res = await fetchPersonalizedLuxury(asset, inputs);
+      const res = await fetchPersonalizedLuxury(asset, inputs, docLang);
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         setToast({ type: 'error', text: luxuryErrorText(data, res.status) });
@@ -422,6 +427,7 @@ export default function AccountPage() {
         return;
       }
       setJobResult(data);
+      applyRequestIdRef.current = ''; // a new preview is a new operation
     } catch (err) {
       setJobError(err instanceof Error ? err.message : t(lang, 'account.job.failed'));
     } finally {
@@ -469,7 +475,7 @@ export default function AccountPage() {
   }
 
   async function onApplyCustomization() {
-    if (customizeBusy || !jobDesc.trim()) return;
+    if (customizeBusy || !jobDesc.trim() || !jobResult || !jobResult.customizedResume) return;
     setCustomizeBusy(true);
     setJobError('');
     try {
@@ -479,8 +485,14 @@ export default function AccountPage() {
       } catch {
         token = '';
       }
-      const requestId =
-        typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}`;
+      // Same operation (this exact preview) reuses its request id across retries;
+      // a new analysis resets it (onAnalyzeJob) so a new preview = new operation.
+      if (!applyRequestIdRef.current) {
+        applyRequestIdRef.current =
+          typeof crypto !== 'undefined' && crypto.randomUUID
+            ? crypto.randomUUID()
+            : `${Date.now()}`;
+      }
       const res = await fetch('/api/resume/customize', {
         method: 'POST',
         headers: {
@@ -488,7 +500,11 @@ export default function AccountPage() {
           Accept: 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ jobDescription: jobDesc, requestId, lang }),
+        body: JSON.stringify({
+          draftVersion: jobResult.draftVersion || '',
+          requestId: applyRequestIdRef.current,
+          lang,
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -500,11 +516,16 @@ export default function AccountPage() {
               plan: String(data && data.plan ? data.plan : plan ? localize(plan.name, lang) : ''),
             })
           );
+        } else if (code === 'DRAFT_CHANGED') {
+          setJobError(t(lang, 'account.job.draftChanged'));
+        } else if (code === 'INVALID_CUSTOMIZATION') {
+          setJobError(t(lang, 'account.job.previewMismatch'));
         } else if (code === 'PRO_PLAN_REQUIRED') setJobError(t(lang, 'account.job.restricted'));
         else if (code === 'AUTH_REQUIRED') setJobError(t(lang, 'account.sessionExpired'));
         else setJobError((data && data.error) || t(lang, 'account.job.applyError'));
         return;
       }
+      applyRequestIdRef.current = ''; // operation completed; next apply is a new operation
       setToast({ type: 'success', text: t(lang, 'account.job.applied') });
     } catch (err) {
       setJobError(err instanceof Error ? err.message : t(lang, 'account.job.applyError'));
@@ -537,13 +558,16 @@ export default function AccountPage() {
             jobTitle: luxForm.jobTitle,
             company: luxForm.company,
             jobDescription: luxForm.jobDescription,
+            hiringManager: luxForm.hiringManager,
+            additionalInfo: luxForm.additionalInfo,
           }
         : { targetRole: luxForm.targetRole || luxForm.jobTitle };
+    const docLang = luxForm.language || lang;
     const label =
       asset === 'cover_letter'
         ? t(lang, `account.luxuryAsset.coverLetterGuide`)
         : t(lang, `account.luxuryAsset.careerGuide`);
-    void onGenerateLuxury(asset, inputs, label);
+    void onGenerateLuxury(asset, inputs, label, docLang);
   }
 
   async function downloadLuxuryPdf(fileName, label) {
@@ -1113,6 +1137,32 @@ export default function AccountPage() {
                     value={luxForm.jobDescription}
                     onChange={(e) => setLuxForm({ ...luxForm, jobDescription: e.target.value })}
                   />
+                </label>
+                <label className="account-field">
+                  {t(lang, 'account.luxury.hiringManager')}
+                  <input
+                    value={luxForm.hiringManager}
+                    onChange={(e) => setLuxForm({ ...luxForm, hiringManager: e.target.value })}
+                  />
+                </label>
+                <label className="account-field">
+                  {t(lang, 'account.luxury.additionalInfo')}
+                  <textarea
+                    rows={2}
+                    value={luxForm.additionalInfo}
+                    onChange={(e) => setLuxForm({ ...luxForm, additionalInfo: e.target.value })}
+                  />
+                </label>
+                <label className="account-field">
+                  {t(lang, 'account.luxury.language')}
+                  <select
+                    value={luxForm.language || lang}
+                    onChange={(e) => setLuxForm({ ...luxForm, language: e.target.value })}
+                  >
+                    <option value="en">{t(lang, 'lang.en')}</option>
+                    <option value="fr">{t(lang, 'lang.fr')}</option>
+                    <option value="es">{t(lang, 'lang.es')}</option>
+                  </select>
                 </label>
               </>
             ) : (

@@ -1037,6 +1037,45 @@ function customizeDraftForJd(draft, match) {
   };
 }
 
+/**
+ * Validate that a submitted customized resume is EXACTLY what was previewed:
+ * - verbatim fields (contact/experience/education/…) must equal the saved draft
+ * - skills must be a permutation of the saved skills (reorder only)
+ * - summary must equal the approved tailored summary text sent by the client
+ * Returns { ok } or { ok:false, problems: [...] } — never regenerates content.
+ */
+function validateCustomization(draft, submitted, approvedSummary) {
+  const base = draft && typeof draft === 'object' ? draft : {};
+  const sub = submitted && typeof submitted === 'object' ? submitted : {};
+  const list = (v) => (Array.isArray(v) ? v : []).map((x) => String(x).trim()).filter(Boolean);
+  const problems = [];
+  // Scalars compared exactly.
+  for (const k of ['name', 'email', 'phone', 'location']) {
+    if (String(base[k] || '').trim() !== String(sub[k] || '').trim())
+      problems.push(`modified:${k}`);
+  }
+  // Arrays compared element-for-element (order preserved, facts protected).
+  for (const k of [
+    'experience',
+    'education',
+    'certifications',
+    'languages',
+    'projects',
+    'awards',
+    'links',
+  ]) {
+    if (JSON.stringify(list(base[k])) !== JSON.stringify(list(sub[k])))
+      problems.push(`modified:${k}`);
+  }
+  const baseSkills = list(base.skills).slice().sort().join('|').toLowerCase();
+  const subSkills = list(sub.skills).slice().sort().join('|').toLowerCase();
+  if (baseSkills !== subSkills) problems.push('skills:not-a-permutation');
+  if (String((sub && sub.summary) || '').trim() !== String(approvedSummary || '').trim()) {
+    problems.push('summary:not-the-approved-preview');
+  }
+  return problems.length ? { ok: false, problems } : { ok: true };
+}
+
 /** Gemini prompt for career services (structure only, never invent). */
 function buildCareerPrompt(action, draftText, inputs, lang) {
   return (
@@ -1204,4 +1243,5 @@ module.exports = {
   analyzeResumeNotes,
   achievementSuggestions,
   customizeDraftForJd,
+  validateCustomization,
 };

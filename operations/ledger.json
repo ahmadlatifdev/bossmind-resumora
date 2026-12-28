@@ -2738,5 +2738,43 @@
       "Firebase emulator (local CLI credentials)",
       "customer-facing screenshots (browser session)"
     ]
+  },
+  "acceptanceCorrectionsRound2_20261228": {
+    "recordedAt": "2026-12-28T03:00:00Z",
+    "verdict": "Round-2 corrections on feat/acceptance-fixes (commit 56b2635, NOT yet merged - current deploy 52188653794 in progress, no duplicate deploys). (1) customizeResume persists the EXACT approved preview: no regeneration/AI on save; server validates verbatim fields + skill permutation + approved summary; draft-version check 409 DRAFT_CHANGED; dedup/unchanged/gate semantics. (2) Client sends the previewed customizedResume + tailoredSummary + draftVersion with a stable per-preview request id (reused on retries, reset on new analysis). (3) Independent entitlementMatrix test (every matrix cell for Basic/Pro/Business/Enterprise). (4) Firebase emulator verified WORKING (firestore on port 8089, demo project): emulator-editcredits.spec.js 6/6 PASS (creation free, modification consumes, dup/unchanged/delayed-dedup, exhausted gating, recent-ids persistence). (5) Unit suite 300 pass; build pass. (6) No production secrets/customer accounts touched; synthetic demo data only.",
+    "branch": "feat/acceptance-fixes",
+    "commit": "56b2635",
+    "tests": {
+      "unit": "300 pass, 0 fail",
+      "emulator": "6/6 pass (firestore, demo project, port 8089)",
+      "build": "pass"
+    },
+    "deployGate": "52188653794 in progress - merge deferred until it completes"
+  },
+  "fourDefectsAndButtonActivation20261228": {
+    "recordedAt": "2026-12-28T04:00:00Z",
+    "verdict": "All four confirmed defects fixed + the four dashboard buttons activated, on feat/acceptance-fixes. FIX1: matchDraftVersion now initialized and read from Firestore (analyzeJobMatch); DB read failures return 503 explicitly. FIX2: both parse and customize use the SHARED production transaction (functions/lib/draftEditTxn.js) with persistent recentEditRequestIds (bounded 10) - atomic, consistent. FIX3: customize requires draftVersion (400 if missing); the version is re-checked INSIDE the transaction (stale -> 409 DRAFT_CHANGED, zero credits, never overwrites a newer resume); legitimate duplicate retries are checked BEFORE the stale/gate checks. FIX4: approved preview is SERVER-CONTROLLED (stored by analyzeJobMatch at users/{uid}/resumeCustomizations/{draftVersion}); customize loads ONLY that stored copy, validates scalars/arrays/skill-permutation/summary exactly, and persists it verbatim - client-submitted content is never trusted as proof of approval; no regeneration, no AI on save. Buttons: renamed Generate My Professional Resume / Generate My Cover Letter / Generate My Career Action Plan (EN/FR/ES); My Professional Documents section retitled; account.docs.lead replaced with the requested workspace text; cover-letter form extended (hiring manager, additional info, preferred document language) and the PDF writer uses them (greeting + extra paragraph + interview invitation close); language now flows through fetchPersonalizedLuxury to the server. Tests: 300 unit pass, 0 fail; emulator integration 12/12 PASS (real production transaction, incl. concurrent duplicates, delayed retries, stale version, bounded ids); build pass. Scheduled merge automation paused; merge + single deploy executed after verification.",
+    "branch": "feat/acceptance-fixes",
+    "fixes": {
+      "fix1_undefinedDraftVersion": "PASS (initialized + Firestore read + 503 on DB failure)",
+      "fix2_persistentDedup": "PASS (shared txn, recentEditRequestIds in both handlers)",
+      "fix3_atomicVersion": "PASS (required version, in-txn stale check, dedup first, no credits on stale)",
+      "fix4_serverApprovedPreview": "PASS (server-stored preview bound to user+version; verbatim persist; no AI on save)"
+    },
+    "tests": {
+      "unit": "300 pass, 0 fail",
+      "emulator": "12/12 pass (real draftEditTxn)",
+      "build": "pass"
+    },
+    "buttons": [
+      "Generate My Professional Resume",
+      "Generate My Cover Letter",
+      "Generate My Career Action Plan",
+      "Resume Studio"
+    ],
+    "pendingLiveVerify": [
+      "6 endpoints after deploy",
+      "authenticated 4-button click-through (owner browser)"
+    ]
   }
 }
