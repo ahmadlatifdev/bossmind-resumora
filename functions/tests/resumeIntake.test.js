@@ -636,6 +636,43 @@ test('buildCoverLetter: customer-edited text is used verbatim (never invented)',
   assert.ok(text.includes('My edited introduction sentence.'));
 });
 
+test('buildCoverLetter: edited text never duplicates greeting or signature', () => {
+  const { buildCoverLetter } = require('../lib/resumePdf');
+  const pdf = buildCoverLetter(
+    LUX_DRAFT,
+    {
+      jobTitle: 'PM',
+      coverText:
+        'Dear Acme Hiring Team,\n\nI am writing to apply for the PM role.\n\nSincerely,\nJane Smith',
+    },
+    'en'
+  );
+  const text = pdf.toString('latin1');
+  const runs = [...text.matchAll(/\(([^)]*)\)\s*Tj/g)].map((m) => m[1]);
+  const flat = runs.join(' ');
+  const count = (needle) => flat.split(needle).length - 1;
+  assert.equal(count('Dear Acme Hiring Team,'), 1, 'greeting appears exactly once');
+  assert.equal(count('Sincerely,'), 1, 'signature line appears exactly once');
+  // Letterhead name + the customer's own signature in the approved text.
+  assert.equal(count('Jane Smith'), 2, 'no THIRD auto-signature is injected');
+  assert.equal(count('Dear Hiring Manager,'), 0, 'no auto greeting is injected');
+});
+
+test('buildCoverLetter: multilingual punctuation preserved without mangling', () => {
+  const { buildCoverLetter } = require('../lib/resumePdf');
+  const pdf = buildCoverLetter(
+    LUX_DRAFT,
+    { jobTitle: 'PM', coverText: 'Chère équipe – merci…\n\nUn budget de 100 € et 50 £.' },
+    'fr'
+  );
+  const text = pdf.toString('latin1');
+  const runs = [...text.matchAll(/\(([^)]*)\)\s*Tj/g)].map((m) => m[1]);
+  const flat = runs.join(' ');
+  assert.ok(flat.includes('Chère équipe - merci...'), 'en dash + ellipsis converted cleanly');
+  assert.ok(flat.includes('100 EUR'), 'euro sign transliterated');
+  assert.ok(flat.includes('50 GBP'), 'pound sign transliterated');
+});
+
 test('buildCoverLetter: overflowing approved text paginates — nothing discarded, no mangled punctuation', () => {
   const { buildCoverLetter, countPdfPages } = require('../lib/resumePdf');
   const filler =

@@ -68,11 +68,15 @@ function sanitize(s) {
     String(s == null ? '' : s)
       .replace(/\r\n?/g, '\n')
       .replace(/\u2014/g, '--')
+      .replace(/\u2013/g, '-')
       .replace(/\u2019|\u2018/g, "'")
       .replace(/\u201C|\u201D/g, '"')
       .replace(/\u2022/g, '-')
       .replace(/\u2026/g, '...')
       .replace(/\u00A0/g, ' ')
+      .replace(/\u20AC/g, 'EUR')
+      .replace(/\u00A3/g, 'GBP')
+      .replace(/\u00A5/g, 'JPY')
       // Clamp to Latin-1 printable, but PRESERVE paragraph breaks (\n) — they
       // were being replaced with '?' and corrupting the PDF text.
       .replace(/[^\x20-\xFF\n]/g, '?')
@@ -434,18 +438,22 @@ function buildCoverLetter(draft, inputs, lang) {
     .map((x) => sanitize(x).trim())
     .filter(Boolean);
   if (contact.length) blocks.push({ text: contact.join(' | '), size: 10, gap: 14 });
-  blocks.push({ text: greeting, size: 11, gap: 10 });
   // Customer-edited text: when the client approved and edited the preview,
-  // their exact wording is used for the body (never invented content).
+  // their EXACT wording is rendered verbatim — including its own greeting,
+  // paragraphs and signature. The auto greeting/signature are therefore
+  // skipped to prevent duplicates (never invented content).
   const editedText = sanitize(inputs.coverText || '').trim();
-  const finalBody = editedText
-    ? editedText
-        .split(/\n{1,2}/)
-        .map((l) => l.trim())
-        .filter(Boolean)
-    : body;
-  for (const para of finalBody) blocks.push({ text: para, size: 10.5, gap: 8 });
-  blocks.push({ text: name, size: 11, gap: 0 });
+  if (editedText) {
+    const finalBody = editedText
+      .split(/\n{1,2}/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    for (const para of finalBody) blocks.push({ text: para, size: 10.5, gap: 8 });
+  } else {
+    blocks.push({ text: greeting, size: 11, gap: 10 });
+    for (const para of body) blocks.push({ text: para, size: 10.5, gap: 8 });
+    blocks.push({ text: name, size: 11, gap: 0 });
+  }
 
   let rendered = renderAll(blocks);
   const pages = paginate(rendered);
