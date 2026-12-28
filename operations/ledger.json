@@ -3078,5 +3078,27 @@
       "entitlement gate active Pro 2/2 edits"
     ],
     "ownerAction": "Enable Allow unauthenticated invocations on Cloud Run services getresumedraft and listpaymenthistory (us-central1, resumora-live). No other change required."
+  },
+  "resumeRecoveryCompletion20261228": {
+    "recordedAt": "2026-12-28T22:30:00Z",
+    "verdict": "Review defects from e4724df/17da638 corrected. (1) Storage inconsistency FIXED: canonical resumeDrafts/latest shape {parsed, updatedAt, contentHash} unified across the edit transaction and the sync endpoint; legacy flat docs normalized on read in GET, PDF fallback and versions. (2) Silent sync failures FIXED: client retries with backoff, persists an offline queue (resumora_sync_queue_v1), flushes on next visit, shows visible synced/syncing/queued/conflict status, and self-reports failures to shared error memory via new POST /api/self-report. (3) Sync cannot bypass edit-credit enforcement: sync only writes resumeDrafts (never touches editsUsed); edit consumption remains solely in the server transaction. (4) Recovery completeness: scans localStorage + sessionStorage + IndexedDB (databases + object stores) + server versions; every candidate shows a readable preview and requires explicit confirmation before restore. (5) SYNC_CONFLICT (409) when the server has a newer save the client did not know about. Tests 326 pass; build pass. NOT DECLARED COMPLETE: the original resume was not located server-side (it existed only in browser storage); final authenticated button journey + screenshots remain blocked by (a) the two Cloud Run allow-unauthenticated toggles (org policy - owner action) and (b) owner browser session.",
+    "files": [
+      "functions/resumeIngest.js",
+      "functions/billingEndpoints.js",
+      "firebase.json",
+      "functions/tests/entitlementGate.test.js",
+      "src/lib/resumeApi.js",
+      "src/pages/StudioPage.tsx",
+      "src/pages/AccountPage.tsx",
+      "locales/en.json",
+      "locales/fr.json",
+      "locales/es.json"
+    ],
+    "tests": "326 functions tests pass; build pass",
+    "remainingBlockers": [
+      "owner Cloud Run toggles getresumedraft + listpaymenthistory",
+      "owner browser session for authenticated screenshots",
+      "original browser profile (kept intact, recovery runs in-browser)"
+    ]
   }
 }
