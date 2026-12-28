@@ -86,6 +86,13 @@ type Dashboard = {
   feed?: FeedItem[];
   criticalAlertCount?: number;
   pendingHealApprovals?: number;
+  automation?: Array<{
+    system: string;
+    code: string;
+    label: string;
+    detail?: string;
+    evidenceAt?: string | null;
+  }>;
   harness?: {
     averageHealth?: number | null;
     projects?: MasterProject[];
@@ -799,6 +806,45 @@ export default function MasterAdminPage() {
       </section>
 
       <AdminHarnessPanel password={password} lang={lang} />
+
+      {data?.automation && data.automation.length ? (
+        <section className="admin-master__card">
+          <h3>{t(lang, 'master.automationTitle')}</h3>
+          <ul
+            className="admin-automation-list"
+            style={{ listStyle: 'none', padding: 0, margin: '10px 0 0' }}
+          >
+            {data.automation.map((sys) => (
+              <li
+                key={sys.system}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '8px 4px',
+                  borderBottom: '1px solid rgba(201,162,39,0.25)',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <span aria-hidden="true" style={{ fontSize: 18 }}>
+                  {sys.label}
+                </span>
+                <strong>{sys.system}</strong>
+                <span className="muted" style={{ flex: 1 }}>
+                  {sys.detail || ''}
+                </span>
+                <span className="muted small">
+                  {sys.evidenceAt
+                    ? tFormat(lang, 'master.automationEvidence', {
+                        time: new Date(sys.evidenceAt).toLocaleTimeString(),
+                      })
+                    : t(lang, 'master.automationNoEvidence')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <section className="admin-grid" aria-label={t(lang, 'master.projectsAria')}>
         {(data?.projects || []).map((p) => (

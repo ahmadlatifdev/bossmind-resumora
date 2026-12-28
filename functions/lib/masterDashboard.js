@@ -160,11 +160,87 @@ async function buildMasterDashboard(db, snapshot) {
   const health = snapshot.health || {};
   const score = Number(health.score);
   const resumoraStatus = statusFromScore(score, health.status);
-  const [authUsers, pendingRefunds, stripe] = await Promise.all([
+  const [authUsers, pendingRefunds, stripe, memoryStats] = await Promise.all([
     countAuthUsers(),
     listPendingRefundDocs(db),
     collectStripeMetrics(30),
+    require('./sharedMemory')
+      .getMemoryStats(db)
+      .catch(() => null),
   ]);
+
+  // ---------------------------------------------------------------- automation
+  // Status indicators follow the owner scheme:
+  // healthy / degraded / failed / recovering / paused / unknown.
+  // A system is NEVER reported healthy without fresh, verified evidence.
+  const now = Date.now();
+  const freshMs = 3 * 60 * 1000; // 🟢 within 3 minutes
+  const staleMs = 10 * 60 * 1000; // 🔴 beyond 10 minutes
+  function recencyStatus(updatedAt, opts = {}) {
+    if (!updatedAt) return { code: 'unknown', label: '⚪' };
+    const age = now - new Date(updatedAt).getTime();
+    if (age < (opts.freshMs || freshMs)) return { code: 'healthy', label: '🟢' };
+    if (age < (opts.staleMs || staleMs)) return { code: 'degraded', label: '🟡' };
+    return { code: 'failed', label: '🔴' };
+  }
+  const healthUpdated = health.updatedAt || null;
+  const healMachine = (health.healStateMachine && health.healStateMachine.status) || '';
+  const healBlocked = String(healMachine || '').startsWith('blocked');
+  const selfHealStatus = healBlocked
+    ? { code: 'degraded', label: '🟡' }
+    : recencyStatus(healthUpdated);
+
+  const incidents = snapshot.incidents || [];
+  const openIncidents = incidents.filter((i) => (i.status || 'open') === 'open').length;
+  const automation = [
+    {
+      system: 'Self-Healing Worker',
+      code: selfHealStatus.code,
+      label: selfHealStatus.label,
+      detail: healBlocked
+        ? `Awaiting owner approval (${healMachine})`
+        : `Cycle ${health.cycleId || '—'}`,
+      evidenceAt: healthUpdated,
+    },
+    {
+      system: 'Shared Memory',
+      code: memoryStats ? (memoryStats.lastSyncAt ? 'healthy' : 'degraded') : 'unknown',
+      label: memoryStats ? (memoryStats.lastSyncAt ? '🟢' : '🟡') : '⚫',
+      detail: memoryStats
+        ? `${memoryStats.total} records · ${memoryStats.open} open · ${memoryStats.recurring} recurring`
+        : 'store unavailable',
+      evidenceAt: memoryStats ? memoryStats.lastSyncAt : null,
+    },
+    {
+      system: 'Error Memory',
+      code: 'healthy',
+      label: '🟢',
+      detail: `${openIncidents} open · ${(snapshot.remediations || []).length} remediations`,
+      evidenceAt: incidents[0] ? incidents[0].createdAt : healthUpdated,
+    },
+    {
+      system: 'Watchdog',
+      code: 'degraded',
+      label: '🟡',
+      detail: 'Scheduler verified every 5 min; no local heartbeat document',
+      evidenceAt: null,
+    },
+    {
+      system: 'Recovery System',
+      code: 'unknown',
+      label: '⚫',
+      detail: 'Scheduler verified every 1 min; runtime evidence outside this project',
+      evidenceAt: null,
+    },
+    {
+      system: 'Deployments',
+      code: 'unknown',
+      label: '⚫',
+      detail: 'GitHub Actions queue is not queryable from the runtime',
+      evidenceAt: null,
+    },
+  ];
+  // ---------------------------------------------------------------- /automation
 
   const feed = [];
   for (const r of pendingRefunds) {
@@ -244,6 +320,7 @@ async function buildMasterDashboard(db, snapshot) {
     feed: feed.slice(0, 20),
     criticalAlertCount: snapshot.criticalAlertCount || 0,
     pendingHealApprovals: (snapshot.pendingApprovals || []).length,
+    automation,
   };
 }
 

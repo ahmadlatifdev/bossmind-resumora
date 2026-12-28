@@ -792,5 +792,8 @@
   "account.recoverConfirm": "Restaurar",
   "account.recoverDone": "Su CV fue restaurado y sincronizado. Abra « Ver mi CV » para verlo.",
   "account.recoverFail": "No se pudo completar la restauración. Inténtelo de nuevo.",
-  "viewer.techError": "Su CV no se pudo cargar en este momento. Compruebe su conexión, asegúrese de haber iniciado sesión e inténtelo de nuevo. Si persiste, use « Recuperar mi CV » o contacte soporte."
+  "viewer.techError": "Su CV no se pudo cargar en este momento. Compruebe su conexión, asegúrese de haber iniciado sesión e inténtelo de nuevo. Si persiste, use « Recuperar mi CV » o contacte soporte.",
+  "master.automationTitle": "Automatización BossMind",
+  "master.automationEvidence": "Evidencia {time}",
+  "master.automationNoEvidence": "verificación no disponible"
 }

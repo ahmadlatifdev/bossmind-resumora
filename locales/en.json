@@ -939,5 +939,8 @@
   "account.recoverConfirm": "Restore",
   "account.recoverDone": "Your resume was restored and synchronized. Open View My Resume to see it.",
   "account.recoverFail": "The restore could not be completed. Please try again.",
-  "viewer.techError": "Your resume could not be loaded right now. Please check your connection, make sure you are signed in, and try again. If it still fails, use Recover My Resume or contact support."
+  "viewer.techError": "Your resume could not be loaded right now. Please check your connection, make sure you are signed in, and try again. If it still fails, use Recover My Resume or contact support.",
+  "master.automationTitle": "BossMind Automation",
+  "master.automationEvidence": "Evidence {time}",
+  "master.automationNoEvidence": "verification unavailable"
 }
