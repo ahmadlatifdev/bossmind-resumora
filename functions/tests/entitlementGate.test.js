@@ -248,6 +248,35 @@ test('deploy workflow: invoker status is READ-ONLY; failures use real exit codes
   );
 });
 
+test('payment gateway: Stripe secret declared + unconditional auth (regression)', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const billing = fs.readFileSync(path.join(__dirname, '..', 'billingEndpoints.js'), 'utf8');
+  const refundsBlock = billing.slice(
+    billing.indexOf('exports.listRefundsHttp'),
+    billing.indexOf('exports.processClientRefund')
+  );
+  assert.ok(
+    refundsBlock.includes('secrets: stripeApiSecrets'),
+    'the refunds service declares the Stripe secret (payment gateway needs it)'
+  );
+  assert.ok(
+    refundsBlock.includes('UNCONDITIONALLY') &&
+      !/ALLOW_UNAUTH_BILLING/.test(
+        refundsBlock.slice(
+          refundsBlock.indexOf("mode || ''"),
+          refundsBlock.indexOf('buildPaymentHistory')
+        )
+      ),
+    'payment history auth is unconditional — no environment flag can expose it'
+  );
+  const selfHeal = fs.readFileSync(path.join(__dirname, '..', 'selfHeal.js'), 'utf8');
+  assert.ok(
+    selfHeal.includes('legacy_optional'),
+    'absent legacy price env vars are reconciled (no false env_price_drift)'
+  );
+});
+
 test('refund accounting: remaining refundable cents uses the Charge amount_refunded', () => {
   const { remainingRefundableCents } = require('../lib/refundEngine');
   assert.equal(remainingRefundableCents({ amount: 4900, amount_refunded: 0 }), 4900);

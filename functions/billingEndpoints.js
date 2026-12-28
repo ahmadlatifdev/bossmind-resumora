@@ -421,7 +421,15 @@ function registerBillingEndpoints(exports) {
   );
 
   exports.listRefundsHttp = onRequest(
-    { region: 'us-central1', cors: false, timeoutSeconds: 20, memory: '256MiB' },
+    {
+      region: 'us-central1',
+      cors: false,
+      timeoutSeconds: 20,
+      memory: '256MiB',
+      // The mode=payments gateway reads Stripe charges for the authenticated
+      // user — the function MUST declare the Stripe secret to receive it.
+      secrets: stripeApiSecrets,
+    },
     async (req, res) => {
       cors(res, req);
       if (req.method === 'OPTIONS') return res.status(204).send('');
@@ -429,9 +437,9 @@ function registerBillingEndpoints(exports) {
 
       try {
         const decoded = await verifyFirebaseUser(req);
-        if (!decoded && process.env.ALLOW_UNAUTH_BILLING !== 'true') {
-          return res.status(401).json({ error: 'Authentication required' });
-        }
+        // Payment history is authenticated UNCONDITIONALLY — never exposed by
+        // any environment flag.
+        if (!decoded) return res.status(401).json({ error: 'Authentication required' });
         // SECURE GATEWAY: this service is publicly invocable and auth-gated.
         // mode=payments serves the payment-history read through it so the
         // newer private listPaymentHistory service is not required by clients.

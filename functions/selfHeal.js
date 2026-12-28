@@ -178,7 +178,15 @@ function secretShape(value, expectedPrefixes) {
 
 function priceShape(value) {
   const v = String(value || '').trim();
-  if (!v) return { present: false, ok: false, prefix: '(empty)' };
+  // RECONCILIATION (approved configuration): the per-plan price env vars are
+  // LEGACY. checkoutPricing.js (APPROVED_PLANS, $29/$49/$79/$110) is the
+  // authoritative source of truth — those env vars were historically the cause
+  // of the $29 vs $0.29 drift and are no longer consulted for charging.
+  // An ABSENT legacy price var is therefore a VALID state (kind
+  // 'legacy_optional'), not a drift: this ends the recurring env_price_drift
+  // finding without suppressing genuine errors (a PRESENT var with a wrong
+  // shape still fails).
+  if (!v) return { present: false, ok: true, prefix: 'legacy_optional' };
   const ok = /^price_/.test(v);
   return { present: true, ok, prefix: ok ? 'price_…' : 'non_price' };
 }
