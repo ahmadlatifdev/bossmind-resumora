@@ -56,6 +56,18 @@ jobs:
       - name: Frontend hook-import guard (undefined-hook crash prevention)
         run: node --test functions/tests/frontendHooks.test.js
 
+      - name: Strict no-undef gate on production gateways
+        run: |
+          npx eslint -c scripts/eslint-undef.config.cjs \
+            functions/resumeIngest.js \
+            functions/billingEndpoints.js \
+            functions/lib/refundEngine.js \
+            functions/lib/serviceDelivery.js \
+            functions/lib/sharedMemory.js \
+            functions/lib/memorySyncWorker.js \
+            functions/lib/draftEditTxn.js \
+            functions/lib/entitlementGate.js
+
   build-and-deploy:
     name: Build + Deploy (Hosting + Functions)
     needs: test

@@ -29,11 +29,7 @@ const { rateLimit } = require('./lib/rateLimit');
 const { initializeApp, getApps } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
-const {
-  evaluateEditAllowance,
-  editConsumption,
-  resolveEditDecision,
-} = require('./lib/editAllowance');
+const { evaluateEditAllowance, editConsumption } = require('./lib/editAllowance');
 const { planSummary, getPlanCapabilities } = require('./lib/resumePlans');
 const { runDraftEditTransaction } = require('./lib/draftEditTxn');
 const { resolveActiveEntitlement } = require('./lib/entitlementGate');
@@ -541,10 +537,6 @@ exports.parseResumeUpload = onRequest(
     // - Duplicate requestIds (retries / concurrent duplicates) never double-consume.
     // - Persistence and the counter update are atomic; failed requests never reach
     //   this point, so credits are never consumed for failures.
-    const newContentHash = intake.hashString(
-      JSON.stringify(intake.normalizeDraftForHash(final.parsed))
-    );
-
     let txnResult;
     try {
       txnResult = await runDraftEditTransaction(db, {
@@ -1549,7 +1541,6 @@ exports.generateLuxuryPdf = onRequest(
 
     // Load the client's real saved draft (structured JSON only, never the raw file).
     let draft = {};
-    let draftVersion = 'v1';
     try {
       const snap = await db
         .collection('users')
@@ -1559,7 +1550,6 @@ exports.generateLuxuryPdf = onRequest(
         .get();
       if (snap.exists) {
         draft = (snap.data() || {}).parsed || {};
-        draftVersion = String((snap.data() || {}).updatedAt || 'v1');
       }
     } catch {
       /* draft optional for cover letter */
@@ -2138,12 +2128,10 @@ exports.customizeResume = onRequest(
       .doc('latest');
 
     let draft = {};
-    let draftVersion = 'v1';
     try {
       const snap = await draftRef.get();
       if (snap.exists) {
         draft = (snap.data() || {}).parsed || {};
-        draftVersion = String((snap.data() || {}).updatedAt || 'v1');
       }
     } catch (err) {
       console.error(

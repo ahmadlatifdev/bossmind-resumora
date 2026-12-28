@@ -27,12 +27,6 @@ function hashContent(content) {
     .slice(0, 24);
 }
 
-function getDb() {
-  // eslint-disable-next-line global-require
-  const { getFirestore } = require('firebase-admin/firestore');
-  return getFirestore();
-}
-
 /** Read the most recent memory records for a project (or all). */
 async function consultMemory(db, { project = 'resumora', kinds = null, limit = 10 } = {}) {
   let q = db
