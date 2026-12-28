@@ -2910,5 +2910,17 @@
       "live Stripe test-mode E2E (owner Stripe test keys)",
       "owner-browser 54-feature E2E"
     ]
+  },
+  "refundScopeFalsePositiveCheck20261228": {
+    "recordedAt": "2026-12-28T09:00:00Z",
+    "verdict": "Both claimed defects from the 80517dd review are FALSE POSITIVES, verified with evidence. (1) charge_id uses chargeId, which IS in scope: destructured at line 418 from purchase (const { paymentIntentId, remainingCents, chargedAt, chargeId } = purchase) directly after const purchase = await resolveRefundablePurchase(...) at line 414, inside the SAME async handler try-block as the saveRefundRecord call. (2) customer_id uses stripeCustomerId, which IS in scope: declared at line 413 (const stripeCustomerId = String(userData.stripeCustomerId || empty).trim()) in the same handler try-block as the saveRefundRecord call. Evidence: (a) node --check clean; (b) strict ESLint no-undef + no-use-before-define on the file: 0 errors; (c) runtime require loads OK; (d) NEW permanent regression test in emulator-refund.spec.js asserts declaration-before-use ordering inside the processClientRefund handler block (purchase + stripeCustomerId + chargeId destructure all before saveRefundRecord). Tests: emulator refund spec now 10/10; unit 313 pass. No runtime behavior changed (regression test only).",
+    "files": ["functions/tests/emulator/emulator-refund.spec.js"],
+    "tests": "emulator refund handler spec 10/10; unit 313 pass",
+    "evidence": [
+      "node --check functions/billingEndpoints.js -> exit 0",
+      "eslint (no-undef + no-use-before-define, strict config) -> 0 errors",
+      "scope regression test: const purchase / const stripeCustomerId / chargeId destructure all before saveRefundRecord use"
+    ],
+    "publicAccess": "NOT enabled (Cloud Run auth required)"
   }
 }
