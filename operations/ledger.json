@@ -3173,5 +3173,17 @@
       "original resume recovery (browser-only copy)",
       "24h/7-day autonomous verification (future work)"
     ]
+  },
+  "coverLetterPdfRepair20261229": {
+    "recordedAt": "2026-12-29T02:30:00Z",
+    "verdict": "Cover-letter PDF defect repaired (a5dc471) and reproduced-then-verified with tests. ROOT CAUSE: sanitize() Latin-1 clamp [^\\x20-\\xFF] replaced every newline with ?, so paragraph breaks rendered as ?? inside the PDF string literal; additionally buildCoverLetter deliberately truncated overflow to ONE page and auto-injected sentences the customer never approved. FIX: the clamp now preserves \\n; ellipsis/NBSP mapped explicitly; truncation and auto-expansion removed entirely - overflowing approved text paginates automatically, every paragraph, punctuation mark and the signature render verbatim. Regression: 12-paragraph edited letter -> 2 pages, all paragraphs preserved, zero ?? artifacts. Incident registered in bossmind_memory as fix_deployed_pending_verification. Prior round items remain: payment gateway secret binding + unconditional auth (c5338c3), mandatory version validation + recovery grants + ownership (4ff6a96) - all regression-guarded.",
+    "files": ["functions/lib/resumePdf.js", "functions/tests/resumeIntake.test.js"],
+    "tests": "338 functions tests pass (49/49 resumeIntake); build pass",
+    "outstanding": [
+      "authenticated customer-journey screenshots (owner browser session)",
+      "original resume recovery (browser-only copy; recovery flow ready)",
+      "memory worker replacement (plan awaiting owner approval)",
+      "24h/7-day autonomous verification (future work)"
+    ]
   }
 }
