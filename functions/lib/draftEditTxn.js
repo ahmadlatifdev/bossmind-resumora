@@ -67,6 +67,9 @@ async function runDraftEditTransaction(db, opts) {
       {
         lastEditRequestId: requestId || null,
         lastEditContentHash: newContentHash,
+        // Timestamp of the LAST approved+applied modification (consumed or
+        // save-without-consume), displayed in the dashboard's edit history.
+        lastEditAt: new Date().toISOString(),
         ...(requestId
           ? {
               recentEditRequestIds: [

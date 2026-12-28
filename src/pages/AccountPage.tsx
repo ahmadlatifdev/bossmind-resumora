@@ -3,7 +3,12 @@ import { useAuth } from '../auth/AuthContext';
 import { useLangOptional } from '../i18n/LangContext';
 import { onAuthStateChanged } from 'firebase/auth';
 import { t, tFormat } from '../lib/i18n.js';
-import { getRefundPreview, processClientRefund, listRefundHistory } from '../lib/billingApi.js';
+import {
+  getRefundPreview,
+  processClientRefund,
+  listRefundHistory,
+  listPaymentHistory,
+} from '../lib/billingApi.js';
 import { getPlanById, localize, getTierLimits } from '../lib/plans.js';
 import { requestEmailVerification } from '../lib/authActions';
 import {
@@ -186,11 +191,20 @@ export default function AccountPage() {
   const [refunds, setRefunds] = useState([]);
   const [verificationBusy, setVerificationBusy] = useState(false);
   const [emailVerified, setEmailVerified] = useState(user?.emailVerified ?? true);
-  const [counters, setCounters] = useState<{ editsUsed: number; downloadsUsed: number }>({
+  const [counters, setCounters] = useState<{
+    editsUsed: number;
+    lastEditAt: string | null;
+    recentEdits: number;
+  }>({
     editsUsed: 0,
-    downloadsUsed: 0,
+    lastEditAt: null,
+    recentEdits: 0,
   });
   const [payStatus, setPayStatus] = useState<string>('');
+  const [refundEligible, setRefundEligible] = useState<boolean | null>(null);
+  const [payments, setPayments] = useState<any[]>([]);
+  const [paymentsLoading, setPaymentsLoading] = useState(false);
+  const [paymentsError, setPaymentsError] = useState('');
   // Entitlements come ONLY from authenticated server-side records (Firestore
   // users/{uid}.planId via AuthContext). A locally selected or remembered plan
   // is NEVER treated as a purchased plan, and no fallback plan is invented.
@@ -215,6 +229,27 @@ export default function AccountPage() {
     if (user) loadRefunds();
   }, [user, loadRefunds]);
 
+  // Refund controls are hidden unless a verified, eligible payment exists.
+  useEffect(() => {
+    if (!hasActivePaidPlan) {
+      setRefundEligible(false);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await getRefundPreview({});
+        if (cancelled) return;
+        setRefundEligible(!data.verification_unavailable && Number(data.refund_cents || 0) > 0);
+      } catch {
+        if (!cancelled) setRefundEligible(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [hasActivePaidPlan]);
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
       setEmailVerified(nextUser ? nextUser.emailVerified : true);
@@ -233,13 +268,41 @@ export default function AccountPage() {
         const data = snap.data() || {};
         setCounters({
           editsUsed: Number(data.editsUsed || 0),
-          downloadsUsed: Number(data.downloadsUsed || 0),
+          lastEditAt: String(data.lastEditAt || ''),
+          recentEdits: Array.isArray(data.recentEditRequestIds)
+            ? data.recentEditRequestIds.length
+            : 0,
         });
         setPayStatus(
           String(data.paymentStatus || (data.refundedAt ? 'refunded' : data.paid ? 'paid' : ''))
         );
       } catch {
         /* keep zeros */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  // Payment history: verified charges + receipts for the signed-in user.
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    (async () => {
+      setPaymentsLoading(true);
+      setPaymentsError('');
+      try {
+        const data = await listPaymentHistory();
+        if (cancelled) return;
+        setPayments(Array.isArray(data.payments) ? data.payments : []);
+      } catch (err) {
+        if (!cancelled) {
+          setPayments([]);
+          setPaymentsError(err instanceof Error ? err.message : t(lang, 'payments.error'));
+        }
+      } finally {
+        if (!cancelled) setPaymentsLoading(false);
       }
     })();
     return () => {
@@ -877,26 +940,18 @@ export default function AccountPage() {
               })}
             </p>
             <p className="muted">
-              {tFormat(lang, 'account.remainingDownloads', {
-                n:
-                  tierLimits.maxDownloads === Infinity
-                    ? t(lang, 'studio.unlimited')
-                    : Math.max(0, tierLimits.maxDownloads - counters.downloadsUsed),
-              })}
-            </p>
-            <p className="muted">
               {tierLimits.hasLuxuryPdfs
                 ? t(lang, 'account.luxuryAccessYes')
                 : t(lang, 'account.luxuryAccessNo')}
             </p>
           </>
         ) : null}
-        {hasActivePaidPlan ? (
+        {hasActivePaidPlan && refundEligible === true ? (
           <button type="button" className="btn-cancel-plan" onClick={openCancelModal}>
             {t(lang, 'cancel.button')}
           </button>
         ) : null}
-        {hasActivePaidPlan ? (
+        {hasActivePaidPlan && refundEligible === true ? (
           <button
             type="button"
             className="btn-cancel-plan"
@@ -906,6 +961,84 @@ export default function AccountPage() {
             {refundPending ? t(lang, 'refund.pendingButton') : t(lang, 'refund.requestButton')}
           </button>
         ) : null}
+      </section>
+
+      <section className="account-card">
+        <h2>{t(lang, 'account.freeEditsTitle')}</h2>
+        <p className="muted">{t(lang, 'account.freeEditsLead')}</p>
+        <ul className="muted" style={{ marginBottom: 10 }}>
+          <li>{tFormat(lang, 'account.freeEditsTotal', { n: tierLimits.editsLimit })}</li>
+          <li>{tFormat(lang, 'account.freeEditsUsed', { n: counters.editsUsed })}</li>
+          <li>
+            <strong>
+              {tFormat(lang, 'account.remainingEdits', {
+                n: Math.max(0, tierLimits.editsLimit - counters.editsUsed),
+              })}
+            </strong>
+          </li>
+          <li>
+            {counters.recentEdits > 0
+              ? tFormat(lang, 'account.freeEditsHistory', { n: counters.recentEdits })
+              : t(lang, 'account.freeEditsNoHistory')}
+          </li>
+          {counters.lastEditAt ? (
+            <li>
+              {tFormat(lang, 'account.freeEditsLastEdit', {
+                date: new Date(counters.lastEditAt).toLocaleString(
+                  lang === 'fr' ? 'fr-CA' : lang === 'es' ? 'es' : 'en'
+                ),
+              })}
+            </li>
+          ) : null}
+        </ul>
+        <div className="luxury-pdf-list" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <a
+            href="/resume-studio"
+            className="primary"
+            style={{ display: 'inline-block', padding: '10px 18px', borderRadius: 999 }}
+          >
+            {t(lang, 'account.freeEditsEdit')}
+          </a>
+          <a
+            href="/resume-studio"
+            style={{
+              display: 'inline-block',
+              padding: '10px 18px',
+              borderRadius: 999,
+              border: '1px solid var(--color-gold)',
+              color: 'var(--color-navy)',
+              textDecoration: 'none',
+            }}
+          >
+            {t(lang, 'account.freeEditsPreview')}
+          </a>
+          <a
+            href="/resume-studio"
+            style={{
+              display: 'inline-block',
+              padding: '10px 18px',
+              borderRadius: 999,
+              border: '1px solid var(--color-gold)',
+              color: 'var(--color-navy)',
+              textDecoration: 'none',
+            }}
+          >
+            {t(lang, 'account.freeEditsSave')}
+          </a>
+          <a
+            href="/resume-studio"
+            style={{
+              display: 'inline-block',
+              padding: '10px 18px',
+              borderRadius: 999,
+              border: '1px solid var(--color-gold)',
+              color: 'var(--color-navy)',
+              textDecoration: 'none',
+            }}
+          >
+            {t(lang, 'account.freeEditsDownload')}
+          </a>
+        </div>
       </section>
 
       {hasLuxuryPdfs ? (
@@ -1302,17 +1435,6 @@ export default function AccountPage() {
       </section>
 
       <section className="account-card">
-        <h2>{t(lang, 'videos.title')}</h2>
-        <a
-          href="/videos"
-          className="primary"
-          style={{ display: 'inline-block', padding: '10px 18px', borderRadius: 999 }}
-        >
-          {t(lang, 'account.videos.open')}
-        </a>
-      </section>
-
-      <section className="account-card">
         <h2>{t(lang, 'account.support.title')}</h2>
         <p className="muted">{t(lang, 'account.support.lead')}</p>
         {supportOutcome && supportOutcome.reference ? (
@@ -1356,9 +1478,44 @@ export default function AccountPage() {
       </section>
 
       <section className="account-card">
-        <h2>{t(lang, 'account.tabInvoices')}</h2>
-        <p className="muted">{t(lang, 'account.invoicesHint')}</p>
-        <p className="muted">{t(lang, 'account.invoicesNote')}</p>
+        <h2>{t(lang, 'payments.listTitle')}</h2>
+        <p className="muted">{t(lang, 'payments.listLead')}</p>
+        {paymentsLoading ? (
+          <p className="muted">{t(lang, 'payments.loading')}</p>
+        ) : paymentsError ? (
+          <p className="error-text">{paymentsError}</p>
+        ) : payments.length === 0 ? (
+          <p className="muted">{t(lang, 'payments.noHistory')}</p>
+        ) : (
+          <div className="refund-list">
+            {payments.map((p, i) => (
+              <div key={p.id || i} className="refund-row">
+                <span className="muted">{p.masked_reference}</span>
+                <span>
+                  {tFormat(lang, 'payments.amount', {
+                    amount: `$${(Number(p.amount) / 100).toFixed(2)}`,
+                    currency: (p.currency || 'usd').toUpperCase(),
+                  })}
+                </span>
+                <span>
+                  {p.status === 'refunded'
+                    ? t(lang, 'payments.statusRefunded')
+                    : p.status === 'partial_refund'
+                      ? t(lang, 'payments.statusPartial')
+                      : t(lang, 'payments.statusSucceeded')}
+                </span>
+                <span className="muted">
+                  {p.created ? new Date(p.created).toLocaleDateString() : ''}
+                </span>
+                {p.receipt_url ? (
+                  <a href={p.receipt_url} target="_blank" rel="noreferrer">
+                    {t(lang, 'payments.receipt')}
+                  </a>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="account-card">

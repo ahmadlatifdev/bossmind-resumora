@@ -115,6 +115,19 @@ test('webhook grant clears stale refund markers on a new purchase (static guard)
   );
 });
 
+test('payment history endpoint is server-resolved with receipts (static guard)', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'billingEndpoints.js'), 'utf8');
+  assert.ok(src.includes('exports.listPaymentHistory'), 'payment history endpoint exists');
+  assert.ok(src.includes('masked_reference'), 'masked transaction references returned');
+  assert.ok(src.includes('receipt_url'), 'receipts returned');
+  assert.ok(
+    src.includes("const planId = String(userData.planId || ctx.planId || 'basic').trim()"),
+    'refund preview resolves planId from the user record (parity with processing)'
+  );
+});
+
 test('refund accounting: remaining refundable cents uses the Charge amount_refunded', () => {
   const { remainingRefundableCents } = require('../lib/refundEngine');
   assert.equal(remainingRefundableCents({ amount: 4900, amount_refunded: 0 }), 4900);

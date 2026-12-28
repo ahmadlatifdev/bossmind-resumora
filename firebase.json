@@ -164,6 +164,10 @@
         "function": "listRefundsHttp"
       },
       {
+        "source": "/api/payment-history",
+        "function": "listPaymentHistory"
+      },
+      {
         "source": "/api/refund-preview-v2",
         "function": "getRefundPreviewV2"
       },

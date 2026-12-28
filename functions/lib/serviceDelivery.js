@@ -13,15 +13,29 @@ const EVENT_TYPES = Object.freeze([
   'onboarding_completed',
 ]);
 
-/** total_milestones per plan tier */
+/**
+ * Video-related service events are EXCLUDED from refund progress: educational
+ * videos were removed from the public plans (Basic/Pro/Business) and are
+ * reserved for the paused Enterprise plan. A video_generated event is still
+ * accepted by recordServiceEvent (infrastructure preserved) but can never
+ * count as a delivered service milestone in a refund calculation.
+ */
+const NON_VIDEO_EVENT_TYPES = Object.freeze([
+  'resume_uploaded',
+  'consultation_completed',
+  'final_resume_delivered',
+  'onboarding_completed',
+]);
+
+/** total_milestones per plan tier (non-video deliverables only) */
 const PLAN_MILESTONES = Object.freeze({
   basic: 2,
   balanced: 3,
-  professional: 5,
-  advanced: 5,
+  professional: 4,
+  advanced: 4,
   starter: 2,
-  pro: 5,
-  enterprise: 5,
+  pro: 4,
+  enterprise: 4,
 });
 
 const MILESTONE_LABELS = Object.freeze({
@@ -126,7 +140,11 @@ async function listServiceEvents(customerId, subscriptionId) {
  */
 async function getServiceProgress(customerId, subscriptionId, planId = 'basic') {
   const events = await listServiceEvents(customerId, subscriptionId);
-  const uniqueTypes = [...new Set(events.map((e) => e.event_type).filter(Boolean))];
+  const uniqueTypes = [
+    ...new Set(
+      events.map((e) => e.event_type).filter((t) => t && NON_VIDEO_EVENT_TYPES.includes(t))
+    ),
+  ];
   const total = resolveTotalMilestones(planId);
   const deliveredCount = Math.min(uniqueTypes.length, total);
   const progress = total > 0 ? Math.round((deliveredCount / total) * 100) : 0;
@@ -136,7 +154,7 @@ async function getServiceProgress(customerId, subscriptionId, planId = 'basic') 
   else if (deliveredCount >= total) status = 'FULL';
   else status = 'PARTIAL';
 
-  const allTypes = EVENT_TYPES.slice(0, total);
+  const allTypes = NON_VIDEO_EVENT_TYPES.slice(0, total);
   const delivered = uniqueTypes.map((t) => ({
     event_type: t,
     label: MILESTONE_LABELS[t] || t,

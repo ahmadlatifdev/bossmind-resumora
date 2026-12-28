@@ -71,6 +71,11 @@ export async function listRefundHistory(params = {}) {
   return fetchBilling(`/refunds${qs.toString() ? `?${qs}` : ''}`, { method: 'GET' });
 }
 
+/** Verified payment history (charges) for the authenticated user, with receipts. */
+export async function listPaymentHistory() {
+  return fetchBilling('/payment-history', { method: 'GET' });
+}
+
 export async function recordClientServiceEvent(eventType, metadata = {}) {
   try {
     return await fetchBilling('/service-event', {

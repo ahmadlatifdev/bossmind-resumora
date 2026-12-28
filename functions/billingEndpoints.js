@@ -247,9 +247,10 @@ function registerBillingEndpoints(exports) {
         // processing endpoint uses (never aggregate multiple payments).
         // The purchase source is the authenticated user's own Firestore record.
         let purchase = null;
+        let userData = {};
         if (ctx.userId) {
           const userSnap = await getFirestore().collection('users').doc(String(ctx.userId)).get();
-          const userData = userSnap.exists ? userSnap.data() || {} : {};
+          userData = userSnap.exists ? userSnap.data() || {} : {};
           purchase = await resolveRefundablePurchase(ctx.stripe, userData);
         } else {
           purchase = await resolveRefundablePurchase(ctx.stripe, {
@@ -268,18 +269,23 @@ function registerBillingEndpoints(exports) {
           });
         }
 
+        // ONE authoritative calculation, identical inputs to processClientRefund:
+        // the user record's planId + stripeCustomerId (never the client body).
+        const planId = String(userData.planId || ctx.planId || 'basic').trim();
+        const customerId = String(userData.stripeCustomerId || ctx.customerId || '').trim();
+
         const preview = await buildRefundPreview({
-          customerId: ctx.customerId,
-          subscriptionId: ctx.subscriptionId,
-          planId: ctx.planId,
+          customerId,
+          subscriptionId: '',
+          planId,
           totalPaidCents: purchase.remainingCents,
         });
 
         return res.status(200).json({
           ok: true,
-          customer_id: ctx.customerId,
-          subscription_id: ctx.subscriptionId,
-          plan_id: ctx.planId,
+          customer_id: customerId,
+          subscription_id: '',
+          plan_id: planId,
           payment_intent_id: purchase.paymentIntentId,
           charge_id: purchase.chargeId,
           currency: purchase.currency,
@@ -378,6 +384,81 @@ function registerBillingEndpoints(exports) {
         return res.status(200).json({ ok: true, refunds });
       } catch (err) {
         return res.status(500).json({ error: err.message || 'List failed' });
+      }
+    }
+  );
+
+  exports.listPaymentHistory = onRequest(
+    {
+      region: 'us-central1',
+      cors: false,
+      timeoutSeconds: 30,
+      memory: '256MiB',
+      secrets: stripeApiSecrets,
+    },
+    async (req, res) => {
+      cors(res, req);
+      if (req.method === 'OPTIONS') return res.status(204).send('');
+      if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+
+      try {
+        const decoded = await verifyFirebaseUser(req);
+        if (!decoded) return res.status(401).json({ error: 'Authentication required' });
+        const uid = String(decoded.uid);
+        const stripe = getStripe();
+        if (!stripe) return res.status(500).json({ error: 'STRIPE_SECRET_KEY not configured' });
+
+        // Payment history is resolved from the authenticated user's own record
+        // only — never from client-supplied identifiers.
+        const db = getFirestore();
+        const userSnap = await db.collection('users').doc(uid).get();
+        const userData = userSnap.exists ? userSnap.data() || {} : {};
+        const stripeCustomerId = String(userData.stripeCustomerId || '').trim();
+        const lastPaymentIntentId = String(userData.lastPaymentIntentId || '').trim();
+
+        let charges = [];
+        if (stripeCustomerId) {
+          const list = await stripe.charges.list({ customer: stripeCustomerId, limit: 50 });
+          charges = list.data || [];
+        }
+        if (charges.length === 0 && lastPaymentIntentId) {
+          const list = await stripe.charges.list({
+            payment_intent: lastPaymentIntentId,
+            limit: 10,
+          });
+          charges = list.data || [];
+        }
+
+        const payments = charges
+          .filter((c) => c.status === 'succeeded')
+          .map((c) => ({
+            id: c.id,
+            masked_reference: `${String(c.id).slice(0, 5)}…${String(c.id).slice(-4)}`,
+            amount: Number(c.amount || 0),
+            amount_refunded: Number(c.amount_refunded || 0),
+            currency: String(c.currency || 'usd').toLowerCase(),
+            status: c.refunded
+              ? 'refunded'
+              : Number(c.amount_refunded) > 0
+                ? 'partial_refund'
+                : 'succeeded',
+            created: c.created ? new Date(Number(c.created) * 1000).toISOString() : null,
+            brand:
+              (c.payment_method_details &&
+                c.payment_method_details.card &&
+                c.payment_method_details.card.brand) ||
+              null,
+            last4:
+              (c.payment_method_details &&
+                c.payment_method_details.card &&
+                c.payment_method_details.card.last4) ||
+              null,
+            receipt_url: c.receipt_url || null,
+          }));
+
+        return res.status(200).json({ ok: true, payments });
+      } catch (err) {
+        return res.status(500).json({ error: err.message || 'Payment history failed' });
       }
     }
   );
@@ -549,9 +630,10 @@ function registerBillingEndpoints(exports) {
         }
         // Same single-purchase binding as V1 — never aggregate payments.
         let purchase = null;
+        let userData = {};
         if (ctx.userId) {
           const userSnap = await getFirestore().collection('users').doc(String(ctx.userId)).get();
-          const userData = userSnap.exists ? userSnap.data() || {} : {};
+          userData = userSnap.exists ? userSnap.data() || {} : {};
           purchase = await resolveRefundablePurchase(ctx.stripe, userData);
         } else {
           purchase = await resolveRefundablePurchase(ctx.stripe, {
@@ -570,14 +652,19 @@ function registerBillingEndpoints(exports) {
             reason: 'no_verified_payment',
           });
         }
+        // ONE authoritative calculation, identical inputs to processClientRefund.
+        const planId = String(userData.planId || ctx.planId || 'basic').trim();
+        const customerId = String(userData.stripeCustomerId || ctx.customerId || '').trim();
         const preview = await buildRefundPreviewV2({
-          customerId: ctx.customerId,
-          subscriptionId: ctx.subscriptionId,
-          planId: ctx.planId,
+          customerId,
+          subscriptionId: '',
+          planId,
           totalPaidCents: purchase.remainingCents,
         });
         return res.status(200).json({
           ok: true,
+          customer_id: customerId,
+          plan_id: planId,
           payment_intent_id: purchase.paymentIntentId,
           charge_id: purchase.chargeId,
           currency: purchase.currency,

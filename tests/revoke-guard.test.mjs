@@ -64,7 +64,7 @@ const fakeDb = {
 };
 requireFns.cache[firestorePath] = {
   id: firestorePath, filename: firestorePath, loaded: true,
-  exports: { getFirestore: () => fakeDb, FieldValue: { serverTimestamp: () => 'SERVER_TIMESTAMP' }, Timestamp: { now: () => new Date() } },
+  exports: { getFirestore: () => fakeDb, FieldValue: { serverTimestamp: () => 'SERVER_TIMESTAMP', delete: () => ({ _methodName: 'FieldValue.delete' }) }, Timestamp: { now: () => new Date() } },
 };
 const { processStripeEvent } = requireFns('./lib/stripeEventProcessor.js');
 const UID = 'uid_guard';

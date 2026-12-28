@@ -46,12 +46,12 @@ test('PARTIAL delivery → prorated refund', async () => {
     subscriptionId: 'sub_e2e',
     eventType: 'resume_uploaded',
   });
-  // professional = 5 milestones; 1 delivered → remaining 4/5 of paid
+  // professional = 4 NON-VIDEO milestones; 1 delivered → remaining 3/4 of paid
   const progress = await getServiceProgress('cus_e2e', 'sub_e2e', 'professional');
   assert.equal(progress.service_delivery_status, 'PARTIAL');
   assert.equal(progress.delivered_count, 1);
   const calc = calculateRefundAmount(progress, 7900);
-  assert.equal(calc.refundCents, Math.floor((4 / 5) * 7900));
+  assert.equal(calc.refundCents, Math.floor((3 / 4) * 7900));
 });
 
 test('FULL delivery → zero refund', async () => {
@@ -70,6 +70,31 @@ test('FULL delivery → zero refund', async () => {
   assert.equal(progress.service_delivery_status, 'FULL');
   const calc = calculateRefundAmount(progress, 2900);
   assert.equal(calc.refundCents, 0);
+});
+
+test('video_generated events never count as delivered service (paused video plans)', async () => {
+  _resetMemoryForTests();
+  await recordServiceEvent({
+    customerId: 'cus_vid',
+    subscriptionId: 'sub_vid',
+    eventType: 'video_generated',
+  });
+  await recordServiceEvent({
+    customerId: 'cus_vid',
+    subscriptionId: 'sub_vid',
+    eventType: 'resume_uploaded',
+  });
+  const progress = await getServiceProgress('cus_vid', 'sub_vid', 'professional');
+  assert.equal(progress.delivered_count, 1, 'video event excluded from progress');
+  assert.equal(progress.total_milestones, 4, 'professional now has 4 non-video milestones');
+  assert.ok(
+    !progress.delivered.some((d) => d.event_type === 'video_generated'),
+    'video never appears as delivered'
+  );
+  assert.ok(
+    !progress.remaining.some((r) => r.event_type === 'video_generated'),
+    'video never appears as remaining'
+  );
 });
 
 test('refund preview matches engine after consultation', async () => {

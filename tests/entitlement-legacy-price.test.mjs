@@ -29,20 +29,23 @@ test('resolveTotalMilestones: legacy price_49 now resolves to Pro (3), not Basic
   assert.equal(resolveTotalMilestones('price_29'), 2); // Basic
 });
 
-// Resolver logic (mirrors functions/index.js, now with canonicalizePlanId)
-const TIER_MAX_DOWNLOADS = { basic: 3, balanced: 5, professional: 9999, advanced: 5 };
+// Resolver logic (mirrors functions/index.js — videos paused for public plans)
+const TIER_MAX_DOWNLOADS = { basic: 0, balanced: 0, professional: 0, advanced: 5 };
 function getMaxDownloads(planId) {
   const key = canonicalizePlanId(planId);
-  return TIER_MAX_DOWNLOADS[key] !== undefined ? TIER_MAX_DOWNLOADS[key] : 5;
+  return TIER_MAX_DOWNLOADS[key] !== undefined ? TIER_MAX_DOWNLOADS[key] : 0;
 }
 function hasLuxuryPdfAccess(planId) {
   const key = canonicalizePlanId(planId);
   return key === 'balanced' || key === 'professional' || key === 'advanced';
 }
 
-test('download limit: legacy price_29 -> Basic 3 (fixed)', () => {
-  assert.equal(getMaxDownloads('price_29'), 3);
-  assert.equal(getMaxDownloads('basic'), 3);
+test('video downloads paused: public plans -> 0 (Enterprise keeps 5 internally)', () => {
+  assert.equal(getMaxDownloads('price_29'), 0);
+  assert.equal(getMaxDownloads('basic'), 0);
+  assert.equal(getMaxDownloads('balanced'), 0);
+  assert.equal(getMaxDownloads('professional'), 0);
+  assert.equal(getMaxDownloads('advanced'), 5);
 });
 
 test('luxury PDF: legacy price_49 -> TRUE (Pro access restored)', () => {
@@ -66,7 +69,14 @@ const fakeDb = {
 };
 requireFns.cache[firestorePath] = {
   id: firestorePath, filename: firestorePath, loaded: true,
-  exports: { getFirestore: () => fakeDb, FieldValue: { serverTimestamp: () => 'SERVER_TIMESTAMP' }, Timestamp: { now: () => new Date() } },
+  exports: {
+    getFirestore: () => fakeDb,
+    FieldValue: {
+      serverTimestamp: () => 'SERVER_TIMESTAMP',
+      delete: () => ({ _methodName: 'FieldValue.delete' }),
+    },
+    Timestamp: { now: () => new Date() },
+  },
 };
 const { processStripeEvent } = requireFns('./lib/stripeEventProcessor.js');
 

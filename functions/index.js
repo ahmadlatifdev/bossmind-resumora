@@ -173,11 +173,13 @@ async function getPlanId(uid) {
   }
 }
 
-// Per-tier video download limits (mirrors src/lib/plans.js TIER_LIMITS).
+// Per-tier video download limits. Videos are PAUSED: public plans (Basic/Pro/
+// Business) have ZERO video downloads; the allowance remains defined for the
+// paused Enterprise plan only (assets and infrastructure are preserved).
 const TIER_MAX_DOWNLOADS = {
-  basic: 3,
-  balanced: 5,
-  professional: 9999,
+  basic: 0,
+  balanced: 0,
+  professional: 0,
   advanced: 5,
 };
 
@@ -191,7 +193,7 @@ const TIER_MAX_EDITS = {
 
 async function getMaxDownloads(uid) {
   const planId = await getPlanId(uid);
-  return TIER_MAX_DOWNLOADS[planId] !== undefined ? TIER_MAX_DOWNLOADS[planId] : 5;
+  return TIER_MAX_DOWNLOADS[planId] !== undefined ? TIER_MAX_DOWNLOADS[planId] : 0;
 }
 
 async function getMaxEdits(uid) {
@@ -1086,13 +1088,11 @@ exports.submitSupportRequest = onRequest(
       .trim()
       .slice(0, 4000);
     if (!subject || !message) {
-      res
-        .status(400)
-        .json({
-          ok: false,
-          code: 'SUPPORT_FIELDS_REQUIRED',
-          error: 'Subject and message are required.',
-        });
+      res.status(400).json({
+        ok: false,
+        code: 'SUPPORT_FIELDS_REQUIRED',
+        error: 'Subject and message are required.',
+      });
       return;
     }
     try {
