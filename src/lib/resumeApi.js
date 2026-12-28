@@ -43,12 +43,8 @@ export async function getResumeDraft() {
   throw new Error(lastError || 'Resume API unavailable');
 }
 
-/** POST via the secure gateway (public parse service). Never consumes a free
- *  edit. Server guards: empty documents never overwrite; previous version
- *  backed up; conflicts detected against baseSavedAt; new modifications
- *  rejected in favor of the edit transaction; `recovery` restores are
- *  explicitly flagged. */
-export async function syncResumeDraft(draft, { baseSavedAt = '', recovery = false } = {}) {
+/** Request a one-time server recovery grant bound to this document. */
+export async function requestRecoveryGrant(draft) {
   const headers = {
     'Content-Type': 'application/json',
     ...(await authHeaders()),
@@ -59,7 +55,42 @@ export async function syncResumeDraft(draft, { baseSavedAt = '', recovery = fals
       const res = await fetch(`${base}/resume/parse`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ mode: 'draft_sync', draft, baseSavedAt, recovery }),
+        body: JSON.stringify({ mode: 'draft_recovery_grant', draft }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) return data;
+      lastError = data.error || `HTTP ${res.status}`;
+    } catch (err) {
+      lastError = err?.message || 'Network error';
+    }
+  }
+  throw new Error(lastError || 'Recovery grant failed');
+}
+
+/** POST via the secure gateway (public parse service). Never consumes a free
+ *  edit. Server guards: empty documents never overwrite; previous version
+ *  backed up; MANDATORY version reference or grant; new modifications rejected. */
+export async function syncResumeDraft(
+  draft,
+  { baseSavedAt = '', recovery = false, recoveryGrantId = '' } = {}
+) {
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(await authHeaders()),
+  };
+  let lastError = '';
+  for (const base of RESUME_BASES) {
+    try {
+      const res = await fetch(`${base}/resume/parse`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          mode: 'draft_sync',
+          draft,
+          baseSavedAt,
+          recovery,
+          recoveryGrantId,
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) return data;
@@ -98,13 +129,24 @@ function writeQueue(uid, list) {
   }
 }
 
-/** Offline-proof save: try the server with retries; persist to a per-user recovery queue on failure. */
+/** Offline-proof save: mandatory version reference, retries, per-user queue. */
 export async function saveResumeWithSync(draft, { onStatus, uid = '' } = {}) {
+  // MANDATORY version reference: when the client does not know the current
+  // server version, fetch it first so the sync can never overwrite blindly.
+  let baseSavedAt = draft.savedAt || '';
+  if (!baseSavedAt) {
+    try {
+      const cur = await getResumeDraft();
+      baseSavedAt = (cur && cur.savedAt) || '';
+    } catch {
+      baseSavedAt = '';
+    }
+  }
   let lastError = '';
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     try {
       if (onStatus) onStatus('syncing');
-      const result = await syncResumeDraft(draft, { baseSavedAt: draft.savedAt || '' });
+      const result = await syncResumeDraft(draft, { baseSavedAt });
       writeQueue(uid, removeItem(readQueue(uid), JSON.stringify(draft)));
       if (onStatus) onStatus('synced');
       return { ok: true, ...result };

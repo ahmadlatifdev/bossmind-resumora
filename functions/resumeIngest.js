@@ -657,20 +657,68 @@ function decideSyncAction({
   incomingHash,
   baseSavedAt,
   versionHashes,
-  recovery,
+  recoveryGrant,
 }) {
   if (hasLatest && incomingHash === latestHash) return { action: 'noop' };
   if (!hasLatest) return { action: 'initial' };
-  if (baseSavedAt && latestSavedAt && baseSavedAt < latestSavedAt && incomingHash !== latestHash) {
-    return { action: 'conflict' };
+  if (recoveryGrant === true) {
+    // Grant validated server-side (hash + expiry + single-use) inside the
+    // transaction; a newer server version still wins.
+    if (baseSavedAt && latestSavedAt && baseSavedAt < latestSavedAt) return { action: 'conflict' };
+    return { action: 'restore' };
   }
-  // Explicit recovery (rate-limited, flagged by the client Recover flow only)
-  // may restore previously-saved content the server never saw.
-  if (recovery === true) return { action: 'restore' };
   if (Array.isArray(versionHashes) && versionHashes.includes(incomingHash)) {
     return { action: 'restore' };
   }
+  // MANDATORY version reference: an unversioned request never overwrites.
+  if (!baseSavedAt) return { action: 'version_required' };
+  if (baseSavedAt !== latestSavedAt) return { action: 'conflict' };
   return { action: 'reject' };
+}
+
+/**
+ * Server-issued, ONE-TIME recovery grants. The client cannot simply declare a
+ * recovery: it must first request a grant bound to { uid, contentHash, expiry },
+ * and the sync transaction validates + consumes it atomically. This is what
+ * authorizes legitimate free restoration without trusting client flags.
+ */
+const RECOVERY_GRANT_TTL_MS = 5 * 60 * 1000;
+
+async function issueRecoveryGrant(db, uid, contentHash) {
+  const ref = db.collection('users').doc(String(uid)).collection('recoveryGrants').doc();
+  const now = Date.now();
+  const expiresAt = new Date(now + RECOVERY_GRANT_TTL_MS).toISOString();
+  await ref.set({
+    uid: String(uid),
+    contentHash: String(contentHash),
+    expiresAt,
+    used: false,
+    createdAt: new Date(now).toISOString(),
+  });
+  return { grantId: ref.id, expiresAt };
+}
+
+/** Validate a grant inside the sync transaction (read via txn.get). */
+async function validateRecoveryGrantTx(txn, uid, grantId, contentHash) {
+  if (!grantId) return { ok: false, code: 'RECOVERY_GRANT_REQUIRED' };
+  const ref = db
+    .collection('users')
+    .doc(String(uid))
+    .collection('recoveryGrants')
+    .doc(String(grantId));
+  const snap = await txn.get(ref);
+  if (!snap.exists) return { ok: false, code: 'RECOVERY_GRANT_INVALID' };
+  const g = snap.data() || {};
+  if (g.used === true) return { ok: false, code: 'RECOVERY_GRANT_USED' };
+  if (String(g.uid || '') !== String(uid))
+    return { ok: false, code: 'RECOVERY_GRANT_OWNER_MISMATCH' };
+  if (String(g.contentHash || '') !== String(contentHash)) {
+    return { ok: false, code: 'RECOVERY_GRANT_HASH_MISMATCH' };
+  }
+  if (!g.expiresAt || new Date(g.expiresAt).getTime() < Date.now()) {
+    return { ok: false, code: 'RECOVERY_GRANT_EXPIRED' };
+  }
+  return { ok: true, ref };
 }
 
 /** Normalize ANY stored draft doc into the flat resume object clients expect. */
@@ -753,11 +801,8 @@ exports.getResumeDraft = onRequest(
         const body = parseBody(req);
         const draft = body.draft && typeof body.draft === 'object' ? body.draft : {};
         const baseSavedAt = String(body.baseSavedAt || '').trim();
-        const recovery = body.recovery === true;
-        if (recovery && !rateLimit('resume-sync', req, { max: 6, windowMs: 60_000 })) {
-          sendError(res, 429, 'RATE_LIMITED', 'Too many recovery requests. Please wait a minute.');
-          return;
-        }
+        const recoveryRequested = body.recovery === true;
+        const recoveryGrantId = String(body.recoveryGrantId || '').trim();
         const isEmpty =
           !draft ||
           (!String(draft.name || '').trim() &&
@@ -792,6 +837,20 @@ exports.getResumeDraft = onRequest(
             } catch {
               versionHashes = [];
             }
+            let grantValid = false;
+            let grantFailCode = '';
+            let grantRef = null;
+            if (recoveryRequested) {
+              const g = await validateRecoveryGrantTx(
+                txn,
+                decoded.uid,
+                recoveryGrantId,
+                incoming.contentHash
+              );
+              grantValid = g.ok;
+              grantFailCode = g.code || '';
+              grantRef = g.ref || null;
+            }
             const decision = decideSyncAction({
               hasLatest,
               latestHash,
@@ -799,13 +858,19 @@ exports.getResumeDraft = onRequest(
               incomingHash: incoming.contentHash,
               baseSavedAt,
               versionHashes,
-              recovery,
+              recoveryGrant: recoveryRequested && grantValid,
             });
             if (decision.action === 'noop') {
               return { action: 'noop' };
             }
+            if (decision.action === 'version_required') {
+              return { action: 'version_required' };
+            }
             if (decision.action === 'reject') {
               return { action: 'reject' };
+            }
+            if (recoveryRequested && !grantValid) {
+              return { action: 'grant_invalid', code: grantFailCode };
             }
             if (decision.action === 'conflict') {
               return {
@@ -829,6 +894,7 @@ exports.getResumeDraft = onRequest(
                 );
               }
             }
+            if (grantRef) txn.set(grantRef, { used: true }, { merge: true });
             txn.set(draftRef, incoming);
             return { action: 'saved', savedAt: incoming.updatedAt };
           });
@@ -844,6 +910,22 @@ exports.getResumeDraft = onRequest(
             code: 'SYNC_CONFLICT',
             error: 'Your resume was updated elsewhere. Review both versions before saving.',
             serverDraft: outcome.serverDraft,
+          });
+        }
+        if (outcome.action === 'version_required') {
+          return res.status(428).json({
+            ok: false,
+            code: 'VERSION_REQUIRED',
+            error:
+              'Please refresh your saved resume before saving. Unversioned requests can never overwrite an existing resume.',
+          });
+        }
+        if (outcome.action === 'grant_invalid') {
+          return res.status(403).json({
+            ok: false,
+            code: outcome.code || 'RECOVERY_GRANT_INVALID',
+            error:
+              'The recovery authorization is missing, used, expired or does not match this document.',
           });
         }
         if (outcome.action === 'reject') {
@@ -932,12 +1014,33 @@ async function respondDraftGateway(res, { decoded, ent, body, isSync }) {
   const draftRef = draftsRef.doc('latest');
 
   try {
+    if (String(body.mode || '') === 'draft_recovery_grant') {
+      const draft = body.draft && typeof body.draft === 'object' ? body.draft : {};
+      const isEmpty =
+        !draft ||
+        (!String(draft.name || '').trim() &&
+          !String(draft.summary || '').trim() &&
+          !(Array.isArray(draft.experience) && draft.experience.length) &&
+          !(Array.isArray(draft.skills) && draft.skills.length));
+      if (isEmpty) {
+        sendError(
+          res,
+          422,
+          'EMPTY_DRAFT',
+          'The document is empty. Nothing was saved — your existing resume was left untouched.'
+        );
+        return;
+      }
+      const incoming = canonicalDraftDoc(draft);
+      const grant = await issueRecoveryGrant(db, decoded.uid, incoming.contentHash);
+      return res.status(200).json({ ok: true, grantId: grant.grantId, expiresAt: grant.expiresAt });
+    }
+
     if (isSync) {
       const draft = body.draft && typeof body.draft === 'object' ? body.draft : {};
       const baseSavedAt = String(body.baseSavedAt || '').trim();
-      const recovery = body.recovery === true;
-      // Rate limiting is inherited from the hosting service (parseResumeUpload
-      // caps at 10 req/min per caller), which also gates recovery bursts.
+      const recoveryRequested = body.recovery === true;
+      const recoveryGrantId = String(body.recoveryGrantId || '').trim();
       const isEmpty =
         !draft ||
         (!String(draft.name || '').trim() &&
@@ -971,6 +1074,20 @@ async function respondDraftGateway(res, { decoded, ent, body, isSync }) {
           } catch {
             versionHashes = [];
           }
+          let grantValid = false;
+          let grantFailCode = '';
+          let grantRef = null;
+          if (recoveryRequested) {
+            const g = await validateRecoveryGrantTx(
+              txn,
+              decoded.uid,
+              recoveryGrantId,
+              incoming.contentHash
+            );
+            grantValid = g.ok;
+            grantFailCode = g.code || '';
+            grantRef = g.ref || null;
+          }
           const decision = decideSyncAction({
             hasLatest,
             latestHash,
@@ -978,10 +1095,14 @@ async function respondDraftGateway(res, { decoded, ent, body, isSync }) {
             incomingHash: incoming.contentHash,
             baseSavedAt,
             versionHashes,
-            recovery,
+            recoveryGrant: recoveryRequested && grantValid,
           });
           if (decision.action === 'noop') return { action: 'noop' };
+          if (decision.action === 'version_required') return { action: 'version_required' };
           if (decision.action === 'reject') return { action: 'reject' };
+          if (recoveryRequested && !grantValid) {
+            return { action: 'grant_invalid', code: grantFailCode };
+          }
           if (decision.action === 'conflict') {
             return { action: 'conflict', serverDraft: normalizeDraftDoc(latestDoc || {}) };
           }
@@ -1000,6 +1121,8 @@ async function respondDraftGateway(res, { decoded, ent, body, isSync }) {
               });
             }
           }
+          // Consume the one-time grant atomically with the write.
+          if (grantRef) txn.set(grantRef, { used: true }, { merge: true });
           txn.set(draftRef, incoming);
           return { action: 'saved', savedAt: incoming.updatedAt };
         });
@@ -1014,6 +1137,22 @@ async function respondDraftGateway(res, { decoded, ent, body, isSync }) {
           code: 'SYNC_CONFLICT',
           error: 'Your resume was updated elsewhere. Review both versions before saving.',
           serverDraft: outcome.serverDraft,
+        });
+      }
+      if (outcome.action === 'version_required') {
+        return res.status(428).json({
+          ok: false,
+          code: 'VERSION_REQUIRED',
+          error:
+            'Please refresh your saved resume before saving. Unversioned requests can never overwrite an existing resume.',
+        });
+      }
+      if (outcome.action === 'grant_invalid') {
+        return res.status(403).json({
+          ok: false,
+          code: outcome.code || 'RECOVERY_GRANT_INVALID',
+          error:
+            'The recovery authorization is missing, used, expired or does not match this document.',
         });
       }
       if (outcome.action === 'reject') {

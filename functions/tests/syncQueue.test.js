@@ -71,6 +71,18 @@ test('sync decision: no-op, initial, conflict, version restore, recovery, reject
     decideSyncAction({
       hasLatest: true,
       latestHash: 'h1',
+      latestSavedAt: 't1',
+      incomingHash: 'h2',
+      baseSavedAt: '',
+      versionHashes: [],
+    }),
+    { action: 'version_required' },
+    'an UNVERSIONED request can never overwrite an existing resume'
+  );
+  assert.deepEqual(
+    decideSyncAction({
+      hasLatest: true,
+      latestHash: 'h1',
       latestSavedAt: '',
       incomingHash: 'h2',
       baseSavedAt: '',
@@ -83,14 +95,14 @@ test('sync decision: no-op, initial, conflict, version restore, recovery, reject
     decideSyncAction({
       hasLatest: true,
       latestHash: 'h1',
-      latestSavedAt: '',
+      latestSavedAt: 't1',
       incomingHash: 'h2',
-      baseSavedAt: '',
+      baseSavedAt: 't1',
       versionHashes: [],
-      recovery: true,
+      recoveryGrant: true,
     }),
     { action: 'restore' },
-    'an explicit flagged recovery is allowed'
+    'a server-validated recovery grant authorizes restore'
   );
   assert.deepEqual(
     decideSyncAction({
@@ -106,7 +118,7 @@ test('sync decision: no-op, initial, conflict, version restore, recovery, reject
   );
 });
 
-test('sync decision: conflict wins over recovery', () => {
+test('sync decision: newer server version wins over a recovery grant', () => {
   const { decideSyncAction } = require('../resumeIngest')._test;
   assert.deepEqual(
     decideSyncAction({
@@ -116,7 +128,7 @@ test('sync decision: conflict wins over recovery', () => {
       incomingHash: 'h2',
       baseSavedAt: '2026-12-28T09:00:00Z',
       versionHashes: [],
-      recovery: true,
+      recoveryGrant: true,
     }),
     { action: 'conflict' }
   );

@@ -14,6 +14,7 @@ import {
   downloadResumePdf,
   syncResumeDraft,
   reportClientIssue,
+  requestRecoveryGrant,
 } from '../lib/resumeApi.js';
 import ResumeViewer from '../components/ResumeViewer';
 import { getPlanById, localize, getTierLimits } from '../lib/plans.js';
@@ -223,6 +224,7 @@ export default function AccountPage() {
   const [recoverCandidates, setRecoverCandidates] = useState<any[]>([]);
   const [recoverStatus, setRecoverStatus] = useState('');
   const [recoverSelected, setRecoverSelected] = useState<any>(null);
+  const [recoverOwnershipConfirmed, setRecoverOwnershipConfirmed] = useState(false);
   const [workspace, setWorkspace] = useState<string>('');
   const [draftLoadStatus, setDraftLoadStatus] = useState<string>('');
   const [coverText, setCoverText] = useState('');
@@ -603,9 +605,27 @@ export default function AccountPage() {
         setRecoverStatus(t(lang, 'account.recoverFail'));
         return;
       }
-      await syncResumeDraft(draft, { recovery: true });
+      if (candidate.source === 'local') {
+        // Cross-account protection: browser-storage candidates have
+        // unidentified ownership on shared machines. Require explicit
+        // ownership confirmation AND a server-issued one-time grant bound to
+        // this exact document hash.
+        if (!recoverOwnershipConfirmed) {
+          setRecoverStatus(t(lang, 'account.recoverOwnershipRequired'));
+          return;
+        }
+        const grant = await requestRecoveryGrant(draft);
+        await syncResumeDraft(draft, {
+          recovery: true,
+          recoveryGrantId: String(grant.grantId || ''),
+        });
+      } else {
+        // Server version-history restore: authorized by the stored hash itself.
+        await syncResumeDraft(draft, { baseSavedAt: candidate.savedAt || '' });
+      }
       setToast({ type: 'success', text: t(lang, 'account.recoverDone') });
       setRecoverOpen(false);
+      setRecoverOwnershipConfirmed(false);
     } catch {
       setRecoverStatus(t(lang, 'account.recoverFail'));
     } finally {
@@ -2164,6 +2184,16 @@ export default function AccountPage() {
                   </p>
                 ) : null}
                 <p className="muted small">{t(lang, 'account.recoverConfirmNote')}</p>
+                {recoverSelected.source === 'local' ? (
+                  <label className="flex items-start gap-2 text-xs" style={{ marginBottom: 8 }}>
+                    <input
+                      type="checkbox"
+                      checked={recoverOwnershipConfirmed}
+                      onChange={(e) => setRecoverOwnershipConfirmed(e.target.checked)}
+                    />
+                    <span>{t(lang, 'account.recoverOwnershipConfirm')}</span>
+                  </label>
+                ) : null}
                 <button
                   type="button"
                   className="primary"
