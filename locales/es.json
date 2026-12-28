@@ -770,5 +770,17 @@
   "payments.loading": "Cargando historial de pagos…",
   "payments.error": "No pudimos cargar su historial de pagos. Inténtelo de nuevo.",
   "payments.amount": "{amount} {currency}",
-  "chat.quick.interview": "Preparación de entrevistas"
+  "chat.quick.interview": "Preparación de entrevistas",
+  "studio.previewTitle": "Vista previa formateada",
+  "studio.downloading": "Descargando…",
+  "account.viewResume": "Ver mi CV",
+  "account.noResume": "No se encontró un CV guardado. Créelo o súbalo en el Estudio de CV; la primera creación es gratuita y nunca consume una edición.",
+  "viewer.zoomIn": "Acercar",
+  "viewer.zoomOut": "Alejar",
+  "viewer.print": "Imprimir",
+  "viewer.download": "Descargar PDF",
+  "viewer.close": "Volver al panel",
+  "viewer.empty": "Su CV aún está vacío. Abra el Estudio de CV para crearlo.",
+  "account.freeEditsHistorical": "El uso anterior de ediciones es anterior al registro de cambios y se cuenta en « Ediciones utilizadas ».",
+  "account.downloadError": "No pudimos descargar el PDF. Inténtelo de nuevo."
 }

@@ -5,7 +5,8 @@ import { useAuth } from '../auth/AuthContext';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { saveResumeDraft, loadResumeDraft, downloadTextFile } from '../lib/userAccess.js';
-import { readSelectedPlan, getPlanById, localize } from '../lib/plans.js';
+import { getPlanById, localize } from '../lib/plans.js';
+import { getResumeDraft } from '../lib/resumeApi.js';
 import { recordClientServiceEvent } from '../lib/billingApi.js';
 import { setNextToast, consumeNextToast } from '../lib/toast.js';
 import JourneyStepper, { type StepperStep } from '../components/JourneyStepper';
@@ -40,7 +41,7 @@ function splitLines(text) {
 
 export default function StudioPage() {
   const { lang } = useLangOptional();
-  const { user, loading, subscriptionActive } = useAuth();
+  const { user, loading, subscriptionActive, planId } = useAuth();
   const [mode, setMode] = useState('upload');
   const [fileName, setFileName] = useState('');
   const [rawText, setRawText] = useState('');
@@ -84,7 +85,14 @@ export default function StudioPage() {
     }
   });
   const draftRef = useRef<HTMLDivElement>(null);
-  const selectedPlan = useMemo(() => getPlanById(readSelectedPlan()), []);
+  // The purchased plan comes ONLY from the authenticated server-side record
+  // (AuthContext → Firestore users/{uid}.planId). LocalStorage selections are
+  // never used as the plan — that caused Basic to be shown for Pro customers.
+  const selectedPlan = useMemo(() => (planId ? getPlanById(planId) : null), [planId]);
+  const actionParam = useMemo(
+    () => new URLSearchParams(window.location.search).get('action') || '',
+    []
+  );
   const sessionId = useMemo(
     () => new URLSearchParams(window.location.search).get('session_id'),
     []
@@ -161,6 +169,56 @@ export default function StudioPage() {
     }, 80);
     return () => window.clearTimeout(id);
   }, [justParsed]);
+
+  // Load the LATEST SAVED resume from server-side storage on every visit.
+  // This keeps the Studio populated across logout/login, refresh and devices.
+  // Browser localStorage is only a fallback when the server has no draft.
+  useEffect(() => {
+    if (!user || loading || !subscriptionActive) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await getResumeDraft();
+        if (cancelled || !data || !data.found || !data.draft) return;
+        const draft = data.draft || {};
+        const toText = (v: unknown) => (Array.isArray(v) ? v.join('\n') : String(v || ''));
+        setParsed(draft);
+        saveResumeDraft(draft);
+        setForm({
+          name: String(draft.name || ''),
+          email: String(draft.email || ''),
+          phone: String(draft.phone || ''),
+          summary: String(draft.summary || ''),
+          experience: toText(draft.experience),
+          education: toText(draft.education),
+          skills: toText(draft.skills),
+        });
+      } catch {
+        /* keep local fallback */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user, loading, subscriptionActive]);
+
+  // Deep-link actions from the Dashboard's free-edit buttons.
+  useEffect(() => {
+    if (!actionParam || loading) return;
+    const target =
+      actionParam === 'preview'
+        ? 'studio-preview'
+        : actionParam === 'edit'
+          ? 'studio-editor'
+          : actionParam === 'approve'
+            ? 'studio-actions'
+            : '';
+    if (!target) return;
+    const id = window.setTimeout(() => {
+      document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 150);
+    return () => window.clearTimeout(id);
+  }, [actionParam, loading, parsed]);
 
   function applyParsed(p) {
     const draft = {
@@ -677,7 +735,50 @@ export default function StudioPage() {
       {message ? <p className="banner ok">{message}</p> : null}
 
       {parsed ? (
-        <div ref={draftRef} className={justParsed ? 'panel parsed highlight' : 'panel parsed'}>
+        <div id="studio-preview" className="panel parsed resume-preview">
+          <h2>{t(lang, 'studio.previewTitle')}</h2>
+          <div className="resume-preview__head">
+            <strong>{parsed.name || '—'}</strong>
+            <span className="muted">
+              {[parsed.email, parsed.phone].filter(Boolean).join(' · ')}
+            </span>
+          </div>
+          {parsed.summary ? <p>{parsed.summary}</p> : null}
+          {Array.isArray(parsed.experience) && parsed.experience.length ? (
+            <>
+              <h3>{t(lang, 'studio.experience')}</h3>
+              <ul>
+                {parsed.experience.map((line: string, i: number) => (
+                  <li key={i}>{line}</li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+          {Array.isArray(parsed.education) && parsed.education.length ? (
+            <>
+              <h3>{t(lang, 'studio.education')}</h3>
+              <ul>
+                {parsed.education.map((line: string, i: number) => (
+                  <li key={i}>{line}</li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+          {Array.isArray(parsed.skills) && parsed.skills.length ? (
+            <>
+              <h3>{t(lang, 'studio.skills')}</h3>
+              <p>{parsed.skills.join(', ')}</p>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+
+      {parsed ? (
+        <div
+          ref={draftRef}
+          id="studio-editor"
+          className={justParsed ? 'panel parsed highlight' : 'panel parsed'}
+        >
           <h2>{t(lang, 'studio.parsed')}</h2>
           <div className="form-grid">
             <label>
@@ -726,7 +827,7 @@ export default function StudioPage() {
               />
             </label>
           </div>
-          <div className="actions">
+          <div id="studio-actions" className="actions">
             <button
               type="button"
               className="primary"

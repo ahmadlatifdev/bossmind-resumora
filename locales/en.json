@@ -917,5 +917,17 @@
   "payments.loading": "Loading payment history…",
   "payments.error": "We could not load your payment history. Please try again.",
   "payments.amount": "{amount} {currency}",
-  "chat.quick.interview": "Interview Preparation"
+  "chat.quick.interview": "Interview Preparation",
+  "studio.previewTitle": "Formatted preview",
+  "studio.downloading": "Downloading…",
+  "account.viewResume": "View My Resume",
+  "account.noResume": "No saved resume found. Create or upload one in Resume Studio — your first creation is free and never consumes an edit.",
+  "viewer.zoomIn": "Zoom in",
+  "viewer.zoomOut": "Zoom out",
+  "viewer.print": "Print",
+  "viewer.download": "Download PDF",
+  "viewer.close": "Return to Dashboard",
+  "viewer.empty": "Your resume is still empty. Open Resume Studio to build it.",
+  "account.freeEditsHistorical": "Earlier edit usage predates the change log and is counted in “Previously used edits”.",
+  "account.downloadError": "We could not download the PDF. Please try again."
 }

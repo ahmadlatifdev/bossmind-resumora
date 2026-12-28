@@ -9,6 +9,8 @@ import {
   listRefundHistory,
   listPaymentHistory,
 } from '../lib/billingApi.js';
+import { getResumeDraft, downloadResumePdf } from '../lib/resumeApi.js';
+import ResumeViewer from '../components/ResumeViewer';
 import { getPlanById, localize, getTierLimits } from '../lib/plans.js';
 import { requestEmailVerification } from '../lib/authActions';
 import {
@@ -205,6 +207,12 @@ export default function AccountPage() {
   const [payments, setPayments] = useState<any[]>([]);
   const [paymentsLoading, setPaymentsLoading] = useState(false);
   const [paymentsError, setPaymentsError] = useState('');
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [viewerDraft, setViewerDraft] = useState<Record<string, any> | null>(null);
+  const [viewerBusy, setViewerBusy] = useState(false);
+  const [viewerError, setViewerError] = useState('');
+  const [downloadBusy, setDownloadBusy] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
   // Entitlements come ONLY from authenticated server-side records (Firestore
   // users/{uid}.planId via AuthContext). A locally selected or remembered plan
   // is NEVER treated as a purchased plan, and no fallback plan is invented.
@@ -309,6 +317,58 @@ export default function AccountPage() {
       cancelled = true;
     };
   }, [user]);
+
+  async function openViewer() {
+    setViewerBusy(true);
+    setViewerError('');
+    setDownloadError('');
+    try {
+      const data = await getResumeDraft();
+      if (data && data.found && data.draft) {
+        setViewerDraft(data.draft);
+      } else {
+        setViewerDraft(null);
+        setViewerError(t(lang, 'account.noResume'));
+      }
+    } catch (err) {
+      setViewerDraft(null);
+      setViewerError(err instanceof Error ? err.message : t(lang, 'account.noResume'));
+    } finally {
+      setViewerBusy(false);
+      setViewerOpen(true);
+    }
+  }
+
+  async function downloadUpdatedResume() {
+    if (downloadBusy) return;
+    setDownloadBusy(true);
+    setDownloadError('');
+    try {
+      const data = await getResumeDraft();
+      if (!data || !data.found || !data.draft) {
+        setDownloadError(t(lang, 'account.noResume'));
+        return;
+      }
+      const { blob, filename } = await downloadResumePdf({
+        draft: data.draft,
+        template: 'clean',
+        lang: lang || 'en',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setToast({ type: 'success', text: t(lang, 'studio.downloadDraft') });
+    } catch (err) {
+      setDownloadError(err instanceof Error ? err.message : t(lang, 'account.downloadError'));
+    } finally {
+      setDownloadBusy(false);
+    }
+  }
 
   async function openCancelModal() {
     setModalOpen(true);
@@ -979,7 +1039,9 @@ export default function AccountPage() {
           <li>
             {counters.recentEdits > 0
               ? tFormat(lang, 'account.freeEditsHistory', { n: counters.recentEdits })
-              : t(lang, 'account.freeEditsNoHistory')}
+              : counters.editsUsed > 0
+                ? t(lang, 'account.freeEditsHistorical')
+                : t(lang, 'account.freeEditsNoHistory')}
           </li>
           {counters.lastEditAt ? (
             <li>
@@ -991,16 +1053,35 @@ export default function AccountPage() {
             </li>
           ) : null}
         </ul>
+        {downloadError ? <p className="error-text">{downloadError}</p> : null}
         <div className="luxury-pdf-list" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <button
+            type="button"
+            onClick={openViewer}
+            disabled={viewerBusy}
+            className="primary"
+            style={{
+              display: 'inline-block',
+              padding: '10px 18px',
+              borderRadius: 999,
+              background: 'var(--color-gold)',
+              border: 'none',
+              color: 'var(--color-navy)',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            {t(lang, 'account.viewResume')}
+          </button>
           <a
-            href="/resume-studio"
+            href="/resume-studio?action=edit"
             className="primary"
             style={{ display: 'inline-block', padding: '10px 18px', borderRadius: 999 }}
           >
             {t(lang, 'account.freeEditsEdit')}
           </a>
           <a
-            href="/resume-studio"
+            href="/resume-studio?action=preview"
             style={{
               display: 'inline-block',
               padding: '10px 18px',
@@ -1013,7 +1094,7 @@ export default function AccountPage() {
             {t(lang, 'account.freeEditsPreview')}
           </a>
           <a
-            href="/resume-studio"
+            href="/resume-studio?action=approve"
             style={{
               display: 'inline-block',
               padding: '10px 18px',
@@ -1025,19 +1106,23 @@ export default function AccountPage() {
           >
             {t(lang, 'account.freeEditsSave')}
           </a>
-          <a
-            href="/resume-studio"
+          <button
+            type="button"
+            onClick={downloadUpdatedResume}
+            disabled={downloadBusy}
             style={{
               display: 'inline-block',
               padding: '10px 18px',
               borderRadius: 999,
               border: '1px solid var(--color-gold)',
+              background: 'transparent',
               color: 'var(--color-navy)',
               textDecoration: 'none',
+              cursor: 'pointer',
             }}
           >
-            {t(lang, 'account.freeEditsDownload')}
-          </a>
+            {downloadBusy ? t(lang, 'studio.downloading') : t(lang, 'account.freeEditsDownload')}
+          </button>
         </div>
       </section>
 
@@ -1561,6 +1646,16 @@ export default function AccountPage() {
         lang={lang}
         disabled={!refundPreview}
         amountText={refundPreview ? refundPreview.refund_formatted : null}
+      />
+
+      <ResumeViewer
+        open={viewerOpen}
+        draft={viewerDraft}
+        busy={viewerBusy}
+        error={viewerError}
+        onClose={() => setViewerOpen(false)}
+        onDownload={downloadUpdatedResume}
+        downloadBusy={downloadBusy}
       />
 
       {luxModal ? (

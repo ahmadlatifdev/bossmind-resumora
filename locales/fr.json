@@ -770,5 +770,17 @@
   "payments.loading": "Chargement de l’historique des paiements…",
   "payments.error": "Impossible de charger votre historique de paiements. Veuillez réessayer.",
   "payments.amount": "{amount} {currency}",
-  "chat.quick.interview": "Préparation aux entretiens"
+  "chat.quick.interview": "Préparation aux entretiens",
+  "studio.previewTitle": "Aperçu formaté",
+  "studio.downloading": "Téléchargement…",
+  "account.viewResume": "Voir mon CV",
+  "account.noResume": "Aucun CV enregistré. Créez-en ou téléversez-en un dans le Studio CV — la première création est gratuite et ne consomme jamais de modification.",
+  "viewer.zoomIn": "Zoom avant",
+  "viewer.zoomOut": "Zoom arrière",
+  "viewer.print": "Imprimer",
+  "viewer.download": "Télécharger le PDF",
+  "viewer.close": "Retour au tableau de bord",
+  "viewer.empty": "Votre CV est encore vide. Ouvrez le Studio CV pour le créer.",
+  "account.freeEditsHistorical": "Les modifications antérieures datent d’avant le journal des changements et sont comptées dans « Modifications déjà utilisées ».",
+  "account.downloadError": "Impossible de télécharger le PDF. Veuillez réessayer."
 }
