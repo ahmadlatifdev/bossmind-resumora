@@ -286,6 +286,10 @@
         "function": "parseResumeUpload"
       },
       {
+        "source": "/api/resume/draft",
+        "function": "getResumeDraft"
+      },
+      {
         "source": "/api/resume/pdf",
         "function": "generateResumePDF"
       },

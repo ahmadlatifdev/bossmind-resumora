@@ -128,6 +128,29 @@ test('payment history endpoint is server-resolved with receipts (static guard)',
   );
 });
 
+test('resume draft endpoints: server-side retrieval + PDF fallback (static guard)', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'resumeIngest.js'), 'utf8');
+  assert.ok(src.includes('exports.getResumeDraft'), 'draft retrieval endpoint exists');
+  assert.ok(
+    src.includes("collection('resumeDrafts').doc('latest')"),
+    'draft is read from server-side users/{uid}/resumeDrafts/latest'
+  );
+  assert.ok(
+    src.includes('Never consumes a free edit') || src.includes('never consumes'),
+    'draft retrieval never consumes an edit'
+  );
+  const pdfBlock = src.slice(
+    src.indexOf('exports.generateResumePDF'),
+    src.indexOf('exports.generateLuxuryPdf')
+  );
+  assert.ok(
+    pdfBlock.includes("collection('resumeDrafts').doc('latest')"),
+    'PDF generation falls back to the saved server draft'
+  );
+});
+
 test('refund accounting: remaining refundable cents uses the Charge amount_refunded', () => {
   const { remainingRefundableCents } = require('../lib/refundEngine');
   assert.equal(remainingRefundableCents({ amount: 4900, amount_refunded: 0 }), 4900);

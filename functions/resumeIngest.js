@@ -614,6 +614,77 @@ exports.parseResumeUpload = onRequest(
   }
 );
 
+// ---------------------------------------------------------------- resume draft retrieval
+
+/**
+ * getResumeDraft — returns the authenticated user's LATEST SAVED resume from
+ * server-side storage so the Studio and Dashboard are populated identically on
+ * every device and session (never from per-browser localStorage alone).
+ * - Auth required (401 AUTH_REQUIRED).
+ * - Active entitlement required (403 ENTITLEMENT_INACTIVE).
+ * - Never consumes a free edit.
+ */
+exports.getResumeDraft = onRequest(
+  {
+    region: 'us-central1',
+    cors: false,
+    timeoutSeconds: 20,
+    memory: '256MiB',
+  },
+  async (req, res) => {
+    cors(res, req);
+    if (req.method === 'OPTIONS') {
+      res.status(204).send('');
+      return;
+    }
+    if (req.method !== 'GET') {
+      sendError(res, 405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
+      return;
+    }
+    const decoded = await verifyIdToken(req);
+    if (!decoded) {
+      sendError(res, 401, 'AUTH_REQUIRED', 'Authentication required. Please sign in.');
+      return;
+    }
+    let ent;
+    try {
+      ent = await resolveActiveEntitlement(db, decoded.uid);
+    } catch (err) {
+      sendError(res, 503, 'ENTITLEMENT_LOOKUP_FAILED', 'We could not verify your plan right now.');
+      return;
+    }
+    if (!ent.active) {
+      sendError(res, 403, 'ENTITLEMENT_INACTIVE', 'An active purchased plan is required.');
+      return;
+    }
+
+    try {
+      const userRef = db.collection('users').doc(String(decoded.uid));
+      const draftSnap = await userRef.collection('resumeDrafts').doc('latest').get();
+      let draft = null;
+      let savedAt = null;
+      if (draftSnap.exists) {
+        draft = draftSnap.data() || {};
+        savedAt = draft.updatedAt || null;
+      }
+      const userSnap = await userRef.get();
+      const userData = userSnap.exists ? userSnap.data() || {} : {};
+      return res.status(200).json({
+        ok: true,
+        found: Boolean(draft),
+        draft,
+        savedAt,
+        planId: ent.plan,
+        editsUsed: Number(userData.editsUsed || 0),
+        lastEditAt: userData.lastEditAt || null,
+      });
+    } catch (err) {
+      console.error('[resumeIngest] getResumeDraft failed:', (err && err.message) || err);
+      sendError(res, 503, 'DB_UNAVAILABLE', 'We could not load your saved resume right now.');
+    }
+  }
+);
+
 // ---------------------------------------------------------------- PDF generation
 
 /**
@@ -686,9 +757,23 @@ exports.generateResumePDF = onRequest(
     const summary = planSummary(planId, downloadsUsed);
 
     const body = parseBody(req);
-    const draft = body.draft && typeof body.draft === 'object' ? body.draft : {};
+    let draft = body.draft && typeof body.draft === 'object' ? body.draft : {};
     const template = String(body.template || 'clean').toLowerCase();
     const lang = ['en', 'fr', 'es'].includes(String(body.lang)) ? String(body.lang) : 'en';
+
+    // When no draft is sent, render the LATEST SAVED resume from server-side
+    // storage (Dashboard "Download Updated Resume" path). Downloading never
+    // consumes a free edit.
+    if (!draft || Object.keys(draft).length === 0) {
+      try {
+        const savedSnap = await userRef.collection('resumeDrafts').doc('latest').get();
+        if (savedSnap.exists && savedSnap.data()) {
+          draft = savedSnap.data() || {};
+        }
+      } catch (err) {
+        console.warn('[resumeIngest] saved draft read failed', (err && err.message) || err);
+      }
+    }
 
     if (template === 'luxury' && !summary.capabilities.luxuryPdfs) {
       sendError(
