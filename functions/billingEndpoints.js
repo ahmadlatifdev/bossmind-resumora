@@ -80,6 +80,7 @@ async function resolveRefundablePurchase(stripe, userData) {
   return {
     paymentIntentId,
     chargeId: String(charge.id),
+    currency: String(charge.currency || 'usd').toLowerCase(),
     remainingCents: remaining,
     chargedAt: charge.created ? new Date(Number(charge.created) * 1000).toISOString() : null,
   };
@@ -243,6 +244,7 @@ function registerBillingEndpoints(exports) {
           plan_id: ctx.planId,
           payment_intent_id: purchase.paymentIntentId,
           charge_id: purchase.chargeId,
+          currency: purchase.currency,
           charged_at: purchase.chargedAt,
           ...preview,
         });
@@ -375,7 +377,13 @@ function registerBillingEndpoints(exports) {
         if (!purchase) {
           return res.status(400).json({ error: 'No eligible payment found to refund' });
         }
-        const { paymentIntentId, remainingCents, chargedAt, chargeId } = purchase;
+        const {
+          paymentIntentId,
+          remainingCents,
+          chargedAt,
+          chargeId,
+          currency: purchaseCurrency,
+        } = purchase;
 
         // Duplicate-submission guard: a processed refund for this customer is
         // terminal — never create a second financial transaction.
@@ -415,6 +423,23 @@ function registerBillingEndpoints(exports) {
             error: 'The refund amount changed since you reviewed it. Please refresh the preview.',
             code: 'REFUND_AMOUNT_CHANGED',
             currentRefundCents: refundAmount,
+          });
+        }
+
+        // Bind the confirmation to the exact approved purchase identity: the
+        // charge and currency from the preview must match the server-resolved
+        // purchase (client values are validated, never used as the source).
+        const clientChargeId = String(body.chargeId || '').trim();
+        const clientCurrency = String(body.currency || '')
+          .trim()
+          .toLowerCase();
+        if (
+          (clientChargeId && clientChargeId !== chargeId) ||
+          (clientCurrency && clientCurrency !== purchaseCurrency)
+        ) {
+          return res.status(409).json({
+            error: 'The purchase you confirmed no longer matches. Please refresh the preview.',
+            code: 'REFUND_PURCHASE_MISMATCH',
           });
         }
 
@@ -491,14 +516,18 @@ function registerBillingEndpoints(exports) {
         if (!ctx.decoded && process.env.ALLOW_UNAUTH_BILLING !== 'true') {
           return res.status(401).json({ error: 'Authentication required' });
         }
-        let totalPaid = 0;
-        if (ctx.stripe && ctx.customerId) {
-          const charges = await ctx.stripe.charges.list({ customer: ctx.customerId, limit: 20 });
-          totalPaid = charges.data
-            .filter((c) => c.paid)
-            .reduce((s, c) => s + Number(c.amount || 0), 0);
+        // Same single-purchase binding as V1 — never aggregate payments.
+        let purchase = null;
+        if (ctx.userId) {
+          const userSnap = await getFirestore().collection('users').doc(String(ctx.userId)).get();
+          const userData = userSnap.exists ? userSnap.data() || {} : {};
+          purchase = await resolveRefundablePurchase(ctx.stripe, userData);
+        } else {
+          purchase = await resolveRefundablePurchase(ctx.stripe, {
+            stripeCustomerId: ctx.customerId,
+          });
         }
-        if (totalPaid <= 0) {
+        if (!purchase) {
           // No verified payment records: never fall back to advertised prices.
           return res.status(200).json({
             ok: true,
@@ -514,9 +543,16 @@ function registerBillingEndpoints(exports) {
           customerId: ctx.customerId,
           subscriptionId: ctx.subscriptionId,
           planId: ctx.planId,
-          totalPaidCents: totalPaid,
+          totalPaidCents: purchase.remainingCents,
         });
-        return res.status(200).json({ ok: true, ...preview });
+        return res.status(200).json({
+          ok: true,
+          payment_intent_id: purchase.paymentIntentId,
+          charge_id: purchase.chargeId,
+          currency: purchase.currency,
+          charged_at: purchase.chargedAt,
+          ...preview,
+        });
       } catch (err) {
         return res.status(500).json({ error: err.message || 'Preview v2 failed' });
       }

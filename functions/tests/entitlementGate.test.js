@@ -77,6 +77,15 @@ test('refund accounting: remaining refundable cents uses the Charge amount_refun
   assert.equal(remainingRefundableCents({ amount: 4900, amount_refunded: 1617 }), 3283);
   assert.equal(remainingRefundableCents({ amount: 4900, amount_refunded: 4900 }), 0);
   assert.equal(remainingRefundableCents({ amount: 0 }), 0);
+  // Captured amounts are authoritative when present (Stripe partial capture).
+  assert.equal(
+    remainingRefundableCents({ amount: 4900, amount_captured: 3200, amount_refunded: 0 }),
+    3200
+  );
+  assert.equal(
+    remainingRefundableCents({ amount: 4900, amount_captured: 3200, amount_refunded: 1000 }),
+    2200
+  );
 });
 
 test('refund submissions require an approved expected amount (static guard)', () => {
@@ -85,12 +94,38 @@ test('refund submissions require an approved expected amount (static guard)', ()
   const src = fs.readFileSync(path.join(__dirname, '..', 'billingEndpoints.js'), 'utf8');
   assert.ok(src.includes('EXPECTED_REFUND_REQUIRED'), 'missing approved amount is rejected');
   assert.ok(src.includes('REFUND_AMOUNT_CHANGED'), 'drifted amount is rejected');
+  assert.ok(src.includes('REFUND_PURCHASE_MISMATCH'), 'purchase identity mismatch is rejected');
   assert.ok(
     src.includes('resolveRefundablePurchase'),
     'preview and processing share one purchase resolver'
   );
+  const v2Start = src.indexOf('exports.getRefundPreviewV2 =');
+  const v2End = src.indexOf('exports.getRevenueAnalytics =');
+  const v2Block = src.slice(v2Start, v2End);
   assert.ok(
-    !src.includes('amount_refunded || 0) - Number(pi.amount_refunded'),
-    'no PaymentIntent-level refund math'
+    v2Block.includes('resolveRefundablePurchase'),
+    'V2 uses the single-purchase resolver (no aggregation)'
+  );
+  assert.ok(
+    !/\.reduce\(\(s, c\) => s \+ Number\(c\.amount/.test(v2Block),
+    'V2 no longer aggregates charges'
+  );
+});
+
+test('both refund submit paths require a verified preview (client static guard)', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const src = fs.readFileSync(
+    path.join(__dirname, '..', '..', 'src', 'pages', 'AccountPage.tsx'),
+    'utf8'
+  );
+  assert.ok(
+    src.includes('expectedRefundCents: Number(refundPreview.refund_cents)'),
+    'refund modal sends the approved amount'
+  );
+  assert.ok(src.includes('openRefundModal'), 'refund modal fetches the verified preview first');
+  assert.ok(
+    src.includes('disabled={!refundPreview}'),
+    'confirm disabled without a verified preview'
   );
 });

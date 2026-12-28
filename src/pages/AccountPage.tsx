@@ -98,7 +98,7 @@ function CancelModal({ open, onClose, preview, loading, error, onConfirm, lang }
   );
 }
 
-function RefundModal({ open, onClose, loading, error, onConfirm, lang }) {
+function RefundModal({ open, onClose, loading, error, onConfirm, lang, disabled, amountText }) {
   if (!open) return null;
   return (
     <div className="cancel-modal-backdrop" role="presentation" onClick={onClose}>
@@ -111,6 +111,11 @@ function RefundModal({ open, onClose, loading, error, onConfirm, lang }) {
       >
         <h2 id="refund-modal-title">{t(lang, 'refund.requestButton')}</h2>
         <p>{t(lang, 'refund.confirmWarning')}</p>
+        {amountText ? (
+          <p className="cancel-modal__refund">
+            {t(lang, 'cancel.refundAmount')}: <strong>{amountText}</strong>
+          </p>
+        ) : null}
         {error ? <p className="error-text">{error}</p> : null}
         <div className="cancel-modal__actions">
           <button type="button" className="btn-keep" onClick={onClose} disabled={loading}>
@@ -120,7 +125,7 @@ function RefundModal({ open, onClose, loading, error, onConfirm, lang }) {
             type="button"
             className="btn-confirm-cancel"
             onClick={onConfirm}
-            disabled={loading}
+            disabled={loading || disabled}
           >
             {loading ? t(lang, 'refund.working') : t(lang, 'refund.confirm')}
           </button>
@@ -142,6 +147,7 @@ export default function AccountPage() {
   const [refundModalOpen, setRefundModalOpen] = useState(false);
   const [refundBusy, setRefundBusy] = useState(false);
   const [refundPending, setRefundPending] = useState(false);
+  const [refundPreview, setRefundPreview] = useState<any>(null);
   const [refundError, setRefundError] = useState('');
   const [luxModal, setLuxModal] = useState<'cover_letter' | 'career_guide' | null>(null);
   const [luxForm, setLuxForm] = useState({
@@ -290,18 +296,52 @@ export default function AccountPage() {
     }
   }
 
+  async function openRefundModal() {
+    setRefundModalOpen(true);
+    setRefundError('');
+    setRefundPreview(null);
+    try {
+      const data = await getRefundPreview({});
+      if (data && data.verification_unavailable) {
+        setRefundError(t(lang, 'cancel.verificationUnavailable'));
+        return;
+      }
+      setRefundPreview(data);
+    } catch {
+      setRefundError(t(lang, 'cancel.verificationUnavailable'));
+    }
+  }
+
   async function requestRefund() {
+    if (!refundPreview || refundBusy) return;
     setRefundBusy(true);
     setRefundError('');
     try {
-      await processClientRefund();
+      await processClientRefund({
+        expectedRefundCents: Number(refundPreview.refund_cents),
+        chargeId: refundPreview.charge_id || '',
+        currency: refundPreview.currency || 'usd',
+      });
       setRefundModalOpen(false);
       setRefundPending(true);
       setToast({ type: 'success', text: t(lang, 'refund.success') });
       await loadRefunds();
     } catch (err) {
-      setRefundError(err.message || t(lang, 'refund.error'));
-      setToast({ type: 'error', text: err.message || t(lang, 'refund.error') });
+      const message = String(err instanceof Error ? err.message : '');
+      if (
+        /REFUND_AMOUNT_CHANGED|REFUND_PURCHASE_MISMATCH|amount changed|no longer matches/i.test(
+          message
+        )
+      ) {
+        setRefundPreview(null);
+        setRefundError(t(lang, 'cancel.amountChanged'));
+      } else if (/REFUND_ALREADY_PROCESSED|already been processed/i.test(message)) {
+        setRefundPreview(null);
+        setRefundError(t(lang, 'cancel.alreadyProcessed'));
+      } else {
+        setRefundError(message || t(lang, 'refund.error'));
+        setToast({ type: 'error', text: message || t(lang, 'refund.error') });
+      }
     } finally {
       setRefundBusy(false);
     }
@@ -769,7 +809,7 @@ export default function AccountPage() {
           <button
             type="button"
             className="btn-cancel-plan"
-            onClick={() => setRefundModalOpen(true)}
+            onClick={openRefundModal}
             disabled={refundPending}
           >
             {refundPending ? t(lang, 'refund.pendingButton') : t(lang, 'refund.requestButton')}
@@ -1241,6 +1281,8 @@ export default function AccountPage() {
         error={refundError}
         onConfirm={requestRefund}
         lang={lang}
+        disabled={!refundPreview}
+        amountText={refundPreview ? refundPreview.refund_formatted : null}
       />
 
       {luxModal ? (

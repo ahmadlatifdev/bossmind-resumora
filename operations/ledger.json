@@ -2854,5 +2854,21 @@
     ],
     "tests": "312 pass, 0 fail; frontend build pass",
     "honestNote": "Full customer-journey verification for all 54 features (7 isolated accounts, screenshots, Stripe test-mode refunds) remains BLOCKED on owner browser + Stripe test keys; no feature is claimed complete on button existence alone."
+  },
+  "refundBindingRound2_20261228": {
+    "recordedAt": "2026-12-28T06:00:00Z",
+    "verdict": "Four refund defects from the 5ceccf9 review resolved. (1) The second refund button (Request Refund modal) now fetches the verified preview first and REQUIRES the approved amount: confirm is disabled without a preview, and submits expectedRefundCents + chargeId + currency. (2) getRefundPreviewV2 no longer aggregates payments - it uses the shared resolveRefundablePurchase (single purchase) like V1. (3) Purchase identity is bound server-side: processClientRefund validates the client-supplied chargeId/currency against the server-resolved purchase (409 REFUND_PURCHASE_MISMATCH); the server always resolves the purchase itself from the authenticated user doc. (4) Refundable balance uses the CAPTURED amount: remainingRefundableCents now uses amount_captured when present minus amount_refunded (Stripe partial-capture correctness). Tests: 313 pass (capture math + V2 no-aggregation + mismatch + both-client-paths guards); build pass. Stripe test-mode E2E remains owner-gated.",
+    "files": [
+      "functions/lib/refundEngine.js",
+      "functions/billingEndpoints.js",
+      "src/pages/AccountPage.tsx",
+      "functions/tests/entitlementGate.test.js"
+    ],
+    "tests": "313 pass, 0 fail; frontend build pass",
+    "publicAccess": "NOT enabled (Cloud Run auth required remains)",
+    "blocked": [
+      "Stripe test-mode handler E2E (owner test keys)",
+      "production customer testing (owner browser)"
+    ]
   }
 }
