@@ -3100,5 +3100,25 @@
       "owner browser session for authenticated screenshots",
       "original browser profile (kept intact, recovery runs in-browser)"
     ]
+  },
+  "secureRoutingInvestigation20261228": {
+    "recordedAt": "2026-12-28T23:00:00Z",
+    "verdict": "Permission-failure root cause IDENTIFIED with unsuppressed evidence. The exact Google error is: FAILED_PRECONDITION \"One or more users named in the policy do not belong to a permitted customer, perhaps due to an organization policy.\" = Domain Restricted Sharing enforced at ORG level (project-level org-policies list is EMPTY; constraint inherited). Verified empirically: allUsers grant blocked (assistant identity), firebase-hosting@system.gserviceaccount.com blocked (external domain), BUT the project own service account service-994522492058@gcf-admin-robot.iam.gserviceaccount.com grant SUCCEEDED - the policy permits project-owned identities only. Hosting rewrites call the private services with either an EMPTY Authorization header or an unverifiable token (Cloud Run logs), so no IAM grant reachable by me can restore the route without allUsers. SECURE OPTIONS for the owner: (A) deploy getResumeDraft + listPaymentHistory as GEN1 functions (hosting invokes gen1 authenticated, no allUsers needed) - code-level change, needs approval; (B) org-level exception for this project; (C) keep Require authentication and accept those two buttons stay blocked. Require authentication REMAINS SELECTED. Workflow now captures actual sanitized errors (no suppression/relabeling). Shared memory: bossmind_memory_outbox EMPTY, neon_sync_outbox has ONE stale item (2026-09-24) - the external worker pipeline is idle/stale; synchronization NOT verified operational. env_rollback_proposal: 3 stale proposals (Aug/Sep 2026, 2 awaiting_approval + 1 approved_awaiting_ops never completed); current finding env_price_drift (heal.rca.envPrices, plans basic/balanced/professional/advanced) re-fires EVERY MINUTE (incidents 22:37+22:38 today) - fingerprint lastChangedAt 2026-12-13, stableCycles 22014. Recommendation: DO NOT approve stale proposals (they predate the 2026-12-13 fingerprint change); reconcile env price vars against checkoutPricing.APPROVED_PLANS (in-code authoritative) and refresh the fingerprint instead.",
+    "evidence": [
+      "FAILED_PRECONDITION (unsuppressed) on allUsers + hosting-SA grants",
+      "gcf-admin-robot grant SUCCEEDED (policy permits project-owned identities)",
+      "Cloud Run logs: Empty Authorization header / token could not be verified",
+      "bossmind_memory_outbox: 0 docs; neon_sync_outbox: 1 doc from 2026-09-24",
+      "system_remediations: 3 env_rollback_proposal (2 awaiting, 1 approved_awaiting_ops)",
+      "system_incidents: env_price_drift every minute since fingerprint change 2026-12-13"
+    ],
+    "files": [".github/workflows/deploy-prod.yml", "functions/tests/entitlementGate.test.js"],
+    "tests": "328 functions tests pass; build pass",
+    "ownerDecisionsNeeded": [
+      "secure routing option A/B/C for the two new endpoints",
+      "env drift reconciliation (do not approve stale rollbacks)",
+      "shared-memory worker repair (source outside this repo)"
+    ],
+    "publicAccess": "Require authentication remains selected - no change made"
   }
 }
