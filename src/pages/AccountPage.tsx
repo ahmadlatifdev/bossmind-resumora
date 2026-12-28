@@ -528,7 +528,7 @@ export default function AccountPage() {
         setRecoverStatus(t(lang, 'account.recoverFail'));
         return;
       }
-      await syncResumeDraft(draft);
+      await syncResumeDraft(draft, { recovery: true });
       setToast({ type: 'success', text: t(lang, 'account.recoverDone') });
       setRecoverOpen(false);
     } catch {

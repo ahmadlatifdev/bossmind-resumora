@@ -224,7 +224,7 @@ export default function StudioPage() {
   // Retry any drafts that were queued while offline on a previous visit.
   useEffect(() => {
     if (!user || loading || !subscriptionActive) return;
-    flushSyncQueue({ onStatus: setSyncStatus }).catch(() => {});
+    flushSyncQueue({ onStatus: setSyncStatus, uid: user?.uid || '' }).catch(() => {});
   }, [user, loading, subscriptionActive]);
 
   function applyParsed(p) {
@@ -257,7 +257,7 @@ export default function StudioPage() {
     // guards). Failures retry with backoff, queue offline and self-report to
     // the shared error memory.
     setSyncStatus('syncing');
-    saveResumeWithSync(draft, { onStatus: setSyncStatus }).then((result) => {
+    saveResumeWithSync(draft, { onStatus: setSyncStatus, uid: user?.uid || '' }).then((result) => {
       if (result && result.conflict) setSyncStatus('conflict');
     });
     setJustParsed(true);

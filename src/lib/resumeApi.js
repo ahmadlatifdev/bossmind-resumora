@@ -5,6 +5,7 @@
  */
 
 const RESUME_BASES = ['/api', 'https://resumora.net/api'];
+import { queueStorageKey, enqueueItem, removeItem, parseItems } from './syncQueue.mjs';
 
 async function authHeaders() {
   try {
@@ -37,8 +38,9 @@ export async function getResumeDraft() {
 
 /** POST /api/resume/draft — secure sync/restore. Never consumes a free edit.
  *  Server guards: empty documents never overwrite; previous version backed up;
- *  conflicts detected against baseSavedAt. */
-export async function syncResumeDraft(draft, { baseSavedAt = '' } = {}) {
+ *  conflicts detected against baseSavedAt; new modifications rejected in
+ *  favor of the edit transaction; `recovery` restores are explicitly flagged. */
+export async function syncResumeDraft(draft, { baseSavedAt = '', recovery = false } = {}) {
   const headers = {
     'Content-Type': 'application/json',
     ...(await authHeaders()),
@@ -49,7 +51,7 @@ export async function syncResumeDraft(draft, { baseSavedAt = '' } = {}) {
       const res = await fetch(`${base}/resume/draft`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ draft, baseSavedAt }),
+        body: JSON.stringify({ draft, baseSavedAt, recovery }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) return data;
@@ -68,17 +70,34 @@ export async function syncResumeDraft(draft, { baseSavedAt = '' } = {}) {
   throw new Error(lastError || 'Resume sync failed');
 }
 
-const SYNC_QUEUE_KEY = 'resumora_sync_queue_v1';
+const SYNC_QUEUE_MAX = 10;
 
-/** Offline-proof save: try the server with retries; persist to a recovery queue on failure. */
-export async function saveResumeWithSync(draft, { onStatus } = {}) {
-  const queue = readJsonLocal(SYNC_QUEUE_KEY, []);
+function readQueue(uid) {
+  try {
+    const raw = window.localStorage.getItem(queueStorageKey(uid));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+function writeQueue(uid, list) {
+  try {
+    window.localStorage.setItem(queueStorageKey(uid), JSON.stringify(list));
+  } catch {
+    /* storage full */
+  }
+}
+
+/** Offline-proof save: try the server with retries; persist to a per-user recovery queue on failure. */
+export async function saveResumeWithSync(draft, { onStatus, uid = '' } = {}) {
   let lastError = '';
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     try {
       if (onStatus) onStatus('syncing');
       const result = await syncResumeDraft(draft, { baseSavedAt: draft.savedAt || '' });
-      removeFromQueue(draft, queue);
+      writeQueue(uid, removeItem(readQueue(uid), JSON.stringify(draft)));
       if (onStatus) onStatus('synced');
       return { ok: true, ...result };
     } catch (err) {
@@ -92,24 +111,23 @@ export async function saveResumeWithSync(draft, { onStatus } = {}) {
       }
     }
   }
-  // Persistent recovery queue: the draft is never lost, and the next
+  // Persistent per-user recovery queue: the draft is never lost, and the next
   // successful visit retries the sync automatically.
-  enqueue(JSON.stringify(draft), queue);
+  writeQueue(uid, enqueueItem(readQueue(uid), JSON.stringify(draft), SYNC_QUEUE_MAX));
   if (onStatus) onStatus('queued');
   reportClientIssue('resume-sync', 'SYNC_FAILED', lastError).catch(() => {});
   return { ok: false, queued: true, error: lastError };
 }
 
-/** Retry any drafts queued while offline. Returns number of items synced. */
-export async function flushSyncQueue({ onStatus } = {}) {
-  const queue = readJsonLocal(SYNC_QUEUE_KEY, []);
+/** Retry drafts queued while offline (per authenticated user). */
+export async function flushSyncQueue({ onStatus, uid = '' } = {}) {
+  const queue = readQueue(uid);
   let synced = 0;
-  for (const raw of [...queue]) {
+  for (const { raw, draft } of parseItems(queue)) {
     try {
-      const draft = JSON.parse(raw);
       const result = await syncResumeDraft(draft, { baseSavedAt: draft.savedAt || '' });
       if (result.ok) {
-        removeFromQueue(draft, readJsonLocal(SYNC_QUEUE_KEY, []));
+        writeQueue(uid, removeItem(readQueue(uid), raw));
         synced += 1;
       }
     } catch {
@@ -118,34 +136,6 @@ export async function flushSyncQueue({ onStatus } = {}) {
   }
   if (synced && onStatus) onStatus('synced');
   return synced;
-}
-
-function readJsonLocal(key, fallback) {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : fallback;
-  } catch {
-    return fallback;
-  }
-}
-function enqueue(payload, queue) {
-  try {
-    const next = [...queue, { payload, at: new Date().toISOString() }].slice(-10);
-    window.localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(next));
-  } catch {
-    /* storage full */
-  }
-}
-function removeFromQueue(draft, queue) {
-  try {
-    const target = JSON.stringify(draft);
-    const next = queue.filter((e) => e.payload !== target);
-    window.localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(next));
-  } catch {
-    /* ignore */
-  }
 }
 
 /** Report a client-side failure into the central shared error memory. */

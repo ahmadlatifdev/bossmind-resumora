@@ -626,8 +626,41 @@ function canonicalDraftDoc(draft) {
   return {
     parsed: draft && typeof draft === 'object' ? draft : {},
     updatedAt: new Date().toISOString(),
-    contentHash: intake.hashString(JSON.stringify(draft || {})).slice(0, 24),
+    // SAME normalization the edit transaction uses, so unchanged content
+    // always produces an identical hash (verified no-op syncs).
+    contentHash: intake
+      .hashString(JSON.stringify(intake.normalizeDraftForHash(draft || {})))
+      .slice(0, 24),
   };
+}
+
+/**
+ * PURE decision for a secure sync/restore request. Prevents the sync endpoint
+ * from bypassing edit-credit enforcement: only content the server already
+ * knows (the current draft, a version-history backup, or a first-time save)
+ * is accepted — any NEW modification must go through the edit transaction.
+ */
+function decideSyncAction({
+  hasLatest,
+  latestHash,
+  latestSavedAt,
+  incomingHash,
+  baseSavedAt,
+  versionHashes,
+  recovery,
+}) {
+  if (hasLatest && incomingHash === latestHash) return { action: 'noop' };
+  if (!hasLatest) return { action: 'initial' };
+  if (baseSavedAt && latestSavedAt && baseSavedAt < latestSavedAt && incomingHash !== latestHash) {
+    return { action: 'conflict' };
+  }
+  // Explicit recovery (rate-limited, flagged by the client Recover flow only)
+  // may restore previously-saved content the server never saw.
+  if (recovery === true) return { action: 'restore' };
+  if (Array.isArray(versionHashes) && versionHashes.includes(incomingHash)) {
+    return { action: 'restore' };
+  }
+  return { action: 'reject' };
 }
 
 /** Normalize ANY stored draft doc into the flat resume object clients expect. */
@@ -702,12 +735,19 @@ exports.getResumeDraft = onRequest(
 
       if (req.method === 'POST') {
         // SECURE SYNC: explicit customer save/restore. Never consumes a free
-        // edit. Guards: empty documents can never overwrite an existing resume;
-        // every sync backs up the previous version first; conflicts are
-        // detected against the client's known save time.
+        // edit. Atomic validation inside a transaction: empty documents are
+        // rejected, conflicts are detected against the client's known save
+        // time, and ONLY content the server already knows (current draft,
+        // version-history backup, or first save) is accepted — new
+        // modifications must go through the edit transaction.
         const body = parseBody(req);
         const draft = body.draft && typeof body.draft === 'object' ? body.draft : {};
         const baseSavedAt = String(body.baseSavedAt || '').trim();
+        const recovery = body.recovery === true;
+        if (recovery && !rateLimit('resume-sync', req, { max: 6, windowMs: 60_000 })) {
+          sendError(res, 429, 'RATE_LIMITED', 'Too many recovery requests. Please wait a minute.');
+          return;
+        }
         const isEmpty =
           !draft ||
           (!String(draft.name || '').trim() &&
@@ -724,45 +764,91 @@ exports.getResumeDraft = onRequest(
           return;
         }
         const incoming = canonicalDraftDoc(draft);
-        const existing = await draftRef.get();
-        if (existing.exists) {
-          const prevDoc = existing.data() || {};
-          const prev = normalizeDraftDoc(prevDoc);
-          // Conflict detection: if the server has a NEWER save the client did
-          // not know about and the content differs, never silently overwrite.
-          if (
-            baseSavedAt &&
-            prev.savedAt &&
-            baseSavedAt < prev.savedAt &&
-            (prev.contentHash || '') !== incoming.contentHash
-          ) {
-            return res.status(409).json({
-              ok: false,
-              code: 'SYNC_CONFLICT',
-              error: 'Your resume was updated elsewhere. Review both versions before saving.',
-              serverDraft: prev,
+
+        let outcome;
+        try {
+          outcome = await db.runTransaction(async (txn) => {
+            const latestSnap = await txn.get(draftRef);
+            const latestDoc = latestSnap.exists ? latestSnap.data() || {} : null;
+            const hasLatest = Boolean(latestDoc);
+            const latestHash = latestDoc ? String(latestDoc.contentHash || '') : '';
+            const latestSavedAt = latestDoc ? String(latestDoc.updatedAt || '') : '';
+            let versionHashes = [];
+            try {
+              const vSnap = await txn.get(
+                draftsRef.where('contentHash', '==', incoming.contentHash).limit(5)
+              );
+              versionHashes = vSnap.docs.map((d) => String((d.data() || {}).contentHash || ''));
+            } catch {
+              versionHashes = [];
+            }
+            const decision = decideSyncAction({
+              hasLatest,
+              latestHash,
+              latestSavedAt,
+              incomingHash: incoming.contentHash,
+              baseSavedAt,
+              versionHashes,
+              recovery,
             });
-          }
-          // Identical content → no-op (verified sync).
-          if ((prev.contentHash || '') === incoming.contentHash) {
-            return res.status(200).json({ ok: true, synced: true, unchanged: true });
-          }
-          const prevEmpty = !(
-            String(prev.name || '').trim() ||
-            String(prev.summary || '').trim() ||
-            (Array.isArray(prev.experience) && prev.experience.length) ||
-            (Array.isArray(prev.skills) && prev.skills.length)
-          );
-          if (!prevEmpty) {
-            // Version history: keep the previous resume recoverable.
-            await draftsRef
-              .doc(`versions_${new Date().toISOString().replace(/[:.]/g, '-')}`)
-              .set({ ...prevDoc, backedUpAt: new Date().toISOString() });
-            await pruneVersions(draftsRef, 5);
-          }
+            if (decision.action === 'noop') {
+              return { action: 'noop' };
+            }
+            if (decision.action === 'reject') {
+              return { action: 'reject' };
+            }
+            if (decision.action === 'conflict') {
+              return {
+                action: 'conflict',
+                serverDraft: normalizeDraftDoc(latestDoc || {}),
+              };
+            }
+            // initial | restore: back up the current version first, then write.
+            if (latestDoc) {
+              const prev = normalizeDraftDoc(latestDoc);
+              const prevEmpty = !(
+                String(prev.name || '').trim() ||
+                String(prev.summary || '').trim() ||
+                (Array.isArray(prev.experience) && prev.experience.length) ||
+                (Array.isArray(prev.skills) && prev.skills.length)
+              );
+              if (!prevEmpty) {
+                txn.set(
+                  draftsRef.doc(`versions_${new Date().toISOString().replace(/[:.]/g, '-')}`),
+                  { ...latestDoc, backedUpAt: new Date().toISOString() }
+                );
+              }
+            }
+            txn.set(draftRef, incoming);
+            return { action: 'saved', savedAt: incoming.updatedAt };
+          });
+        } catch (err) {
+          console.error('[resumeIngest] sync transaction failed:', (err && err.message) || err);
+          sendError(res, 503, 'DB_UNAVAILABLE', 'We could not save your resume right now.');
+          return;
         }
-        await draftRef.set(incoming);
-        return res.status(200).json({ ok: true, synced: true, savedAt: incoming.updatedAt });
+
+        if (outcome.action === 'conflict') {
+          return res.status(409).json({
+            ok: false,
+            code: 'SYNC_CONFLICT',
+            error: 'Your resume was updated elsewhere. Review both versions before saving.',
+            serverDraft: outcome.serverDraft,
+          });
+        }
+        if (outcome.action === 'reject') {
+          return res.status(403).json({
+            ok: false,
+            code: 'EDIT_TRANSACTION_REQUIRED',
+            error:
+              'This looks like a new modification. Please use Resume Studio to edit — that keeps your free-edit balance accurate.',
+          });
+        }
+        if (outcome.action === 'noop') {
+          return res.status(200).json({ ok: true, synced: true, unchanged: true });
+        }
+        await pruneVersions(draftsRef, 5);
+        return res.status(200).json({ ok: true, synced: true, savedAt: outcome.savedAt });
       }
 
       const draftSnap = await draftRef.get();
@@ -821,6 +907,9 @@ async function pruneVersions(draftsRef, keep) {
     console.warn('[resumeIngest] version prune failed', (err && err.message) || err);
   }
 }
+
+// Exported for unit tests only — never used at runtime by other modules.
+exports._test = { decideSyncAction, canonicalDraftDoc, normalizeDraftDoc };
 
 // ---------------------------------------------------------------- PDF generation
 

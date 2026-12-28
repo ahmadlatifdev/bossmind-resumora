@@ -1,0 +1,123 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+test('offline queue: string serialization round-trip never fails (regression)', async () => {
+  const mod = await import('../../src/lib/syncQueue.mjs');
+  const draft = { name: 'Ahmed', summary: 'resume', skills: ['a', 'b'] };
+  const raw = JSON.stringify(draft);
+
+  // Enqueue as a plain string, parse back, remove by payload.
+  let queue = mod.enqueueItem([], raw);
+  assert.deepEqual(queue, [raw]);
+  const parsed = mod.parseItems(queue);
+  assert.equal(parsed.length, 1);
+  assert.deepEqual(parsed[0].draft, draft, 'parsed draft matches the original object');
+  queue = mod.removeItem(queue, raw);
+  assert.deepEqual(queue, [], 'queue drains after a successful sync');
+});
+
+test('offline queue: corrupt entries are skipped, not fatal', async () => {
+  const mod = await import('../../src/lib/syncQueue.mjs');
+  const parsed = mod.parseItems(['not json', JSON.stringify({ name: 'ok' })]);
+  assert.equal(parsed.length, 1);
+  assert.equal(parsed[0].draft.name, 'ok');
+});
+
+test('offline queue: per-user isolation keys', async () => {
+  const mod = await import('../../src/lib/syncQueue.mjs');
+  assert.notEqual(mod.queueStorageKey('uidA'), mod.queueStorageKey('uidB'));
+  assert.equal(mod.queueStorageKey('uidA'), 'resumora_sync_queue_v1:uidA');
+  assert.ok(mod.queueStorageKey('').endsWith(':anon'));
+});
+
+test('sync decision: no-op, initial, conflict, version restore, recovery, reject', () => {
+  const { decideSyncAction } = require('../resumeIngest')._test;
+  assert.deepEqual(
+    decideSyncAction({
+      hasLatest: true,
+      latestHash: 'h1',
+      incomingHash: 'h1',
+      versionHashes: [],
+      baseSavedAt: '',
+      latestSavedAt: '',
+    }),
+    { action: 'noop' }
+  );
+  assert.deepEqual(
+    decideSyncAction({
+      hasLatest: false,
+      incomingHash: 'h2',
+      versionHashes: [],
+      baseSavedAt: '',
+      latestSavedAt: '',
+    }),
+    { action: 'initial' }
+  );
+  assert.deepEqual(
+    decideSyncAction({
+      hasLatest: true,
+      latestHash: 'h1',
+      latestSavedAt: '2026-12-28T10:00:00Z',
+      incomingHash: 'h2',
+      baseSavedAt: '2026-12-28T09:00:00Z',
+      versionHashes: [],
+    }),
+    { action: 'conflict' },
+    'newer server save must never be silently overwritten'
+  );
+  assert.deepEqual(
+    decideSyncAction({
+      hasLatest: true,
+      latestHash: 'h1',
+      latestSavedAt: '',
+      incomingHash: 'h2',
+      baseSavedAt: '',
+      versionHashes: ['h2'],
+    }),
+    { action: 'restore' },
+    'a known version backup can be restored'
+  );
+  assert.deepEqual(
+    decideSyncAction({
+      hasLatest: true,
+      latestHash: 'h1',
+      latestSavedAt: '',
+      incomingHash: 'h2',
+      baseSavedAt: '',
+      versionHashes: [],
+      recovery: true,
+    }),
+    { action: 'restore' },
+    'an explicit flagged recovery is allowed'
+  );
+  assert.deepEqual(
+    decideSyncAction({
+      hasLatest: true,
+      latestHash: 'h1',
+      latestSavedAt: '',
+      incomingHash: 'h2',
+      baseSavedAt: '',
+      versionHashes: [],
+    }),
+    { action: 'reject' },
+    'unrecognized new content must go through the edit transaction (no credit bypass)'
+  );
+});
+
+test('sync decision: conflict wins over recovery', () => {
+  const { decideSyncAction } = require('../resumeIngest')._test;
+  assert.deepEqual(
+    decideSyncAction({
+      hasLatest: true,
+      latestHash: 'h1',
+      latestSavedAt: '2026-12-28T10:00:00Z',
+      incomingHash: 'h2',
+      baseSavedAt: '2026-12-28T09:00:00Z',
+      versionHashes: [],
+      recovery: true,
+    }),
+    { action: 'conflict' }
+  );
+});
