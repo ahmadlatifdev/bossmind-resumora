@@ -745,5 +745,13 @@
   "account.support.submit": "Envoyer une demande d’assistance",
   "account.support.faq": "Consulter la foire aux questions",
   "account.job.compare": "Comparer mes qualifications",
-  "account.job.gaps": "Identifier les compétences manquantes"
+  "account.job.gaps": "Identifier les compétences manquantes",
+  "account.support.subject": "Objet",
+  "account.support.message": "Message",
+  "account.support.send": "Envoyer",
+  "account.support.sending": "Envoi en cours…",
+  "account.support.confirmation": "Demande d’assistance reçue. Votre numéro de référence : {ref}",
+  "account.support.error": "Impossible d’envoyer votre demande. Veuillez réessayer.",
+  "videos.remainingActual": "{n} téléchargements de vidéos restants",
+  "videos.remainingUnlimited": "Téléchargements de vidéos illimités"
 }

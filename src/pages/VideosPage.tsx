@@ -7,6 +7,7 @@ import { VIDEO_LIBRARY, MAX_VIDEO_DOWNLOADS } from '../lib/videoLibrary.js';
 import { fetchVideoCatalog } from '../lib/videoApi.js';
 import { useAuth } from '../auth/AuthContext';
 import { getTierLimits } from '../lib/plans.js';
+import { auth } from '../lib/firebase';
 
 function mapCatalogItem(item) {
   const id = item.video_id || item.id;
@@ -75,6 +76,33 @@ export default function VideosPage() {
   }, []);
 
   const tierLimits = getTierLimits(planId || 'basic');
+  const [usedStatus, setUsedStatus] = useState<{
+    remaining: number | null;
+    unlimited: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const token = auth.currentUser ? await auth.currentUser.getIdToken(true) : '';
+        const res = await fetch('/api/video/status', {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!cancelled && res.ok) {
+          const data = await res.json().catch(() => null);
+          if (data && data.ok) {
+            setUsedStatus({ remaining: data.remaining, unlimited: Boolean(data.unlimited) });
+          }
+        }
+      } catch {
+        /* fall back to plan maximum */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [planId]);
   const filtered = query.trim()
     ? library.filter((v) =>
         `${v.title || ''} ${v.description || ''} ${v.audioLang || ''}`
@@ -88,12 +116,16 @@ export default function VideosPage() {
       <h1>{t(lang, 'videos.title')}</h1>
       <p className="lead">{t(lang, 'videos.lead')}</p>
       <p className="muted">
-        {tFormat(lang, 'videos.planIncludes', {
-          n:
-            tierLimits.maxDownloads === Infinity
-              ? t(lang, 'studio.unlimited')
-              : tierLimits.maxDownloads,
-        })}
+        {usedStatus
+          ? usedStatus.unlimited
+            ? t(lang, 'videos.remainingUnlimited')
+            : tFormat(lang, 'videos.remainingActual', { n: usedStatus.remaining ?? 0 })
+          : tFormat(lang, 'videos.planIncludes', {
+              n:
+                tierLimits.maxDownloads === Infinity
+                  ? t(lang, 'studio.unlimited')
+                  : tierLimits.maxDownloads,
+            })}
       </p>
       <input
         type="search"

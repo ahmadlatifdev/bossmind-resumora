@@ -2870,5 +2870,28 @@
       "Stripe test-mode handler E2E (owner test keys)",
       "production customer testing (owner browser)"
     ]
+  },
+  "finalDashboardFunctionality20261228": {
+    "recordedAt": "2026-12-28T07:00:00Z",
+    "verdict": "Final dashboard functionality corrections. (1) Job Assistant: Compare My Qualifications and Identify Missing Skills now render DISTINCT targeted views (compare = alignment/matched/transferable/tailored summary + preview + Apply&Save; gaps = missing/customization suggestions/achievements) reusing the same verified analysis. (2) Interview Preparation results are separated from Career Development (interviewResult/interviewError vs careerResult/careerError, onInterviewAction vs onCareerAction). (3) Customer Support: genuine submission form (subject + message) -> new /api/support-request endpoint stores the request server-side and returns a customer-facing reference number (SUPPORT-XXXX); confirmation + error states. (4) Video Library: ACTUAL remaining downloads from server-side user_downloads records via new /api/video/status endpoint (falls back to plan max on failure). (5) Restricted Job Assistant now shows a clickable View Benefits button; career/interview restricted sections link to pricing. (6) Refund submit paths both require the verified preview (openRefundModal + expectedRefundCents + chargeId/currency; confirm disabled without preview). (7) Documents preview/save/retrieve/download: resume draft persists and loads in Studio; personalized docs generate on demand from server-stored preview + saved inputs. Tests: 313 pass; build pass. Authenticated 54-feature E2E + screenshots remain owner-gated (Firebase emulator auth setup not available locally; isolated-account emulator auth testing requires owner or local Firebase auth emulator credentials).",
+    "endpointsAdded": [
+      "/api/video/status (videoDownloadStatus)",
+      "/api/support-request (submitSupportRequest)"
+    ],
+    "files": [
+      "functions/index.js",
+      "firebase.json",
+      "src/pages/AccountPage.tsx",
+      "src/pages/VideosPage.tsx",
+      "locales/en.json",
+      "locales/fr.json",
+      "locales/es.json"
+    ],
+    "tests": "313 pass, 0 fail; frontend build pass",
+    "publicAccess": "NOT enabled (Cloud Run auth required)",
+    "blocked": [
+      "authenticated 54-feature E2E + screenshots (owner browser)",
+      "Firebase auth emulator (local credentials)"
+    ]
   }
 }

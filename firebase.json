@@ -184,6 +184,14 @@
         "function": "videoDownload"
       },
       {
+        "source": "/api/video/status",
+        "function": "videoDownloadStatus"
+      },
+      {
+        "source": "/api/support-request",
+        "function": "submitSupportRequest"
+      },
+      {
         "source": "/api/video/signed-url",
         "function": "videoSignedUrl"
       },

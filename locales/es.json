@@ -745,5 +745,13 @@
   "account.support.submit": "Enviar solicitud de soporte",
   "account.support.faq": "Ver preguntas frecuentes",
   "account.job.compare": "Comparar mis cualificaciones",
-  "account.job.gaps": "Identificar habilidades faltantes"
+  "account.job.gaps": "Identificar habilidades faltantes",
+  "account.support.subject": "Asunto",
+  "account.support.message": "Mensaje",
+  "account.support.send": "Enviar",
+  "account.support.sending": "Enviando…",
+  "account.support.confirmation": "Solicitud de soporte recibida. Su número de referencia: {ref}",
+  "account.support.error": "No pudimos enviar su solicitud. Inténtelo de nuevo.",
+  "videos.remainingActual": "{n} descargas de videos restantes",
+  "videos.remainingUnlimited": "Descargas de videos ilimitadas"
 }

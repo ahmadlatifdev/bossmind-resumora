@@ -892,5 +892,13 @@
   "account.support.submit": "Submit Support Request",
   "account.support.faq": "View Frequently Asked Questions",
   "account.job.compare": "Compare My Qualifications",
-  "account.job.gaps": "Identify Missing Skills"
+  "account.job.gaps": "Identify Missing Skills",
+  "account.support.subject": "Subject",
+  "account.support.message": "Message",
+  "account.support.send": "Send",
+  "account.support.sending": "Sending…",
+  "account.support.confirmation": "Support request received. Your reference number: {ref}",
+  "account.support.error": "We could not submit your request. Please try again.",
+  "videos.remainingActual": "{n} video downloads remaining",
+  "videos.remainingUnlimited": "Unlimited video downloads"
 }

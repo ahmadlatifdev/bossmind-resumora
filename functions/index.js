@@ -710,13 +710,11 @@ exports.getLuxuryPdfUrl = onRequest(
     }
     // Abuse guard for premium asset streaming.
     if (!rateLimit('luxury', req, { max: 20, windowMs: 60_000 })) {
-      res
-        .status(429)
-        .json({
-          ok: false,
-          error: 'Too many requests. Please wait a minute.',
-          code: 'RATE_LIMITED',
-        });
+      res.status(429).json({
+        ok: false,
+        error: 'Too many requests. Please wait a minute.',
+        code: 'RATE_LIMITED',
+      });
       return;
     }
     try {
@@ -1002,3 +1000,117 @@ exports.harness = onRequest({ cors: true, secrets: [geminiApiKey] }, async (req,
 // Auto-transcode videos uploaded to gs://resumora-videos/input/
 const { autoTranscodeVideo } = require('./lib/video/transcodeTrigger');
 exports.autoTranscodeVideo = autoTranscodeVideo;
+
+// ---------------------------------------------------------------- Video download status + support requests
+
+/**
+ * videoDownloadStatus - ACTUAL remaining video downloads from verified
+ * server-side usage records (user_downloads), per the purchased plan.
+ */
+exports.videoDownloadStatus = onRequest(
+  {
+    region: 'us-central1',
+    cors: false,
+    timeoutSeconds: 20,
+    memory: '256MiB',
+  },
+  async (req, res) => {
+    cors(res, req);
+    if (req.method === 'OPTIONS') {
+      res.status(204).send('');
+      return;
+    }
+    if (req.method !== 'GET' && req.method !== 'POST') {
+      res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+    const decoded = await verifyIdToken(req);
+    if (!decoded) {
+      res.status(401).json({ ok: false, code: 'AUTH_REQUIRED', error: 'Authentication required' });
+      return;
+    }
+    try {
+      const maxDownloads = await getMaxDownloads(decoded.uid);
+      const snap = await db
+        .collection('user_downloads')
+        .where('user_id', '==', String(decoded.uid))
+        .get();
+      const used = snap.size;
+      const remaining = maxDownloads === 9999 ? Infinity : Math.max(0, maxDownloads - used);
+      res.status(200).json({
+        ok: true,
+        maxDownloads: maxDownloads === 9999 ? null : maxDownloads,
+        used,
+        remaining: remaining === Infinity ? null : remaining,
+        unlimited: maxDownloads === 9999,
+      });
+    } catch (err) {
+      res
+        .status(500)
+        .json({ ok: false, code: 'INTERNAL', error: (err && err.message) || 'Status failed' });
+    }
+  }
+);
+
+/**
+ * submitSupportRequest - genuine customer support submission (subject +
+ * message), stored server-side with a customer-facing reference number.
+ */
+exports.submitSupportRequest = onRequest(
+  {
+    region: 'us-central1',
+    cors: false,
+    timeoutSeconds: 20,
+    memory: '256MiB',
+  },
+  async (req, res) => {
+    cors(res, req);
+    if (req.method === 'OPTIONS') {
+      res.status(204).send('');
+      return;
+    }
+    if (req.method !== 'POST') {
+      res.status(405).json({ error: 'Method not allowed' });
+      return;
+    }
+    const decoded = await verifyIdToken(req);
+    if (!decoded) {
+      res.status(401).json({ ok: false, code: 'AUTH_REQUIRED', error: 'Authentication required' });
+      return;
+    }
+    const body = parseBody(req);
+    const subject = String(body.subject || '')
+      .trim()
+      .slice(0, 120);
+    const message = String(body.message || '')
+      .trim()
+      .slice(0, 4000);
+    if (!subject || !message) {
+      res
+        .status(400)
+        .json({
+          ok: false,
+          code: 'SUPPORT_FIELDS_REQUIRED',
+          error: 'Subject and message are required.',
+        });
+      return;
+    }
+    try {
+      const docRef = await db.collection('support_requests').add({
+        user_id: String(decoded.uid),
+        email: String(decoded.email || ''),
+        subject,
+        message,
+        status: 'open',
+        created_at: new Date().toISOString(),
+      });
+      // Customer-facing reference: SUPPORT-<uid-prefix>-<doc-id short>.
+      const reference = 'SUPPORT-' + String(docRef.id).slice(0, 8).toUpperCase();
+      res.status(200).json({ ok: true, reference, status: 'open' });
+    } catch (err) {
+      res
+        .status(500)
+        .json({ ok: false, code: 'INTERNAL', error: (err && err.message) || 'Submission failed' });
+    }
+  }
+);

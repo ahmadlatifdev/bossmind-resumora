@@ -168,6 +168,16 @@ export default function AccountPage() {
   const [careerBusy, setCareerBusy] = useState(false);
   const [careerResult, setCareerResult] = useState<{ sections: any[] } | null>(null);
   const [careerError, setCareerError] = useState('');
+  const [interviewResult, setInterviewResult] = useState<{ sections: any[] } | null>(null);
+  const [interviewError, setInterviewError] = useState('');
+  const [jobView, setJobView] = useState<'compare' | 'gaps' | null>(null);
+  const [supportBusy, setSupportBusy] = useState(false);
+  const [supportSubject, setSupportSubject] = useState('');
+  const [supportMessage, setSupportMessage] = useState('');
+  const [supportOutcome, setSupportOutcome] = useState<{
+    reference?: string;
+    error?: string;
+  } | null>(null);
   const [customizeBusy, setCustomizeBusy] = useState(false);
   const applyRequestIdRef = useRef('');
   const isProOrBusiness = ['balanced', 'professional', 'advanced'].includes(planId);
@@ -527,6 +537,83 @@ export default function AccountPage() {
     }
   }
 
+  async function onInterviewAction(action: string) {
+    if (careerBusy) return;
+    setCareerBusy(true);
+    setInterviewError('');
+    setInterviewResult(null);
+    try {
+      let token = '';
+      try {
+        token = user ? await user.getIdToken(true) : '';
+      } catch {
+        token = '';
+      }
+      const res = await fetch('/api/career-services', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ action, inputs: { targetRole: careerRole }, lang }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const code = data && data.code;
+        if (code === 'PRO_PLAN_REQUIRED')
+          setInterviewError(t(lang, 'account.interview.restricted'));
+        else if (code === 'BUSINESS_PLAN_REQUIRED')
+          setInterviewError(t(lang, 'account.career.restricted'));
+        else if (code === 'AUTH_REQUIRED') setInterviewError(t(lang, 'account.sessionExpired'));
+        else setInterviewError((data && data.error) || t(lang, 'account.job.failed'));
+        return;
+      }
+      setInterviewResult(data);
+    } catch (err) {
+      setInterviewError(err instanceof Error ? err.message : t(lang, 'account.job.failed'));
+    } finally {
+      setCareerBusy(false);
+    }
+  }
+
+  async function onSubmitSupport() {
+    if (supportBusy || !supportSubject.trim() || !supportMessage.trim()) return;
+    setSupportBusy(true);
+    setSupportOutcome(null);
+    try {
+      let token = '';
+      try {
+        token = user ? await user.getIdToken(true) : '';
+      } catch {
+        token = '';
+      }
+      const res = await fetch('/api/support-request', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ subject: supportSubject, message: supportMessage }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setSupportOutcome({ error: (data && data.error) || t(lang, 'account.support.error') });
+        return;
+      }
+      setSupportOutcome({ reference: data.reference });
+      setSupportSubject('');
+      setSupportMessage('');
+    } catch (err) {
+      setSupportOutcome({
+        error: err instanceof Error ? err.message : t(lang, 'account.support.error'),
+      });
+    } finally {
+      setSupportBusy(false);
+    }
+  }
+
   async function onApplyCustomization() {
     if (customizeBusy || !jobDesc.trim() || !jobResult || !jobResult.customizedResume) return;
     setCustomizeBusy(true);
@@ -881,14 +968,20 @@ export default function AccountPage() {
             <button
               type="button"
               className="primary"
-              onClick={onAnalyzeJob}
+              onClick={() => {
+                setJobView(null);
+                void onAnalyzeJob();
+              }}
               disabled={jobBusy || !jobDesc.trim()}
             >
               {jobBusy ? t(lang, 'account.job.analyzing') : t(lang, 'account.job.analyze')}
             </button>{' '}
             <button
               type="button"
-              onClick={onAnalyzeJob}
+              onClick={() => {
+                setJobView('compare');
+                void onAnalyzeJob();
+              }}
               disabled={jobBusy || !jobDesc.trim()}
               style={{
                 border: '1px solid var(--color-gold)',
@@ -904,7 +997,10 @@ export default function AccountPage() {
             </button>{' '}
             <button
               type="button"
-              onClick={onAnalyzeJob}
+              onClick={() => {
+                setJobView('gaps');
+                void onAnalyzeJob();
+              }}
               disabled={jobBusy || !jobDesc.trim()}
               style={{
                 border: '1px solid var(--color-gold)',
@@ -921,44 +1017,53 @@ export default function AccountPage() {
             {jobError ? <p className="error-text">{jobError}</p> : null}
             {jobResult ? (
               <div className="job-match-results" role="status">
-                <p className="muted">
-                  {tFormat(lang, 'account.job.alignment', {
-                    score: jobResult.match && jobResult.match.alignmentScore,
-                  })}
-                </p>
-                <p className="muted">
-                  <strong>{t(lang, 'account.job.matched')}:</strong>{' '}
-                  {(jobResult.match && jobResult.match.matchedSkills.join(', ')) || '—'}
-                </p>
-                <p className="muted">
-                  <strong>{t(lang, 'account.job.missing')}:</strong>{' '}
-                  {(jobResult.match && jobResult.match.missingSkills.join(', ')) || '—'}
-                </p>
-                {jobResult.transferableSkills && jobResult.transferableSkills.length ? (
-                  <p className="muted">
-                    <strong>{t(lang, 'account.job.transferable')}:</strong>{' '}
-                    {jobResult.transferableSkills.join(', ')}
-                  </p>
+                {jobView !== 'gaps' ? (
+                  <>
+                    <p className="muted">
+                      {tFormat(lang, 'account.job.alignment', {
+                        score: jobResult.match && jobResult.match.alignmentScore,
+                      })}
+                    </p>
+                    <p className="muted">
+                      <strong>{t(lang, 'account.job.matched')}:</strong>{' '}
+                      {(jobResult.match && jobResult.match.matchedSkills.join(', ')) || '—'}
+                    </p>
+                    {jobResult.transferableSkills && jobResult.transferableSkills.length ? (
+                      <p className="muted">
+                        <strong>{t(lang, 'account.job.transferable')}:</strong>{' '}
+                        {jobResult.transferableSkills.join(', ')}
+                      </p>
+                    ) : null}
+                    {jobResult.tailoredSummary ? (
+                      <p className="muted">
+                        <strong>{t(lang, 'account.job.tailoredSummary')}:</strong>{' '}
+                        {jobResult.tailoredSummary}
+                      </p>
+                    ) : null}
+                  </>
                 ) : null}
-                {jobResult.customizationSuggestions && jobResult.customizationSuggestions.length ? (
-                  <p className="muted">
-                    <strong>{t(lang, 'account.job.suggestions')}:</strong>{' '}
-                    {jobResult.customizationSuggestions.join('; ')}
-                  </p>
+                {jobView !== 'compare' ? (
+                  <>
+                    <p className="muted">
+                      <strong>{t(lang, 'account.job.missing')}:</strong>{' '}
+                      {(jobResult.match && jobResult.match.missingSkills.join(', ')) || '—'}
+                    </p>
+                    {jobResult.customizationSuggestions &&
+                    jobResult.customizationSuggestions.length ? (
+                      <p className="muted">
+                        <strong>{t(lang, 'account.job.suggestions')}:</strong>{' '}
+                        {jobResult.customizationSuggestions.join('; ')}
+                      </p>
+                    ) : null}
+                    {jobResult.achievementSuggestions && jobResult.achievementSuggestions.length ? (
+                      <p className="muted">
+                        <strong>{t(lang, 'account.job.achievements')}:</strong>{' '}
+                        {jobResult.achievementSuggestions.join('; ')}
+                      </p>
+                    ) : null}
+                  </>
                 ) : null}
-                {jobResult.achievementSuggestions && jobResult.achievementSuggestions.length ? (
-                  <p className="muted">
-                    <strong>{t(lang, 'account.job.achievements')}:</strong>{' '}
-                    {jobResult.achievementSuggestions.join('; ')}
-                  </p>
-                ) : null}
-                {jobResult.tailoredSummary ? (
-                  <p className="muted">
-                    <strong>{t(lang, 'account.job.tailoredSummary')}:</strong>{' '}
-                    {jobResult.tailoredSummary}
-                  </p>
-                ) : null}
-                {jobResult.customizedResume ? (
+                {jobView !== 'gaps' && jobResult.customizedResume ? (
                   <div
                     className="muted"
                     style={{
@@ -989,13 +1094,13 @@ export default function AccountPage() {
                     </button>
                   </div>
                 ) : null}
-                {jobResult.job && jobResult.job.responsibilities.length ? (
+                {jobView === null && jobResult.job && jobResult.job.responsibilities.length ? (
                   <p className="muted">
                     <strong>{t(lang, 'account.job.responsibilities')}:</strong>{' '}
                     {jobResult.job.responsibilities.slice(0, 5).join('; ')}
                   </p>
                 ) : null}
-                {jobResult.job && jobResult.job.requirements.length ? (
+                {jobView === null && jobResult.job && jobResult.job.requirements.length ? (
                   <p className="muted">
                     <strong>{t(lang, 'account.job.requirements')}:</strong>{' '}
                     {jobResult.job.requirements.slice(0, 5).join('; ')}
@@ -1005,7 +1110,16 @@ export default function AccountPage() {
             ) : null}
           </>
         ) : (
-          <p className="muted">{t(lang, 'account.job.restricted')}</p>
+          <p className="muted">
+            {t(lang, 'account.job.restricted')}{' '}
+            <a
+              href="/pricing"
+              className="primary"
+              style={{ display: 'inline-block', padding: '8px 14px', borderRadius: 999 }}
+            >
+              {t(lang, 'account.viewBenefits')}
+            </a>
+          </p>
         )}
       </section>
 
@@ -1032,7 +1146,7 @@ export default function AccountPage() {
                   <button
                     key={action}
                     type="button"
-                    onClick={() => onCareerAction(action)}
+                    onClick={() => onInterviewAction(action)}
                     disabled={careerBusy}
                     style={{
                       border: '1px solid var(--color-gold)',
@@ -1065,10 +1179,10 @@ export default function AccountPage() {
                 );
               })}
             </div>
-            {careerError ? <p className="error-text">{careerError}</p> : null}
-            {careerResult && careerResult.sections ? (
+            {interviewError ? <p className="error-text">{interviewError}</p> : null}
+            {interviewResult && interviewResult.sections ? (
               <div className="job-match-results" role="status">
-                {careerResult.sections.map((sec, i) => (
+                {interviewResult.sections.map((sec, i) => (
                   <div key={i} style={{ marginBottom: 10 }}>
                     <strong>{sec.title}</strong>
                     <ul>
@@ -1197,40 +1311,43 @@ export default function AccountPage() {
       <section className="account-card">
         <h2>{t(lang, 'account.support.title')}</h2>
         <p className="muted">{t(lang, 'account.support.lead')}</p>
-        <div className="luxury-pdf-list" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          <a
-            href="/contact"
-            className="primary"
-            style={{ display: 'inline-block', padding: '10px 18px', borderRadius: 999 }}
-          >
-            {t(lang, 'nav.contact')}
-          </a>
-          <a
-            href="/contact"
-            style={{
-              display: 'inline-block',
-              padding: '10px 18px',
-              borderRadius: 999,
-              border: '1px solid var(--color-gold)',
-              color: 'var(--color-navy)',
-              textDecoration: 'none',
-            }}
-          >
-            {t(lang, 'account.support.submit')}
-          </a>
-          <a
-            href="/faq"
-            style={{
-              display: 'inline-block',
-              padding: '10px 18px',
-              borderRadius: 999,
-              border: '1px solid var(--color-gold)',
-              color: 'var(--color-navy)',
-              textDecoration: 'none',
-            }}
-          >
-            {t(lang, 'account.support.faq')}
-          </a>
+        {supportOutcome && supportOutcome.reference ? (
+          <div className="banner ok" role="status">
+            {tFormat(lang, 'account.support.confirmation', { ref: supportOutcome.reference })}
+          </div>
+        ) : null}
+        {supportOutcome && supportOutcome.error ? (
+          <p className="error-text">{supportOutcome.error}</p>
+        ) : null}
+        <label className="account-field">
+          {t(lang, 'account.support.subject')}
+          <input
+            value={supportSubject}
+            onChange={(e) => setSupportSubject(e.target.value)}
+            maxLength={120}
+            style={{ width: '100%', maxWidth: 520, display: 'block', marginBottom: 8 }}
+          />
+        </label>
+        <label className="account-field">
+          {t(lang, 'account.support.message')}
+          <textarea
+            rows={4}
+            value={supportMessage}
+            onChange={(e) => setSupportMessage(e.target.value)}
+            maxLength={4000}
+            style={{ width: '100%', maxWidth: 520, display: 'block', marginBottom: 8 }}
+          />
+        </label>
+        <button
+          type="button"
+          className="primary"
+          onClick={onSubmitSupport}
+          disabled={supportBusy || !supportSubject.trim() || !supportMessage.trim()}
+        >
+          {supportBusy ? t(lang, 'account.support.sending') : t(lang, 'account.support.submit')}
+        </button>
+        <div style={{ marginTop: 10 }}>
+          <a href="/faq">{t(lang, 'account.support.faq')}</a>
         </div>
       </section>
 
