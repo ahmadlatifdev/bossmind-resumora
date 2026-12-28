@@ -804,5 +804,18 @@
   "studio.syncSynced": "✓ Enregistré et synchronisé",
   "studio.syncSyncing": "Enregistrement et synchronisation…",
   "studio.syncQueued": "Enregistré sur cet appareil. La synchronisation réessaiera automatiquement.",
-  "studio.syncConflict": "Votre CV a été mis à jour ailleurs. Comparez les deux versions avant d’enregistrer."
+  "studio.syncConflict": "Votre CV a été mis à jour ailleurs. Comparez les deux versions avant d’enregistrer.",
+  "account.myAccountTitle": "Mon compte",
+  "account.servicesTitle": "Mes services professionnels",
+  "account.servicesLead": "Un espace de travail par service — ouvrez un bouton pour utiliser toutes ses fonctions.",
+  "account.manageTitle": "Gestion du compte",
+  "account.manageLead": "Paiements, remboursements, assistance et déconnexion.",
+  "account.logout": "Se déconnecter",
+  "service.resume": "Mon CV",
+  "service.coverLetter": "Ma lettre de motivation",
+  "service.careerPlan": "Mon plan de carrière",
+  "service.jobAssistant": "Assistant candidature",
+  "service.interview": "Préparation aux entretiens",
+  "service.resumeCreateUpload": "Créer ou téléverser un CV",
+  "account.luxury.jobTitlePlaceholder": "ex. Chef de produit"
 }

@@ -804,5 +804,18 @@
   "studio.syncSynced": "✓ Guardado y sincronizado",
   "studio.syncSyncing": "Guardando y sincronizando…",
   "studio.syncQueued": "Guardado en este dispositivo. La sincronización se reintentará automáticamente.",
-  "studio.syncConflict": "Su CV se actualizó en otro lugar. Revise ambas versiones antes de guardar."
+  "studio.syncConflict": "Su CV se actualizó en otro lugar. Revise ambas versiones antes de guardar.",
+  "account.myAccountTitle": "Mi cuenta",
+  "account.servicesTitle": "Mis servicios profesionales",
+  "account.servicesLead": "Un espacio de trabajo por servicio: abra un botón para usar todas sus funciones.",
+  "account.manageTitle": "Gestión de la cuenta",
+  "account.manageLead": "Pagos, reembolsos, soporte y cierre de sesión.",
+  "account.logout": "Cerrar sesión",
+  "service.resume": "Mi CV",
+  "service.coverLetter": "Mi carta de presentación",
+  "service.careerPlan": "Mi plan de carrera",
+  "service.jobAssistant": "Asistente de solicitudes",
+  "service.interview": "Preparación de entrevistas",
+  "service.resumeCreateUpload": "Crear o subir CV",
+  "account.luxury.jobTitlePlaceholder": "p. ej. Gerente de producto"
 }

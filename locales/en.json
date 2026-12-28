@@ -951,5 +951,18 @@
   "studio.syncSynced": "✓ Saved and synchronized",
   "studio.syncSyncing": "Saving and synchronizing…",
   "studio.syncQueued": "Saved on this device. Sync will retry automatically.",
-  "studio.syncConflict": "Your resume was updated elsewhere. Review both versions before saving."
+  "studio.syncConflict": "Your resume was updated elsewhere. Review both versions before saving.",
+  "account.myAccountTitle": "My Account",
+  "account.servicesTitle": "My Professional Services",
+  "account.servicesLead": "One workspace per service — open a button to use all of its functions.",
+  "account.manageTitle": "Account Management",
+  "account.manageLead": "Payments, refunds, support and sign-out.",
+  "account.logout": "Log Out",
+  "service.resume": "My Resume",
+  "service.coverLetter": "My Cover Letter",
+  "service.careerPlan": "My Career Plan",
+  "service.jobAssistant": "Job Application Assistant",
+  "service.interview": "Interview Preparation",
+  "service.resumeCreateUpload": "Create or Upload Resume",
+  "account.luxury.jobTitlePlaceholder": "e.g. Product Manager"
 }

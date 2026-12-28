@@ -17,7 +17,6 @@ import {
   fetchLuxuryPdf,
   fetchPersonalizedLuxury,
   pdfFilenameFromResponse,
-  LUXURY_PDFS,
 } from '../lib/luxuryPdf.js';
 import { auth, db } from '../lib/firebase';
 import { doc, getDoc } from 'firebase/firestore';
@@ -218,6 +217,7 @@ export default function AccountPage() {
   const [recoverCandidates, setRecoverCandidates] = useState<any[]>([]);
   const [recoverStatus, setRecoverStatus] = useState('');
   const [recoverSelected, setRecoverSelected] = useState<any>(null);
+  const [workspace, setWorkspace] = useState<string>('');
   // Entitlements come ONLY from authenticated server-side records (Firestore
   // users/{uid}.planId via AuthContext). A locally selected or remembered plan
   // is NEVER treated as a purchased plan, and no fallback plan is invented.
@@ -569,6 +569,20 @@ export default function AccountPage() {
     }
   }
 
+  // Automatically load the saved resume whenever the My Resume workspace opens.
+  useEffect(() => {
+    if (workspace !== 'resume' || !user) return;
+    let cancelled = false;
+    getResumeDraft()
+      .then((data) => {
+        if (!cancelled && data && data.found && data.draft) setViewerDraft(data.draft);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [workspace, user]);
+
   async function openCancelModal() {
     setModalOpen(true);
     setPreview(null);
@@ -903,6 +917,14 @@ export default function AccountPage() {
     }
   }
 
+  async function handleLogout() {
+    try {
+      await auth.signOut();
+    } catch {
+      /* remain signed in on failure */
+    }
+  }
+
   async function onSubmitSupport() {
     if (supportBusy || !supportSubject.trim() || !supportMessage.trim()) return;
     setSupportBusy(true);
@@ -1163,7 +1185,7 @@ export default function AccountPage() {
       </header>
 
       <section className="account-card">
-        <h2>{t(lang, 'account.currentPlan')}</h2>
+        <h2>{t(lang, 'account.myAccountTitle')}</h2>
         <p>
           {plan ? (
             <>
@@ -1173,418 +1195,541 @@ export default function AccountPage() {
             t(lang, 'account.noPlan')
           )}
         </p>
-        <p className="muted">
-          {t(lang, 'account.status')}:{' '}
-          {subscriptionActive
-            ? t(lang, 'account.planStatusActive')
-            : t(lang, 'account.planStatusInactive')}
-        </p>
+        {payStatus === 'paid' && subscriptionActive ? (
+          <p className="muted">{t(lang, 'account.paymentStatus.paid')}</p>
+        ) : null}
         {payStatus === 'refunded' ? (
           <p className="muted">{t(lang, 'account.paymentStatus.refunded')}</p>
         ) : null}
-        {payStatus === 'paid' && subscriptionActive ? (
-          <p className="muted">{t(lang, 'account.paymentStatus.paid')}</p>
+        {subscriptionActive ? (
+          <p>
+            <strong>
+              {tFormat(lang, 'account.remainingEdits', {
+                n: Math.max(0, tierLimits.editsLimit - counters.editsUsed),
+              })}
+            </strong>
+          </p>
         ) : null}
         {!subscriptionActive ? (
           <p className="muted">
             {t(lang, 'account.noPlan')} — <a href="/pricing">{t(lang, 'studio.choosePlan')}</a>
           </p>
         ) : null}
-        {subscriptionActive ? (
-          <>
-            <p className="muted">{t(lang, 'account.oneTime')}</p>
-            <p className="muted">
-              {tFormat(lang, 'account.remainingEdits', {
-                n: Math.max(0, tierLimits.editsLimit - counters.editsUsed),
-              })}
-            </p>
-            <p className="muted">
-              {tierLimits.hasLuxuryPdfs
-                ? t(lang, 'account.luxuryAccessYes')
-                : t(lang, 'account.luxuryAccessNo')}
-            </p>
-          </>
-        ) : null}
-        {hasActivePaidPlan && refundEligible === true ? (
-          <button type="button" className="btn-cancel-plan" onClick={openCancelModal}>
-            {t(lang, 'cancel.button')}
-          </button>
-        ) : null}
-        {hasActivePaidPlan && refundEligible === true ? (
-          <button
-            type="button"
-            className="btn-cancel-plan"
-            onClick={openRefundModal}
-            disabled={refundPending}
-          >
-            {refundPending ? t(lang, 'refund.pendingButton') : t(lang, 'refund.requestButton')}
-          </button>
-        ) : null}
       </section>
 
       <section className="account-card">
-        <h2>{t(lang, 'account.freeEditsTitle')}</h2>
-        <p className="muted">{t(lang, 'account.freeEditsLead')}</p>
-        <ul className="muted" style={{ marginBottom: 10 }}>
-          <li>{tFormat(lang, 'account.freeEditsTotal', { n: tierLimits.editsLimit })}</li>
-          <li>{tFormat(lang, 'account.freeEditsUsed', { n: counters.editsUsed })}</li>
-          <li>
-            <strong>
-              {tFormat(lang, 'account.remainingEdits', {
-                n: Math.max(0, tierLimits.editsLimit - counters.editsUsed),
-              })}
-            </strong>
-          </li>
-          <li>
-            {counters.recentEdits > 0
-              ? tFormat(lang, 'account.freeEditsHistory', { n: counters.recentEdits })
-              : counters.editsUsed > 0
-                ? t(lang, 'account.freeEditsHistorical')
-                : t(lang, 'account.freeEditsNoHistory')}
-          </li>
-          {counters.lastEditAt ? (
-            <li>
-              {tFormat(lang, 'account.freeEditsLastEdit', {
-                date: new Date(counters.lastEditAt).toLocaleString(
-                  lang === 'fr' ? 'fr-CA' : lang === 'es' ? 'es' : 'en'
-                ),
-              })}
-            </li>
-          ) : null}
-        </ul>
-        {downloadError ? <p className="error-text">{downloadError}</p> : null}
-        <div className="luxury-pdf-list" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          <button
-            type="button"
-            onClick={openViewer}
-            disabled={viewerBusy}
-            className="primary"
-            style={{
-              display: 'inline-block',
-              padding: '10px 18px',
-              borderRadius: 999,
-              background: 'var(--color-gold)',
-              border: 'none',
-              color: 'var(--color-navy)',
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
-            {t(lang, 'account.viewResume')}
-          </button>
-          <a
-            href="/resume-studio?action=edit"
-            className="primary"
-            style={{ display: 'inline-block', padding: '10px 18px', borderRadius: 999 }}
-          >
-            {t(lang, 'account.freeEditsEdit')}
-          </a>
-          <a
-            href="/resume-studio?action=preview"
-            style={{
-              display: 'inline-block',
-              padding: '10px 18px',
-              borderRadius: 999,
-              border: '1px solid var(--color-gold)',
-              color: 'var(--color-navy)',
-              textDecoration: 'none',
-            }}
-          >
-            {t(lang, 'account.freeEditsPreview')}
-          </a>
-          <a
-            href="/resume-studio?action=approve"
-            style={{
-              display: 'inline-block',
-              padding: '10px 18px',
-              borderRadius: 999,
-              border: '1px solid var(--color-gold)',
-              color: 'var(--color-navy)',
-              textDecoration: 'none',
-            }}
-          >
-            {t(lang, 'account.freeEditsSave')}
-          </a>
-          <button
-            type="button"
-            onClick={downloadUpdatedResume}
-            disabled={downloadBusy}
-            style={{
-              display: 'inline-block',
-              padding: '10px 18px',
-              borderRadius: 999,
-              border: '1px solid var(--color-gold)',
-              background: 'transparent',
-              color: 'var(--color-navy)',
-              textDecoration: 'none',
-              cursor: 'pointer',
-            }}
-          >
-            {downloadBusy ? t(lang, 'studio.downloading') : t(lang, 'account.freeEditsDownload')}
-          </button>
-          <button
-            type="button"
-            onClick={openRecover}
-            disabled={recoverBusy}
-            style={{
-              display: 'inline-block',
-              padding: '10px 18px',
-              borderRadius: 999,
-              border: '1px dashed var(--color-gold)',
-              background: 'transparent',
-              color: 'var(--color-navy)',
-              textDecoration: 'none',
-              cursor: 'pointer',
-            }}
-          >
-            {t(lang, 'account.recoverResume')}
-          </button>
+        <h2>{t(lang, 'account.servicesTitle')}</h2>
+        <p className="muted">{t(lang, 'account.servicesLead')}</p>
+        <div
+          className="service-grid"
+          style={{
+            display: 'grid',
+            gap: 12,
+            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+          }}
+        >
+          {[
+            { key: 'resume', icon: '📄', label: t(lang, 'service.resume') },
+            { key: 'cover', icon: '✉️', label: t(lang, 'service.coverLetter') },
+            { key: 'career', icon: '🧭', label: t(lang, 'service.careerPlan') },
+            { key: 'job', icon: '🎯', label: t(lang, 'service.jobAssistant') },
+            { key: 'interview', icon: '🎤', label: t(lang, 'service.interview') },
+          ].map((s) => (
+            <button
+              key={s.key}
+              type="button"
+              onClick={() => setWorkspace(workspace === s.key ? '' : s.key)}
+              aria-pressed={workspace === s.key}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 10,
+                padding: '18px 16px',
+                borderRadius: 14,
+                border: '2px solid var(--color-gold)',
+                background: workspace === s.key ? 'var(--color-gold)' : '#fffdf4',
+                color: 'var(--color-navy)',
+                fontWeight: 700,
+                fontSize: '1.05rem',
+                cursor: 'pointer',
+                minHeight: 64,
+              }}
+            >
+              <span aria-hidden="true" style={{ fontSize: '1.4rem' }}>
+                {s.icon}
+              </span>
+              {s.label}
+            </button>
+          ))}
         </div>
       </section>
 
-      {hasLuxuryPdfs ? (
+      {workspace === 'resume' ? (
         <section className="account-card">
-          <h2>{t(lang, 'account.luxuryPdfsTitle')}</h2>
-          <p className="muted">{t(lang, 'account.luxuryPdfsLead')}</p>
-          <div className="luxury-pdf-list" style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            {LUXURY_PDFS.map((item) => (
+          <h2>{t(lang, 'service.resume')}</h2>
+          <p className="muted">{t(lang, 'account.freeEditsLead')}</p>
+          {downloadError ? <p className="error-text">{downloadError}</p> : null}
+          <div className="luxury-pdf-list" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <button
+              type="button"
+              onClick={openViewer}
+              disabled={viewerBusy}
+              className="primary"
+              style={{
+                display: 'inline-block',
+                padding: '10px 18px',
+                borderRadius: 999,
+                background: 'var(--color-gold)',
+                border: 'none',
+                color: 'var(--color-navy)',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {t(lang, 'account.viewResume')}
+            </button>
+            <a
+              href="/resume-studio?action=edit"
+              className="primary"
+              style={{ display: 'inline-block', padding: '10px 18px', borderRadius: 999 }}
+            >
+              {t(lang, 'account.freeEditsEdit')}
+            </a>
+            <a
+              href="/resume-studio?action=preview"
+              style={{
+                display: 'inline-block',
+                padding: '10px 18px',
+                borderRadius: 999,
+                border: '1px solid var(--color-gold)',
+                color: 'var(--color-navy)',
+                textDecoration: 'none',
+              }}
+            >
+              {t(lang, 'account.freeEditsPreview')}
+            </a>
+            <a
+              href="/resume-studio?action=approve"
+              style={{
+                display: 'inline-block',
+                padding: '10px 18px',
+                borderRadius: 999,
+                border: '1px solid var(--color-gold)',
+                color: 'var(--color-navy)',
+                textDecoration: 'none',
+              }}
+            >
+              {t(lang, 'account.freeEditsSave')}
+            </a>
+            <button
+              type="button"
+              onClick={downloadUpdatedResume}
+              disabled={downloadBusy}
+              style={{
+                display: 'inline-block',
+                padding: '10px 18px',
+                borderRadius: 999,
+                border: '1px solid var(--color-gold)',
+                background: 'transparent',
+                color: 'var(--color-navy)',
+                textDecoration: 'none',
+                cursor: 'pointer',
+              }}
+            >
+              {downloadBusy ? t(lang, 'studio.downloading') : t(lang, 'account.freeEditsDownload')}
+            </button>
+            {hasLuxuryPdfs ? (
               <button
-                key={item.fileName}
                 type="button"
-                disabled={pdfBusy || luxBusy}
                 onClick={() =>
-                  item.key === 'resumeTemplates'
-                    ? onGenerateLuxury('resume', {}, item.label)
-                    : openLuxModal(
-                        item.key === 'coverLetterGuide' ? 'cover_letter' : 'career_guide'
-                      )
+                  onGenerateLuxury('resume', {}, t(lang, 'account.luxuryAsset.resumeTemplates'))
                 }
+                disabled={pdfBusy}
                 style={{
-                  background:
-                    'linear-gradient(135deg, var(--color-gold), var(--color-gold-bright))',
-                  border: 0,
-                  borderRadius: 999,
-                  color: 'var(--color-navy)',
-                  cursor: pdfBusy || luxBusy ? 'wait' : 'pointer',
-                  fontWeight: 700,
+                  display: 'inline-block',
                   padding: '10px 18px',
+                  borderRadius: 999,
+                  border: '1px solid var(--color-gold)',
+                  background: 'transparent',
+                  color: 'var(--color-navy)',
+                  cursor: 'pointer',
                 }}
               >
-                {t(lang, `account.luxuryAsset.${item.key}`) !== `account.luxuryAsset.${item.key}`
-                  ? t(lang, `account.luxuryAsset.${item.key}`)
-                  : item.label}
+                {t(lang, 'account.luxuryAsset.resumeTemplates')}
               </button>
-            ))}
+            ) : null}
+            <button
+              type="button"
+              onClick={openRecover}
+              disabled={recoverBusy}
+              style={{
+                display: 'inline-block',
+                padding: '10px 18px',
+                borderRadius: 999,
+                border: '1px dashed var(--color-gold)',
+                background: 'transparent',
+                color: 'var(--color-navy)',
+                textDecoration: 'none',
+                cursor: 'pointer',
+              }}
+            >
+              {t(lang, 'account.recoverResume')}
+            </button>
+            <a
+              href="/resume-studio"
+              style={{
+                display: 'inline-block',
+                padding: '10px 18px',
+                borderRadius: 999,
+                border: '1px solid var(--color-gold)',
+                color: 'var(--color-navy)',
+                textDecoration: 'none',
+              }}
+            >
+              {t(lang, 'service.resumeCreateUpload')}
+            </a>
           </div>
+          <ul className="muted" style={{ marginTop: 10, marginBottom: 0 }}>
+            <li>
+              {counters.recentEdits > 0
+                ? tFormat(lang, 'account.freeEditsHistory', { n: counters.recentEdits })
+                : counters.editsUsed > 0
+                  ? t(lang, 'account.freeEditsHistorical')
+                  : t(lang, 'account.freeEditsNoHistory')}
+            </li>
+            {counters.lastEditAt ? (
+              <li>
+                {tFormat(lang, 'account.freeEditsLastEdit', {
+                  date: new Date(counters.lastEditAt).toLocaleString(
+                    lang === 'fr' ? 'fr-CA' : lang === 'es' ? 'es' : 'en'
+                  ),
+                })}
+              </li>
+            ) : null}
+          </ul>
         </section>
       ) : null}
 
-      <section className="account-card">
-        <h2>{t(lang, 'studio.title')}</h2>
-        <p className="muted">{t(lang, 'account.docs.lead')}</p>
-        <a
-          href="/resume-studio"
-          className="primary"
-          style={{ display: 'inline-block', padding: '10px 18px', borderRadius: 999 }}
-        >
-          {t(lang, 'nav.studio')}
-        </a>
-      </section>
+      {workspace === 'cover' ? (
+        <section className="account-card">
+          <h2>{t(lang, 'service.coverLetter')}</h2>
+          <p className="muted">{t(lang, 'account.docs.lead')}</p>
+          {isProOrBusiness ? (
+            <>
+              <label className="account-field">
+                {t(lang, 'account.luxury.jobTitle')}
+                <input
+                  value={luxForm.jobTitle}
+                  onChange={(e) => setLuxForm({ ...luxForm, jobTitle: e.target.value })}
+                  placeholder={t(lang, 'account.luxury.jobTitlePlaceholder')}
+                  style={{ width: '100%', maxWidth: 420, display: 'block', marginBottom: 10 }}
+                />
+              </label>
+              <button
+                type="button"
+                className="primary"
+                disabled={pdfBusy || luxBusy}
+                onClick={() => openLuxModal('cover_letter')}
+                style={{ borderRadius: 999 }}
+              >
+                {t(lang, 'account.luxuryAsset.coverLetterGuide')}
+              </button>
+            </>
+          ) : (
+            <p className="muted">
+              {t(lang, 'account.career.restricted')}{' '}
+              <a href="/pricing">{t(lang, 'account.viewBenefits')}</a>
+            </p>
+          )}
+        </section>
+      ) : null}
 
-      <section className="account-card">
-        <h2>{t(lang, 'account.job.title')}</h2>
-        {isProOrBusiness ? (
-          <>
-            <p className="muted">{t(lang, 'account.job.needResume')}</p>
-            <textarea
-              rows={6}
-              value={jobDesc}
-              onChange={(e) => setJobDesc(e.target.value)}
-              placeholder={t(lang, 'account.job.placeholder')}
-              style={{ width: '100%', maxWidth: 640, display: 'block', marginBottom: 10 }}
-            />
-            <button
-              type="button"
-              className="primary"
-              onClick={() => {
-                setJobView(null);
-                void onAnalyzeJob();
-              }}
-              disabled={jobBusy || !jobDesc.trim()}
-            >
-              {jobBusy ? t(lang, 'account.job.analyzing') : t(lang, 'account.job.analyze')}
-            </button>{' '}
-            <button
-              type="button"
-              onClick={() => {
-                setJobView('compare');
-                void onAnalyzeJob();
-              }}
-              disabled={jobBusy || !jobDesc.trim()}
-              style={{
-                border: '1px solid var(--color-gold)',
-                borderRadius: 999,
-                background: 'transparent',
-                color: 'var(--color-navy)',
-                cursor: jobBusy ? 'wait' : 'pointer',
-                fontWeight: 600,
-                padding: '8px 14px',
-              }}
-            >
-              {t(lang, 'account.job.compare')}
-            </button>{' '}
-            <button
-              type="button"
-              onClick={() => {
-                setJobView('gaps');
-                void onAnalyzeJob();
-              }}
-              disabled={jobBusy || !jobDesc.trim()}
-              style={{
-                border: '1px solid var(--color-gold)',
-                borderRadius: 999,
-                background: 'transparent',
-                color: 'var(--color-navy)',
-                cursor: jobBusy ? 'wait' : 'pointer',
-                fontWeight: 600,
-                padding: '8px 14px',
-              }}
-            >
-              {t(lang, 'account.job.gaps')}
-            </button>
-            {jobError ? <p className="error-text">{jobError}</p> : null}
-            {jobResult ? (
-              <div className="job-match-results" role="status">
-                {jobView !== 'gaps' ? (
-                  <>
-                    <p className="muted">
-                      {tFormat(lang, 'account.job.alignment', {
-                        score: jobResult.match && jobResult.match.alignmentScore,
-                      })}
-                    </p>
-                    <p className="muted">
-                      <strong>{t(lang, 'account.job.matched')}:</strong>{' '}
-                      {(jobResult.match && jobResult.match.matchedSkills.join(', ')) || '—'}
-                    </p>
-                    {jobResult.transferableSkills && jobResult.transferableSkills.length ? (
+      {workspace === 'job' ? (
+        <section className="account-card">
+          <h2>{t(lang, 'account.job.title')}</h2>
+          {isProOrBusiness ? (
+            <>
+              <p className="muted">{t(lang, 'account.job.needResume')}</p>
+              <textarea
+                rows={6}
+                value={jobDesc}
+                onChange={(e) => setJobDesc(e.target.value)}
+                placeholder={t(lang, 'account.job.placeholder')}
+                style={{ width: '100%', maxWidth: 640, display: 'block', marginBottom: 10 }}
+              />
+              <button
+                type="button"
+                className="primary"
+                onClick={() => {
+                  setJobView(null);
+                  void onAnalyzeJob();
+                }}
+                disabled={jobBusy || !jobDesc.trim()}
+              >
+                {jobBusy ? t(lang, 'account.job.analyzing') : t(lang, 'account.job.analyze')}
+              </button>{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  setJobView('compare');
+                  void onAnalyzeJob();
+                }}
+                disabled={jobBusy || !jobDesc.trim()}
+                style={{
+                  border: '1px solid var(--color-gold)',
+                  borderRadius: 999,
+                  background: 'transparent',
+                  color: 'var(--color-navy)',
+                  cursor: jobBusy ? 'wait' : 'pointer',
+                  fontWeight: 600,
+                  padding: '8px 14px',
+                }}
+              >
+                {t(lang, 'account.job.compare')}
+              </button>{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  setJobView('gaps');
+                  void onAnalyzeJob();
+                }}
+                disabled={jobBusy || !jobDesc.trim()}
+                style={{
+                  border: '1px solid var(--color-gold)',
+                  borderRadius: 999,
+                  background: 'transparent',
+                  color: 'var(--color-navy)',
+                  cursor: jobBusy ? 'wait' : 'pointer',
+                  fontWeight: 600,
+                  padding: '8px 14px',
+                }}
+              >
+                {t(lang, 'account.job.gaps')}
+              </button>
+              {jobError ? <p className="error-text">{jobError}</p> : null}
+              {jobResult ? (
+                <div className="job-match-results" role="status">
+                  {jobView !== 'gaps' ? (
+                    <>
                       <p className="muted">
-                        <strong>{t(lang, 'account.job.transferable')}:</strong>{' '}
-                        {jobResult.transferableSkills.join(', ')}
+                        {tFormat(lang, 'account.job.alignment', {
+                          score: jobResult.match && jobResult.match.alignmentScore,
+                        })}
                       </p>
-                    ) : null}
-                    {jobResult.tailoredSummary ? (
                       <p className="muted">
-                        <strong>{t(lang, 'account.job.tailoredSummary')}:</strong>{' '}
-                        {jobResult.tailoredSummary}
+                        <strong>{t(lang, 'account.job.matched')}:</strong>{' '}
+                        {(jobResult.match && jobResult.match.matchedSkills.join(', ')) || '—'}
                       </p>
-                    ) : null}
-                  </>
-                ) : null}
-                {jobView !== 'compare' ? (
-                  <>
-                    <p className="muted">
-                      <strong>{t(lang, 'account.job.missing')}:</strong>{' '}
-                      {(jobResult.match && jobResult.match.missingSkills.join(', ')) || '—'}
-                    </p>
-                    {jobResult.customizationSuggestions &&
-                    jobResult.customizationSuggestions.length ? (
+                      {jobResult.transferableSkills && jobResult.transferableSkills.length ? (
+                        <p className="muted">
+                          <strong>{t(lang, 'account.job.transferable')}:</strong>{' '}
+                          {jobResult.transferableSkills.join(', ')}
+                        </p>
+                      ) : null}
+                      {jobResult.tailoredSummary ? (
+                        <p className="muted">
+                          <strong>{t(lang, 'account.job.tailoredSummary')}:</strong>{' '}
+                          {jobResult.tailoredSummary}
+                        </p>
+                      ) : null}
+                    </>
+                  ) : null}
+                  {jobView !== 'compare' ? (
+                    <>
                       <p className="muted">
-                        <strong>{t(lang, 'account.job.suggestions')}:</strong>{' '}
-                        {jobResult.customizationSuggestions.join('; ')}
+                        <strong>{t(lang, 'account.job.missing')}:</strong>{' '}
+                        {(jobResult.match && jobResult.match.missingSkills.join(', ')) || '—'}
                       </p>
-                    ) : null}
-                    {jobResult.achievementSuggestions && jobResult.achievementSuggestions.length ? (
-                      <p className="muted">
-                        <strong>{t(lang, 'account.job.achievements')}:</strong>{' '}
-                        {jobResult.achievementSuggestions.join('; ')}
-                      </p>
-                    ) : null}
-                  </>
-                ) : null}
-                {jobView !== 'gaps' && jobResult.customizedResume ? (
-                  <div
-                    className="muted"
-                    style={{
-                      border: '1px solid var(--color-gold)',
-                      borderRadius: 8,
-                      padding: 10,
-                      marginTop: 8,
-                    }}
-                  >
-                    <strong>{t(lang, 'account.job.preview')}</strong>
-                    <p>
-                      {t(lang, 'studio.summary')}: {jobResult.customizedResume.summary || '—'}
-                    </p>
-                    <p>
-                      {t(lang, 'studio.skills')}:{' '}
-                      {(jobResult.customizedResume.skills || []).join(', ') || '—'}
-                    </p>
-                    <p className="muted">{t(lang, 'account.job.applyNote')}</p>
-                    <button
-                      type="button"
-                      className="primary"
-                      onClick={onApplyCustomization}
-                      disabled={customizeBusy}
+                      {jobResult.customizationSuggestions &&
+                      jobResult.customizationSuggestions.length ? (
+                        <p className="muted">
+                          <strong>{t(lang, 'account.job.suggestions')}:</strong>{' '}
+                          {jobResult.customizationSuggestions.join('; ')}
+                        </p>
+                      ) : null}
+                      {jobResult.achievementSuggestions &&
+                      jobResult.achievementSuggestions.length ? (
+                        <p className="muted">
+                          <strong>{t(lang, 'account.job.achievements')}:</strong>{' '}
+                          {jobResult.achievementSuggestions.join('; ')}
+                        </p>
+                      ) : null}
+                    </>
+                  ) : null}
+                  {jobView !== 'gaps' && jobResult.customizedResume ? (
+                    <div
+                      className="muted"
+                      style={{
+                        border: '1px solid var(--color-gold)',
+                        borderRadius: 8,
+                        padding: 10,
+                        marginTop: 8,
+                      }}
                     >
-                      {customizeBusy
-                        ? t(lang, 'account.job.applying')
-                        : t(lang, 'account.job.applySave')}
-                    </button>
-                  </div>
-                ) : null}
-                {jobView === null && jobResult.job && jobResult.job.responsibilities.length ? (
-                  <p className="muted">
-                    <strong>{t(lang, 'account.job.responsibilities')}:</strong>{' '}
-                    {jobResult.job.responsibilities.slice(0, 5).join('; ')}
-                  </p>
-                ) : null}
-                {jobView === null && jobResult.job && jobResult.job.requirements.length ? (
-                  <p className="muted">
-                    <strong>{t(lang, 'account.job.requirements')}:</strong>{' '}
-                    {jobResult.job.requirements.slice(0, 5).join('; ')}
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
-          </>
-        ) : (
-          <p className="muted">
-            {t(lang, 'account.job.restricted')}{' '}
-            <a
-              href="/pricing"
-              className="primary"
-              style={{ display: 'inline-block', padding: '8px 14px', borderRadius: 999 }}
-            >
-              {t(lang, 'account.viewBenefits')}
-            </a>
-          </p>
-        )}
-      </section>
+                      <strong>{t(lang, 'account.job.preview')}</strong>
+                      <p>
+                        {t(lang, 'studio.summary')}: {jobResult.customizedResume.summary || '—'}
+                      </p>
+                      <p>
+                        {t(lang, 'studio.skills')}:{' '}
+                        {(jobResult.customizedResume.skills || []).join(', ') || '—'}
+                      </p>
+                      <p className="muted">{t(lang, 'account.job.applyNote')}</p>
+                      <button
+                        type="button"
+                        className="primary"
+                        onClick={onApplyCustomization}
+                        disabled={customizeBusy}
+                      >
+                        {customizeBusy
+                          ? t(lang, 'account.job.applying')
+                          : t(lang, 'account.job.applySave')}
+                      </button>
+                    </div>
+                  ) : null}
+                  {jobView === null && jobResult.job && jobResult.job.responsibilities.length ? (
+                    <p className="muted">
+                      <strong>{t(lang, 'account.job.responsibilities')}:</strong>{' '}
+                      {jobResult.job.responsibilities.slice(0, 5).join('; ')}
+                    </p>
+                  ) : null}
+                  {jobView === null && jobResult.job && jobResult.job.requirements.length ? (
+                    <p className="muted">
+                      <strong>{t(lang, 'account.job.requirements')}:</strong>{' '}
+                      {jobResult.job.requirements.slice(0, 5).join('; ')}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <p className="muted">
+              {t(lang, 'account.job.restricted')}{' '}
+              <a
+                href="/pricing"
+                className="primary"
+                style={{ display: 'inline-block', padding: '8px 14px', borderRadius: 999 }}
+              >
+                {t(lang, 'account.viewBenefits')}
+              </a>
+            </p>
+          )}
+        </section>
+      ) : null}
 
-      <section className="account-card">
-        <h2>{t(lang, 'account.interview.title')}</h2>
-        {isProOrBusiness ? (
-          <>
-            <p className="muted">{t(lang, 'account.career.roleLabel')}</p>
-            <input
-              value={careerRole}
-              onChange={(e) => setCareerRole(e.target.value)}
-              placeholder={t(lang, 'account.luxury.targetRole')}
-              style={{ width: '100%', maxWidth: 400, marginBottom: 8, display: 'block' }}
-            />
-            <div className="luxury-pdf-list" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {[
-                { action: 'interview_questions', tier: 'pro' },
-                { action: 'interview_answers', tier: 'business' },
-                { action: 'difficult_questions', tier: 'business' },
-                { action: 'introduction_pitch', tier: 'business' },
-              ].map(({ action, tier }) => {
-                const allowed = tier === 'pro' ? isProOrBusiness : isBusiness;
-                return allowed ? (
+      {workspace === 'interview' ? (
+        <section className="account-card">
+          <h2>{t(lang, 'account.interview.title')}</h2>
+          {isProOrBusiness ? (
+            <>
+              <p className="muted">{t(lang, 'account.career.roleLabel')}</p>
+              <input
+                value={careerRole}
+                onChange={(e) => setCareerRole(e.target.value)}
+                placeholder={t(lang, 'account.luxury.targetRole')}
+                style={{ width: '100%', maxWidth: 400, marginBottom: 8, display: 'block' }}
+              />
+              <div
+                className="luxury-pdf-list"
+                style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}
+              >
+                {[
+                  { action: 'interview_questions', tier: 'pro' },
+                  { action: 'interview_answers', tier: 'business' },
+                  { action: 'difficult_questions', tier: 'business' },
+                  { action: 'introduction_pitch', tier: 'business' },
+                ].map(({ action, tier }) => {
+                  const allowed = tier === 'pro' ? isProOrBusiness : isBusiness;
+                  return allowed ? (
+                    <button
+                      key={action}
+                      type="button"
+                      onClick={() => onInterviewAction(action)}
+                      disabled={careerBusy}
+                      style={{
+                        border: '1px solid var(--color-gold)',
+                        borderRadius: 999,
+                        background: 'transparent',
+                        color: 'var(--color-navy)',
+                        cursor: careerBusy ? 'wait' : 'pointer',
+                        fontWeight: 600,
+                        padding: '8px 14px',
+                      }}
+                    >
+                      {t(lang, `account.career.actions.${action}`)}
+                    </button>
+                  ) : (
+                    <a
+                      key={action}
+                      href="/pricing"
+                      style={{
+                        border: '1px dashed var(--color-gold)',
+                        borderRadius: 999,
+                        padding: '8px 14px',
+                        color: 'var(--color-navy)',
+                        textDecoration: 'none',
+                        fontWeight: 600,
+                      }}
+                    >
+                      {t(lang, `account.career.actions.${action}`)} —{' '}
+                      {t(lang, 'account.viewBenefits')}
+                    </a>
+                  );
+                })}
+              </div>
+              {interviewError ? <p className="error-text">{interviewError}</p> : null}
+              {interviewResult && interviewResult.sections ? (
+                <div className="job-match-results" role="status">
+                  {interviewResult.sections.map((sec, i) => (
+                    <div key={i} style={{ marginBottom: 10 }}>
+                      <strong>{sec.title}</strong>
+                      <ul>
+                        {(sec.lines || []).map((l: string, j: number) =>
+                          l ? <li key={j}>{l}</li> : <li key={j}>&nbsp;</li>
+                        )}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <p className="muted">
+              {t(lang, 'account.interview.restricted')}{' '}
+              <a href="/pricing">{t(lang, 'account.viewBenefits')}</a>
+            </p>
+          )}
+        </section>
+      ) : null}
+
+      {workspace === 'career' ? (
+        <section className="account-card">
+          <h2>{t(lang, 'account.career.title')}</h2>
+          {isBusiness ? (
+            <>
+              <p className="muted">{t(lang, 'account.career.roleLabel')}</p>
+              <div
+                className="luxury-pdf-list"
+                style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}
+              >
+                {[
+                  'background_analysis',
+                  'career_strategy',
+                  'occupation_matching',
+                  'alternative_careers',
+                  'linkedin_optimization',
+                  'interview_answers',
+                  'difficult_questions',
+                  'introduction_pitch',
+                  'salary_negotiation',
+                  'follow_up_email',
+                  'thank_you_email',
+                ].map((action) => (
                   <button
                     key={action}
                     type="button"
-                    onClick={() => onInterviewAction(action)}
+                    onClick={() => onCareerAction(action)}
                     disabled={careerBusy}
                     style={{
                       border: '1px solid var(--color-gold)',
@@ -1596,143 +1741,69 @@ export default function AccountPage() {
                       padding: '8px 14px',
                     }}
                   >
-                    {t(lang, `account.career.actions.${action}`)}
+                    {t(lang, `account.career.actions.${action}`) !==
+                    `account.career.actions.${action}`
+                      ? t(lang, `account.career.actions.${action}`)
+                      : action}
                   </button>
-                ) : (
-                  <a
-                    key={action}
-                    href="/pricing"
-                    style={{
-                      border: '1px dashed var(--color-gold)',
-                      borderRadius: 999,
-                      padding: '8px 14px',
-                      color: 'var(--color-navy)',
-                      textDecoration: 'none',
-                      fontWeight: 600,
-                    }}
-                  >
-                    {t(lang, `account.career.actions.${action}`)} —{' '}
-                    {t(lang, 'account.viewBenefits')}
-                  </a>
-                );
-              })}
-            </div>
-            {interviewError ? <p className="error-text">{interviewError}</p> : null}
-            {interviewResult && interviewResult.sections ? (
-              <div className="job-match-results" role="status">
-                {interviewResult.sections.map((sec, i) => (
-                  <div key={i} style={{ marginBottom: 10 }}>
-                    <strong>{sec.title}</strong>
-                    <ul>
-                      {(sec.lines || []).map((l: string, j: number) =>
-                        l ? <li key={j}>{l}</li> : <li key={j}>&nbsp;</li>
-                      )}
-                    </ul>
-                  </div>
                 ))}
               </div>
-            ) : null}
-          </>
-        ) : (
-          <p className="muted">
-            {t(lang, 'account.interview.restricted')}{' '}
-            <a href="/pricing">{t(lang, 'account.viewBenefits')}</a>
-          </p>
-        )}
-      </section>
-
-      <section className="account-card">
-        <h2>{t(lang, 'account.career.title')}</h2>
-        {isBusiness ? (
-          <>
-            <p className="muted">{t(lang, 'account.career.roleLabel')}</p>
-            <div
-              className="luxury-pdf-list"
-              style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}
-            >
-              {[
-                'background_analysis',
-                'career_strategy',
-                'occupation_matching',
-                'alternative_careers',
-                'linkedin_optimization',
-                'interview_answers',
-                'difficult_questions',
-                'introduction_pitch',
-                'salary_negotiation',
-                'follow_up_email',
-                'thank_you_email',
-              ].map((action) => (
-                <button
-                  key={action}
-                  type="button"
-                  onClick={() => onCareerAction(action)}
-                  disabled={careerBusy}
-                  style={{
-                    border: '1px solid var(--color-gold)',
-                    borderRadius: 999,
-                    background: 'transparent',
-                    color: 'var(--color-navy)',
-                    cursor: careerBusy ? 'wait' : 'pointer',
-                    fontWeight: 600,
-                    padding: '8px 14px',
-                  }}
-                >
-                  {t(lang, `account.career.actions.${action}`) !==
-                  `account.career.actions.${action}`
-                    ? t(lang, `account.career.actions.${action}`)
-                    : action}
-                </button>
-              ))}
+              {careerError ? <p className="error-text">{careerError}</p> : null}
+              {careerResult && careerResult.sections ? (
+                <div className="job-match-results" role="status">
+                  {careerResult.sections.map((sec, i) => (
+                    <div key={i} style={{ marginBottom: 10 }}>
+                      <strong>{sec.title}</strong>
+                      <ul>
+                        {(sec.lines || []).map((l: string, j: number) =>
+                          l ? <li key={j}>{l}</li> : <li key={j}>&nbsp;</li>
+                        )}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <p className="muted">
+              {t(lang, 'account.career.restricted')}{' '}
+              <a href="/pricing">{t(lang, 'account.upgradePlan')}</a>
+            </p>
+          )}
+          {hasLuxuryPdfs ? (
+            <div style={{ marginTop: 10 }}>
+              <button type="button" onClick={() => openLuxModal('career_guide')} disabled={pdfBusy}>
+                {t(lang, 'account.luxuryAsset.careerGuide')}
+              </button>
             </div>
-            {careerError ? <p className="error-text">{careerError}</p> : null}
-            {careerResult && careerResult.sections ? (
-              <div className="job-match-results" role="status">
-                {careerResult.sections.map((sec, i) => (
-                  <div key={i} style={{ marginBottom: 10 }}>
-                    <strong>{sec.title}</strong>
-                    <ul>
-                      {(sec.lines || []).map((l: string, j: number) =>
-                        l ? <li key={j}>{l}</li> : <li key={j}>&nbsp;</li>
-                      )}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            ) : null}
-          </>
-        ) : (
-          <p className="muted">
-            {t(lang, 'account.career.restricted')}{' '}
-            <a href="/pricing">{t(lang, 'account.upgradePlan')}</a>
-          </p>
-        )}
-      </section>
+          ) : null}
+        </section>
+      ) : null}
 
       <section className="account-card">
-        <h2>{t(lang, 'account.docs.title')}</h2>
-        <p className="muted">{t(lang, 'account.docs.lead')}</p>
-        {hasLuxuryPdfs ? (
-          <div className="luxury-pdf-list" style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+        <h2>{t(lang, 'account.manageTitle')}</h2>
+        <p className="muted">{t(lang, 'account.manageLead')}</p>
+        <div className="luxury-pdf-list" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {hasActivePaidPlan && refundEligible === true ? (
             <button
               type="button"
-              onClick={() =>
-                onGenerateLuxury('resume', {}, t(lang, 'account.luxuryAsset.resumeTemplates'))
-              }
-              disabled={pdfBusy}
+              className="btn-cancel-plan"
+              onClick={openRefundModal}
+              disabled={refundPending}
+              style={{ borderRadius: 999 }}
             >
-              {t(lang, 'account.luxuryAsset.resumeTemplates')}
+              {refundPending ? t(lang, 'refund.pendingButton') : t(lang, 'refund.requestButton')}
             </button>
-            <button type="button" onClick={() => openLuxModal('cover_letter')} disabled={pdfBusy}>
-              {t(lang, 'account.luxuryAsset.coverLetterGuide')}
-            </button>
-            <button type="button" onClick={() => openLuxModal('career_guide')} disabled={pdfBusy}>
-              {t(lang, 'account.luxuryAsset.careerGuide')}
-            </button>
-          </div>
-        ) : (
-          <p className="muted">{t(lang, 'account.luxuryAccessNo')}</p>
-        )}
+          ) : null}
+          <button
+            type="button"
+            className="btn-cancel-plan"
+            onClick={handleLogout}
+            style={{ borderRadius: 999 }}
+          >
+            {t(lang, 'account.logout')}
+          </button>
+        </div>
       </section>
 
       <section className="account-card">
