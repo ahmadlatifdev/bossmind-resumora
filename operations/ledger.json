@@ -3156,5 +3156,22 @@
       "authenticated screenshots (owner browser session)",
       "24h/7-day autonomous verification (future work)"
     ]
+  },
+  "paymentsGatewayAndMemoryWorkerPlan20261229": {
+    "recordedAt": "2026-12-29T01:30:00Z",
+    "verdict": "Payment gateway repaired (commit c5338c3): listRefundsHttp declares secrets: stripeApiSecrets and authenticates payment history UNCONDITIONALLY. env_price_drift reconciled: absent legacy per-plan price env vars are now a VALID state (legacy_optional) because checkoutPricing.APPROVED_PLANS is authoritative in-code; a PRESENT malformed var still fails - genuine errors are never suppressed and approved pricing is untouched. Memory worker source: NOT located in any local BossMind repository (searched bossmind-resumora, 13-shared-memory, shared-memory, memory-bridge, 16-neon, bossmind-supervisor-service, BossMind-Core, recovery-system, 08-backups - only status-doc mentions). REPLACEMENT PLAN (submitted for approval, NOT deployed): deploy an in-repo replacement worker (functions/lib/sharedMemory.js already provides the record layer) as bossmindMemoryWorkerReplacement: reads bossmind_memory + bossmind_memory_outbox, flushes to the Neon sync target using the existing 16-neon tooling pattern, writes receipts into neon_sync_outbox, and exposes a heartbeat doc for the watchdog. Deployment requires explicit owner approval.",
+    "files": [
+      "functions/billingEndpoints.js",
+      "functions/selfHeal.js",
+      "functions/tests/entitlementGate.test.js"
+    ],
+    "tests": "337 functions tests pass; build pass",
+    "replacementPlanStatus": "PREPARED - AWAITING OWNER APPROVAL (no deployment made)",
+    "blockers": [
+      "memory worker source (not in any local repo) - replacement plan above",
+      "authenticated screenshots (owner browser session)",
+      "original resume recovery (browser-only copy)",
+      "24h/7-day autonomous verification (future work)"
+    ]
   }
 }
