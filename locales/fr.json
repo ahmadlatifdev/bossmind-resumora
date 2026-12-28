@@ -706,5 +706,9 @@
   "account.docs.lead": "Créez, téléversez, améliorez et gérez votre CV professionnel dans un espace sécurisé.",
   "account.luxury.hiringManager": "Nom du recruteur (facultatif)",
   "account.luxury.additionalInfo": "Informations complémentaires pertinentes (facultatif)",
-  "account.luxury.language": "Langue du document"
+  "account.luxury.language": "Langue du document",
+  "cancel.verificationUnavailable": "Nous n’avons pas pu vérifier un paiement admissible pour votre compte. Le remboursement et l’annulation sont indisponibles pour le moment — veuillez contacter le support.",
+  "account.paymentStatus.refunded": "Statut du paiement : remboursé",
+  "account.paymentStatus.paid": "Statut du paiement : payé",
+  "account.paymentStatus.pending": "Statut du paiement : vérification en cours"
 }

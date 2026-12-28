@@ -854,5 +854,9 @@
   "account.docs.lead": "Create, upload, improve and manage your professional resume in one secure workspace.",
   "account.luxury.hiringManager": "Hiring manager’s name (optional)",
   "account.luxury.additionalInfo": "Additional relevant information (optional)",
-  "account.luxury.language": "Document language"
+  "account.luxury.language": "Document language",
+  "cancel.verificationUnavailable": "We could not verify an eligible payment for your account. Refund and cancellation are unavailable right now — please contact support.",
+  "account.paymentStatus.refunded": "Payment status: refunded",
+  "account.paymentStatus.paid": "Payment status: paid",
+  "account.paymentStatus.pending": "Payment status: pending verification"
 }

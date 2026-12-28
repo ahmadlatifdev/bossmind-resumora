@@ -4,7 +4,7 @@ import { useLangOptional } from '../i18n/LangContext';
 import { onAuthStateChanged } from 'firebase/auth';
 import { t, tFormat } from '../lib/i18n.js';
 import { getRefundPreview, processClientRefund, listRefundHistory } from '../lib/billingApi.js';
-import { readSelectedPlan, getPlanById, localize, getTierLimits } from '../lib/plans.js';
+import { getPlanById, localize, getTierLimits } from '../lib/plans.js';
 import { requestEmailVerification } from '../lib/authActions';
 import {
   fetchLuxuryPdf,
@@ -77,7 +77,6 @@ function CancelModal({ open, onClose, preview, loading, error, onConfirm, lang }
                 {preview.refund_cents > 0 ? preview.refund_formatted : t(lang, 'cancel.noRefund')}
               </strong>
             </p>
-            <p className="muted small">{preview.reason}</p>
           </>
         )}
         {error ? <p className="error-text">{error}</p> : null}
@@ -175,7 +174,11 @@ export default function AccountPage() {
     editsUsed: 0,
     downloadsUsed: 0,
   });
-  const plan = getPlanById(planId) || getPlanById(readSelectedPlan()) || getPlanById('basic');
+  const [payStatus, setPayStatus] = useState<string>('');
+  // Entitlements come ONLY from authenticated server-side records (Firestore
+  // users/{uid}.planId via AuthContext). A locally selected or remembered plan
+  // is NEVER treated as a purchased plan, and no fallback plan is invented.
+  const plan = planId ? getPlanById(planId) : null;
 
   const hasActivePaidPlan =
     subscriptionActive && !!planId && !['free', 'none', 'Free', 'None'].includes(planId);
@@ -216,6 +219,9 @@ export default function AccountPage() {
           editsUsed: Number(data.editsUsed || 0),
           downloadsUsed: Number(data.downloadsUsed || 0),
         });
+        setPayStatus(
+          String(data.paymentStatus || (data.refundedAt ? 'refunded' : data.paid ? 'paid' : ''))
+        );
       } catch {
         /* keep zeros */
       }
@@ -230,30 +236,21 @@ export default function AccountPage() {
     setPreview(null);
     setPreviewError('');
     try {
-      const data = await getRefundPreview({
-        planId: plan?.id || 'basic',
-        totalPaidCents: plan?.priceCents || 2900,
-        email: user?.email,
-      });
+      const data = await getRefundPreview({});
+      if (data && data.verification_unavailable) {
+        setPreview(null);
+        setPreviewError(t(lang, 'cancel.verificationUnavailable'));
+        return;
+      }
       setPreview(data);
     } catch (err) {
-      setPreview({
-        service_delivery_status: 'NONE',
-        progress: { progress_percentage: 0 },
-        delivered: [],
-        remaining: [
-          { event_type: 'resume_uploaded', label: t(lang, 'cancel.event.resumeUploaded') },
-          {
-            event_type: 'final_resume_delivered',
-            label: t(lang, 'cancel.event.finalResumeDelivered'),
-          },
-        ],
-        refund_cents: plan?.priceCents || 2900,
-        refund_formatted: plan?.priceLabel || '$29',
-        reason: 'full_refund_no_service_delivered (preview fallback)',
-        total_paid_formatted: plan?.priceLabel || '$29',
-      });
-      setPreviewError(err.message || t(lang, 'cancel.previewFallback'));
+      // Never fabricate amounts or eligibility. Confirmation stays disabled.
+      setPreview(null);
+      setPreviewError(
+        err instanceof Error
+          ? t(lang, 'cancel.verificationUnavailable')
+          : t(lang, 'cancel.verificationUnavailable')
+      );
     }
   }
 
@@ -713,6 +710,17 @@ export default function AccountPage() {
             ? t(lang, 'account.planStatusActive')
             : t(lang, 'account.planStatusInactive')}
         </p>
+        {payStatus === 'refunded' ? (
+          <p className="muted">{t(lang, 'account.paymentStatus.refunded')}</p>
+        ) : null}
+        {payStatus === 'paid' && subscriptionActive ? (
+          <p className="muted">{t(lang, 'account.paymentStatus.paid')}</p>
+        ) : null}
+        {!subscriptionActive ? (
+          <p className="muted">
+            {t(lang, 'account.noPlan')} — <a href="/pricing">{t(lang, 'studio.choosePlan')}</a>
+          </p>
+        ) : null}
         {subscriptionActive ? (
           <>
             <p className="muted">{t(lang, 'account.oneTime')}</p>
@@ -736,9 +744,11 @@ export default function AccountPage() {
             </p>
           </>
         ) : null}
-        <button type="button" className="btn-cancel-plan" onClick={openCancelModal}>
-          {t(lang, 'cancel.button')}
-        </button>
+        {hasActivePaidPlan ? (
+          <button type="button" className="btn-cancel-plan" onClick={openCancelModal}>
+            {t(lang, 'cancel.button')}
+          </button>
+        ) : null}
         {hasActivePaidPlan ? (
           <button
             type="button"

@@ -131,18 +131,43 @@ function registerBillingEndpoints(exports) {
         if (!ctx.decoded && process.env.ALLOW_UNAUTH_BILLING !== 'true') {
           return res.status(401).json({ error: 'Authentication required' });
         }
-        if (!ctx.subscriptionId && !body.totalPaidCents) {
-          return res.status(400).json({ error: 'No active subscription found' });
+        if (!ctx.subscriptionId && !ctx.customerId) {
+          return res.status(400).json({ error: 'No customer or subscription found' });
         }
 
-        let totalPaid = Number(body.totalPaidCents || body.total_paid_cents || 0);
-        if ((!totalPaid || totalPaid <= 0) && ctx.stripe && ctx.subscriptionId) {
+        // Never trust client-supplied amounts: derive the ACTUAL paid total from
+        // verified server-side payment records only (invoices, then charges).
+        let totalPaid = 0;
+        let verified = false;
+        if (ctx.stripe && ctx.subscriptionId) {
           const invoices = await ctx.stripe.invoices.list({
             subscription: ctx.subscriptionId,
             status: 'paid',
             limit: 20,
           });
           totalPaid = invoices.data.reduce((s, inv) => s + Number(inv.amount_paid || 0), 0);
+          verified = totalPaid > 0;
+        }
+        if (!verified && ctx.stripe && ctx.customerId) {
+          const charges = await ctx.stripe.charges.list({ customer: ctx.customerId, limit: 20 });
+          totalPaid = charges.data
+            .filter((c) => c.paid)
+            .reduce((s, c) => s + Number(c.amount || 0), 0);
+          verified = totalPaid > 0;
+        }
+
+        if (!verified) {
+          // Payment verification unavailable: NO fabricated amounts, no
+          // advertised-price fallback. The client disables confirmation.
+          return res.status(200).json({
+            ok: true,
+            verification_unavailable: true,
+            total_paid_cents: 0,
+            refund_cents: 0,
+            total_paid_formatted: null,
+            refund_formatted: null,
+            reason: 'no_verified_payment',
+          });
         }
 
         const preview = await buildRefundPreview({
@@ -319,6 +344,19 @@ function registerBillingEndpoints(exports) {
           return res.status(400).json({ error: 'No eligible payment found to refund' });
         }
 
+        // Duplicate-submission guard: a processed refund for this customer is
+        // terminal — never create a second financial transaction.
+        if (
+          String(userData.paymentStatus || '') === 'refunded' ||
+          userData.refundedAt ||
+          userData.entitlementState === 'revoked'
+        ) {
+          return res.status(409).json({
+            error: 'A refund has already been processed for this account.',
+            code: 'REFUND_ALREADY_PROCESSED',
+          });
+        }
+
         const stripeRefund = await stripe.refunds.create(
           {
             payment_intent: paymentIntentId,
@@ -373,7 +411,13 @@ function registerBillingEndpoints(exports) {
   );
 
   exports.getRefundPreviewV2 = onRequest(
-    { region: 'us-central1', cors: false, timeoutSeconds: 30, memory: '256MiB' },
+    {
+      region: 'us-central1',
+      cors: false,
+      timeoutSeconds: 30,
+      memory: '256MiB',
+      secrets: stripeApiSecrets,
+    },
     async (req, res) => {
       cors(res, req);
       if (req.method === 'OPTIONS') return res.status(204).send('');
@@ -386,7 +430,25 @@ function registerBillingEndpoints(exports) {
         if (!ctx.decoded && process.env.ALLOW_UNAUTH_BILLING !== 'true') {
           return res.status(401).json({ error: 'Authentication required' });
         }
-        let totalPaid = Number(body.totalPaidCents || body.total_paid_cents || 2900);
+        let totalPaid = 0;
+        if (ctx.stripe && ctx.customerId) {
+          const charges = await ctx.stripe.charges.list({ customer: ctx.customerId, limit: 20 });
+          totalPaid = charges.data
+            .filter((c) => c.paid)
+            .reduce((s, c) => s + Number(c.amount || 0), 0);
+        }
+        if (totalPaid <= 0) {
+          // No verified payment records: never fall back to advertised prices.
+          return res.status(200).json({
+            ok: true,
+            verification_unavailable: true,
+            total_paid_cents: 0,
+            refund_cents: 0,
+            total_paid_formatted: null,
+            refund_formatted: null,
+            reason: 'no_verified_payment',
+          });
+        }
         const preview = await buildRefundPreviewV2({
           customerId: ctx.customerId,
           subscriptionId: ctx.subscriptionId,

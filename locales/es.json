@@ -706,5 +706,9 @@
   "account.docs.lead": "Cree, suba, mejore y gestione su CV profesional en un espacio de trabajo seguro.",
   "account.luxury.hiringManager": "Nombre del responsable de contratación (opcional)",
   "account.luxury.additionalInfo": "Información adicional relevante (opcional)",
-  "account.luxury.language": "Idioma del documento"
+  "account.luxury.language": "Idioma del documento",
+  "cancel.verificationUnavailable": "No pudimos verificar un pago elegible para su cuenta. El reembolso y la cancelación no están disponibles por ahora; contacte a soporte.",
+  "account.paymentStatus.refunded": "Estado del pago: reembolsado",
+  "account.paymentStatus.paid": "Estado del pago: pagado",
+  "account.paymentStatus.pending": "Estado del pago: verificación pendiente"
 }
