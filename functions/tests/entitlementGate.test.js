@@ -28,13 +28,43 @@ test('entitlement gate: refunded account is inactive even with paid=true and a p
   const r = evaluateEntitlementState({ planId: 'balanced', paid: true, paymentStatus: 'refunded' });
   assert.equal(r.active, false);
   assert.equal(r.reason, 'revoked');
+  // A bare historical refundedAt with NO new active purchase is still revoked.
   const r2 = evaluateEntitlementState({
     planId: 'professional',
-    paid: true,
+    paid: false,
     refundedAt: '2026-01-01',
   });
   assert.equal(r2.active, false);
   assert.equal(r2.reason, 'revoked');
+});
+
+test('entitlement gate: a NEW verified purchase supersedes a stale refundedAt marker', () => {
+  // Owner re-purchase incident 2026-12-27: paid=true + paymentStatus=paid +
+  // entitlementState=active coexist with a stale refundedAt from an OLD refund.
+  const r = evaluateEntitlementState({
+    planId: 'balanced',
+    paid: true,
+    paymentStatus: 'paid',
+    entitlementState: 'active',
+    subscriptionStatus: 'active',
+    refundedAt: '2026-11-08T15:55:57Z',
+    revokedReason: 'client_refund',
+  });
+  assert.equal(r.active, true);
+  assert.equal(r.plan, 'balanced');
+  assert.equal(r.reason, 'paid');
+});
+
+test('entitlement gate: refund revoked markers still beat refundedAt alone when unrefunded state is absent', () => {
+  const r = evaluateEntitlementState({
+    planId: 'professional',
+    paid: true,
+    paymentStatus: 'paid',
+    entitlementState: 'revoked',
+    refundedAt: '2026-01-01',
+  });
+  assert.equal(r.active, false);
+  assert.equal(r.reason, 'revoked');
 });
 
 test('entitlement gate: revoked entitlementState is inactive', () => {
@@ -69,6 +99,20 @@ test('entitlement gate: subscription active state counts as paid', () => {
   const r = evaluateEntitlementState({ planId: 'basic', subscriptionStatus: 'active' });
   assert.equal(r.active, true);
   assert.equal(r.reason, 'paid');
+});
+
+test('webhook grant clears stale refund markers on a new purchase (static guard)', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'lib', 'stripeEventProcessor.js'), 'utf8');
+  assert.ok(
+    src.includes('refundedAt: FieldValue.delete()'),
+    'new purchase deletes stale refundedAt'
+  );
+  assert.ok(
+    src.includes('revokedReason: FieldValue.delete()'),
+    'new purchase deletes stale revokedReason'
+  );
 });
 
 test('refund accounting: remaining refundable cents uses the Charge amount_refunded', () => {

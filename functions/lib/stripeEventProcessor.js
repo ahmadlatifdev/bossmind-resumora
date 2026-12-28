@@ -363,6 +363,13 @@ async function handleCheckoutSessionCompleted(event, stripe) {
         stripeCustomerId: session.customer || null,
         stripeSubscriptionId: session.subscription || null,
         updatedAt: FieldValue.serverTimestamp(),
+        // A NEW verified purchase supersedes any historical refund/dispute
+        // markers. Leaving a stale refundedAt/revokedReason in place made a
+        // re-purchase look permanently revoked in both the client and the
+        // server entitlement gate (incident: owner Pro re-purchase 2026-12-27).
+        refundedAt: FieldValue.delete(),
+        revokedReason: FieldValue.delete(),
+        revokedAt: FieldValue.delete(),
       };
       // Normalize on write + guard downgrades (keep the higher existing plan).
       if (!downgrade) {

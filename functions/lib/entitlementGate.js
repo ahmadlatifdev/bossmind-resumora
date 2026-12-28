@@ -17,11 +17,17 @@ function evaluateEntitlementState(userData) {
   const data = userData && typeof userData === 'object' ? userData : {};
   const status = String(data.subscriptionStatus || data.subscription_status || '').toLowerCase();
   const paymentStatus = String(data.paymentStatus || '').toLowerCase();
+  const entitlementState = String(data.entitlementState || '').toLowerCase();
+  // A CURRENT state saying "refunded"/"revoked" is always authoritative.
+  // A bare historical refundedAt must NOT mask a NEWER verified purchase
+  // (paid=true / paymentStatus=paid / entitlementState=active) that superseded it.
+  const currentStateActive =
+    data.paid === true || paymentStatus === 'paid' || entitlementState === 'active';
   const revoked =
     paymentStatus === 'refunded' ||
-    Boolean(data.refundedAt) ||
-    String(data.entitlementState || '').toLowerCase() === 'revoked' ||
-    status === 'revoked';
+    entitlementState === 'revoked' ||
+    status === 'revoked' ||
+    (Boolean(data.refundedAt) && !currentStateActive);
   if (revoked) {
     return {
       active: false,

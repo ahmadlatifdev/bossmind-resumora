@@ -52,13 +52,19 @@ async function resolveSubscription(user: User): Promise<SubscriptionState> {
     if (snap.exists()) {
       const data = snap.data() as Record<string, unknown>;
       // Firestore is AUTHORITATIVE for the active state: stale custom-token
-      // claims must never restore a revoked/refunded entitlement.
+      // claims must never restore a revoked/refunded entitlement. A bare
+      // historical refundedAt must NOT mask a NEWER verified purchase
+      // (paid=true / paymentStatus=paid / entitlementState=active).
+      const paymentStatus = String(data.paymentStatus || '').toLowerCase();
+      const entitlementState = String(data.entitlementState || '').toLowerCase();
+      const currentStateActive =
+        data.paid === true || paymentStatus === 'paid' || entitlementState === 'active';
       const revoked =
-        String(data.paymentStatus || '').toLowerCase() === 'refunded' ||
-        Boolean(data.refundedAt) ||
-        String(data.entitlementState || '').toLowerCase() === 'revoked' ||
+        paymentStatus === 'refunded' ||
+        entitlementState === 'revoked' ||
         String(data.subscriptionStatus || data.subscription_status || '').toLowerCase() ===
-          'revoked';
+          'revoked' ||
+        (Boolean(data.refundedAt) && !currentStateActive);
       state.active = false;
       if (typeof data.planId === 'string' && data.planId) state.planId = data.planId;
       const status = String(data.subscriptionStatus || data.subscription_status || '');
