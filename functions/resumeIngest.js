@@ -637,7 +637,7 @@ exports.getResumeDraft = onRequest(
       res.status(204).send('');
       return;
     }
-    if (req.method !== 'GET') {
+    if (req.method !== 'GET' && req.method !== 'POST') {
       sendError(res, 405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
       return;
     }
@@ -660,13 +660,71 @@ exports.getResumeDraft = onRequest(
 
     try {
       const userRef = db.collection('users').doc(String(decoded.uid));
-      const draftSnap = await userRef.collection('resumeDrafts').doc('latest').get();
+      const draftsRef = userRef.collection('resumeDrafts');
+      const draftRef = draftsRef.doc('latest');
+
+      if (req.method === 'POST') {
+        // SECURE SYNC: explicit customer save/restore. Never consumes a free
+        // edit. Guards: empty documents can never overwrite an existing resume;
+        // every sync backs up the previous version first.
+        const body = parseBody(req);
+        const draft = body.draft && typeof body.draft === 'object' ? body.draft : {};
+        const isEmpty =
+          !draft ||
+          (!String(draft.name || '').trim() &&
+            !String(draft.summary || '').trim() &&
+            !(Array.isArray(draft.experience) && draft.experience.length) &&
+            !(Array.isArray(draft.skills) && draft.skills.length));
+        if (isEmpty) {
+          sendError(
+            res,
+            422,
+            'EMPTY_DRAFT',
+            'The document is empty. Nothing was saved — your existing resume was left untouched.'
+          );
+          return;
+        }
+        const existing = await draftRef.get();
+        if (existing.exists) {
+          const prev = existing.data() || {};
+          const prevEmpty = !(
+            String(prev.name || '').trim() ||
+            String(prev.summary || '').trim() ||
+            (Array.isArray(prev.experience) && prev.experience.length) ||
+            (Array.isArray(prev.skills) && prev.skills.length)
+          );
+          if (!prevEmpty) {
+            // Version history: keep the previous resume recoverable.
+            await draftsRef
+              .doc(`versions_${new Date().toISOString().replace(/[:.]/g, '-')}`)
+              .set({ ...prev, backedUpAt: new Date().toISOString() });
+            await pruneVersions(draftsRef, 5);
+          }
+        }
+        await draftRef.set({ ...draft, updatedAt: new Date().toISOString() });
+        return res.status(200).json({ ok: true, synced: true });
+      }
+
+      const draftSnap = await draftRef.get();
       let draft = null;
       let savedAt = null;
       if (draftSnap.exists) {
         draft = draftSnap.data() || {};
         savedAt = draft.updatedAt || null;
       }
+      const versionsSnap = await draftsRef
+        .where('backedUpAt', '!=', '')
+        .orderBy('backedUpAt', 'desc')
+        .limit(5)
+        .get()
+        .catch(() => null);
+      const versions = (versionsSnap ? versionsSnap.docs : [])
+        .map((d) => ({
+          id: d.id,
+          savedAt: (d.data() || {}).backedUpAt || null,
+          draft: d.data() || {},
+        }))
+        .filter((v) => v.savedAt);
       const userSnap = await userRef.get();
       const userData = userSnap.exists ? userSnap.data() || {} : {};
       return res.status(200).json({
@@ -674,6 +732,7 @@ exports.getResumeDraft = onRequest(
         found: Boolean(draft),
         draft,
         savedAt,
+        versions,
         planId: ent.plan,
         editsUsed: Number(userData.editsUsed || 0),
         lastEditAt: userData.lastEditAt || null,
@@ -684,6 +743,23 @@ exports.getResumeDraft = onRequest(
     }
   }
 );
+
+/** Keep at most `keep` version-history backups (oldest removed first). */
+async function pruneVersions(draftsRef, keep) {
+  try {
+    const snap = await draftsRef
+      .where('backedUpAt', '!=', '')
+      .orderBy('backedUpAt', 'asc')
+      .limit(20)
+      .get();
+    const docs = snap.docs.filter((d) => d.id.startsWith('versions_'));
+    for (let i = 0; i < docs.length - keep; i += 1) {
+      await docs[i].ref.delete();
+    }
+  } catch (err) {
+    console.warn('[resumeIngest] version prune failed', (err && err.message) || err);
+  }
+}
 
 // ---------------------------------------------------------------- PDF generation
 

@@ -128,6 +128,24 @@ test('payment history endpoint is server-resolved with receipts (static guard)',
   );
 });
 
+test('resume sync: empty-overwrite guard + version history (static guard)', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'resumeIngest.js'), 'utf8');
+  const draftBlock = src.slice(
+    src.indexOf('exports.getResumeDraft'),
+    src.indexOf('exports.generateResumePDF')
+  );
+  assert.ok(
+    draftBlock.includes("req.method !== 'GET' && req.method !== 'POST'"),
+    'draft endpoint accepts GET (read) + POST (sync)'
+  );
+  assert.ok(draftBlock.includes("'EMPTY_DRAFT'"), 'empty sync rejected');
+  assert.ok(draftBlock.includes('versions_'), 'previous versions are backed up before overwrite');
+  assert.ok(draftBlock.includes('pruneVersions'), 'version history is bounded');
+  assert.ok(draftBlock.includes('backedUpAt'), 'version timestamps recorded');
+});
+
 test('resume draft endpoints: server-side retrieval + PDF fallback (static guard)', () => {
   const fs = require('node:fs');
   const path = require('node:path');
