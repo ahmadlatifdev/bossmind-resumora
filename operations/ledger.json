@@ -3135,5 +3135,26 @@
     "tests": "333 functions tests pass; build pass",
     "sharedMemory": "3 incident records written to bossmind_memory (verified HTTP 200)",
     "publicAccess": "Require authentication remains selected - unchanged"
+  },
+  "secureGatewayRound20261228": {
+    "recordedAt": "2026-12-29T00:30:00Z",
+    "verdict": "Secure authenticated routing implemented WITHOUT any Cloud Run permission change and WITHOUT gen1 migration (commit 3f98d04). Client draft read/sync now route through the PUBLIC parse service (mode=draft_get/draft_sync) - the service enforces Firebase auth (401), the entitlement gate (403), rate limiting and the SAME transactional hash-allowlist sync guards; payment history routes through the PUBLIC refunds service (mode=payments) with owner-record-only resolution. The private getResumeDraft/listPaymentHistory services remain deployed unchanged (fallback). Workflow: automatic allUsers grant attempts REMOVED per review; replaced with a READ-ONLY per-function invoker status report driven by actual exit codes. Memory worker source: NOT in this repo and NOT in the gcf-sources bucket (only ext-firestore-stripe-payments archives) - it was deployed from another machine (bossmindmemoryworker, nodejs22); direct repair is blocked; its outbox is empty and neon_sync_outbox holds one stale 2026-09-24 item. env_price_drift: fingerprint changed 2026-12-13 after 22014 stable cycles; sanitized fingerprint shows stripe/webhook present ok, publishable PRESENT:FALSE (runtime missing the publishable-key env vs approved shape) - checkout itself is unaffected (in-code checkoutPricing is authoritative). Recommendation unchanged: reconcile env vars or refresh the approved fingerprint; do NOT approve stale rollback proposals.",
+    "files": [
+      "functions/resumeIngest.js",
+      "functions/billingEndpoints.js",
+      "src/lib/resumeApi.js",
+      "src/lib/billingApi.js",
+      ".github/workflows/deploy-prod.yml",
+      "functions/tests/syncQueue.test.js",
+      "functions/tests/entitlementGate.test.js"
+    ],
+    "tests": "334 functions tests pass; build pass",
+    "cloudChanges": "NONE (Require authentication unchanged; no allUsers grants; no new services/permissions)",
+    "blockers": [
+      "original resume recovery (browser-only copy; Recover flow ready)",
+      "memory worker source (outside repo - owner must provide its repo or authorize redeploy from here)",
+      "authenticated screenshots (owner browser session)",
+      "24h/7-day autonomous verification (future work)"
+    ]
   }
 }
