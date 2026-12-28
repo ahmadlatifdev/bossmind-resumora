@@ -3120,5 +3120,20 @@
       "shared-memory worker repair (source outside this repo)"
     ],
     "publicAccess": "Require authentication remains selected - no change made"
+  },
+  "syncQueueAndBypassRepair20261228": {
+    "recordedAt": "2026-12-28T23:50:00Z",
+    "verdict": "Review defects repaired (commit 8de6319). (1) Offline queue serialization mismatch FIXED: items stored as plain per-user JSON strings (resumora_sync_queue_v1:<uid>) with pure helpers in src/lib/syncQueue.mjs and round-trip regression tests - retries can no longer fail forever. (2) Per-account isolation: queue keyed by authenticated uid. (3) Version validation is now MANDATORY and ATOMIC: the sync POST runs in a Firestore transaction (read latest + versions inside, conflict-check against baseSavedAt inside, backup + write atomically). (4) Edit-credit bypass CLOSED: decideSyncAction hash allowlist - only noop (current content), version-history restore, explicit rate-limited recovery, or first save accepted; any new content -> 403 EDIT_TRANSACTION_REQUIRED (must go through Resume Studio, which consumes credits server-side). (5) Existing resumes protected: empty-overwrite guard + atomic conflict + version backup all inside the transaction. (6) Defects registered as permanent records in bossmind_memory (3 incidents, resolutionStatus resolved_pending_deploy). (7) Five-button dashboard committed (bf4360f): My Resume / My Cover Letter / My Career Plan / Job Application Assistant / Interview Preparation + Account Management (payment history, refunds, support, logout); plan + edits shown once. Tests 333 pass; build pass. Cloud Run authentication UNCHANGED pending owner security decision; original resume recovery still unconfirmed (browser-only copy).",
+    "files": [
+      "functions/resumeIngest.js",
+      "src/lib/resumeApi.js",
+      "src/lib/syncQueue.mjs",
+      "src/pages/StudioPage.tsx",
+      "src/pages/AccountPage.tsx",
+      "functions/tests/syncQueue.test.js"
+    ],
+    "tests": "333 functions tests pass; build pass",
+    "sharedMemory": "3 incident records written to bossmind_memory (verified HTTP 200)",
+    "publicAccess": "Require authentication remains selected - unchanged"
   }
 }
