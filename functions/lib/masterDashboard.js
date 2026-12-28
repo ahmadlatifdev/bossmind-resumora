@@ -160,12 +160,17 @@ async function buildMasterDashboard(db, snapshot) {
   const health = snapshot.health || {};
   const score = Number(health.score);
   const resumoraStatus = statusFromScore(score, health.status);
-  const [authUsers, pendingRefunds, stripe, memoryStats] = await Promise.all([
+  const [authUsers, pendingRefunds, stripe, memoryStats, deployHealthSnap] = await Promise.all([
     countAuthUsers(),
     listPendingRefundDocs(db),
     collectStripeMetrics(30),
     require('./sharedMemory')
       .getMemoryStats(db)
+      .catch(() => null),
+    db
+      .collection('deployment_health')
+      .doc('current')
+      .get()
       .catch(() => null),
   ]);
 
@@ -234,10 +239,44 @@ async function buildMasterDashboard(db, snapshot) {
     },
     {
       system: 'Deployments',
-      code: 'unknown',
-      label: '⚫',
-      detail: 'GitHub Actions queue is not queryable from the runtime',
-      evidenceAt: null,
+      code: (() => {
+        const dh =
+          deployHealthSnap && deployHealthSnap.exists ? deployHealthSnap.data() || {} : null;
+        if (!dh || !dh.at) return 'unknown';
+        if (dh.conclusion === 'success') return 'healthy';
+        if (dh.conclusion === 'started') {
+          const age = now - new Date(dh.at).getTime();
+          return age < 2 * 60 * 60 * 1000 ? 'recovering' : 'failed';
+        }
+        if (dh.conclusion === 'cancelled') return 'degraded';
+        return 'failed';
+      })(),
+      label: (() => {
+        const dh =
+          deployHealthSnap && deployHealthSnap.exists ? deployHealthSnap.data() || {} : null;
+        if (!dh || !dh.at) return '⚫';
+        if (dh.conclusion === 'success') return '🟢';
+        if (dh.conclusion === 'started') {
+          const age = now - new Date(dh.at).getTime();
+          return age < 2 * 60 * 60 * 1000 ? '🔵' : '🔴';
+        }
+        if (dh.conclusion === 'cancelled') return '🔴';
+        return '🔴';
+      })(),
+      detail: (() => {
+        const dh =
+          deployHealthSnap && deployHealthSnap.exists ? deployHealthSnap.data() || {} : null;
+        if (!dh || !dh.at) return 'no deployment-health record yet';
+        const ageMin = Math.max(0, Math.round((now - new Date(dh.at).getTime()) / 60000));
+        if (dh.conclusion === 'started' && ageMin > 120) {
+          return `run ${dh.runId || '?'} interrupted/cancelled with no recorded completion`;
+        }
+        return `${dh.workflow || 'deploy'} run ${dh.runId || '?'} → ${dh.conclusion} · ${ageMin}m ago`;
+      })(),
+      evidenceAt:
+        deployHealthSnap && deployHealthSnap.exists
+          ? (deployHealthSnap.data() || {}).at || null
+          : null,
     },
   ];
   // ---------------------------------------------------------------- /automation

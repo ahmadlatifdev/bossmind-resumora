@@ -1,4 +1,14 @@
-/* Account page — luxury black/gold, matches v6 shell */
+/* Account page - luxury black/gold, matches v6 shell */
+
+/* Four premium service cards: exactly 2x2 on desktop, stacked on mobile. */
+.service-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 640px) {
+  .service-grid {
+    grid-template-columns: 1fr;
+  }
+}
 
 .account-page {
   max-width: 42rem;

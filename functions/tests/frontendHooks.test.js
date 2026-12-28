@@ -76,21 +76,27 @@ test('the AccountPage apply-dedup ref is properly imported (regression)', () => 
   assert.ok(source.includes('useRef'));
 });
 
-test('deploy workflow: public invoker recovery + ledger push race are guarded (regression)', () => {
+test('deploy workflow: read-only invoker status + deployment health + ledger rebase (regression)', () => {
   const source = fs.readFileSync(
     path.join(__dirname, '..', '..', '.github', 'workflows', 'deploy-prod.yml'),
     'utf8'
   );
   assert.ok(
-    source.includes('Ensure public invoker on customer-facing functions'),
-    'workflow retries the allUsers grant after deploy'
+    source.includes('Report public-invoker status (read-only, no permission changes)'),
+    'workflow reports invoker status without permission mutations'
   );
+  assert.ok(!source.includes('add-iam-policy-binding'), 'no automatic allUsers grants remain');
   assert.ok(
     source.includes('getresumedraft') && source.includes('listpaymenthistory'),
-    'new customer-facing functions are in the public-invoker list'
+    'new customer-facing functions are in the read-only status list'
   );
   assert.ok(
     source.includes('git pull --rebase --autostash origin main'),
     'ledger push rebases over concurrent commits (no more false deploy failures)'
+  );
+  assert.ok(
+    source.includes('Record deployment health START') &&
+      source.includes('Record deployment health RESULT'),
+    'deployment health start/result records enable cancelled-run detection'
   );
 });

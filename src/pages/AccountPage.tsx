@@ -1368,7 +1368,6 @@ export default function AccountPage() {
         style={{
           display: 'grid',
           gap: 16,
-          gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
           marginBottom: 20,
         }}
       >

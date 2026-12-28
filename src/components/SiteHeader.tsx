@@ -18,12 +18,15 @@ export default function SiteHeader({
   const [open, setOpen] = useState(false);
   const { user, loading, signOut } = useAuth();
   const langPrefix = lang && lang !== 'en' ? `/${lang}` : '';
-  const alwaysLinks = [
-    { href: `${langPrefix}/`, key: 'nav.home', match: ['/'] },
+  // Authenticated navigation is simplified to Home · Dashboard · Language · Log Out.
+  // Pricing, Reels and Studio remain public marketing surfaces for signed-out
+  // visitors; their services stay fully accessible inside the dashboard.
+  const publicOnlyLinks = [
     { href: `${langPrefix}/pricing`, key: 'nav.pricing', match: ['/pricing'] },
     { href: `${langPrefix}/reels`, key: 'nav.reels', match: ['/reels'] },
     { href: `${langPrefix}/studio`, key: 'nav.studio', match: ['/studio', '/resume-studio'] },
   ];
+  const alwaysLinks = [{ href: `${langPrefix}/`, key: 'nav.home', match: ['/'] }];
   // Video Library temporarily disabled (global kill switch — videos not ready yet).
   const memberLinks = [];
 
@@ -82,6 +85,18 @@ export default function SiteHeader({
             {t(lang || 'en', link.key)}
           </a>
         ))}
+
+        {!loading && !user
+          ? publicOnlyLinks.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                aria-current={isCurrent(link.match) ? 'page' : undefined}
+              >
+                {t(lang || 'en', link.key)}
+              </a>
+            ))
+          : null}
 
         {!loading && user ? (
           <>
