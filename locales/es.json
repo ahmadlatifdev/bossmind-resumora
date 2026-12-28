@@ -52,7 +52,7 @@
   "refund.historyTitle": "Historial de reembolsos",
   "refund.noHistory": "Aún no hay solicitudes.",
   "refund.paid": "Pago recibido",
-  "refund.confirmWarning": "Solicitar un reembolso revocará de inmediato el acceso a todos los videos y PDF premium. ¿Está seguro?",
+  "refund.confirmWarning": "Solicitar un reembolso revocará inmediatamente el acceso a todas las funciones y documentos premium. ¿Está seguro?",
   "refund.confirm": "Confirmar reembolso",
   "refund.success": "Reembolso solicitado. Recibirá un correo una vez procesado.",
   "refund.pendingButton": "Reembolso pendiente",
@@ -84,7 +84,6 @@
   "chat.quickAria": "Temas frecuentes",
   "chat.quick.payments": "Pagos y reembolsos",
   "chat.quick.studio": "Problemas del Studio de CV",
-  "chat.quick.videos": "Acceso a la videoteca",
   "chat.quick.human": "Hablar con soporte humano",
   "chat.fallback": "No encontré una coincidencia concreta. Para ayuda urgente, escriba a bossmind369@gmail.com. Nuestro equipo suele responder en 24–48 horas.",
   "chat.contactSupport": "Contactar soporte",
@@ -94,11 +93,11 @@
   "chat.faq.billing.refund": "Los reembolsos dependen de cuánto servicio ya se entregó. Abra Cuenta para ver pagos y solicitar una vista previa de reembolso. Ayuda de cobro: bossmind369@gmail.com — respuesta en 24–48 horas.",
   "chat.faq.billing.cancel": "Gestione la cancelación en Cuenta. El trabajo no usado puede afectar un reembolso. El acceso permanece hasta que pida cerrar la cuenta. Especialista: bossmind369@gmail.com (24–48 h).",
   "chat.faq.billing.payment": "Los planes de pago se procesan de forma segura. Vea el historial en Cuenta. Si un cargo es incorrecto, escriba a bossmind369@gmail.com con fecha e importe — respuesta en 24–48 horas.",
-  "chat.faq.account.general": "Inicie sesión con el correo de Resumora para gestionar plan, documentos y videoteca. Actualice el perfil en Cuenta. ¿Problemas de acceso? bossmind369@gmail.com (24–48 h).",
+  "chat.faq.account.general": "Inicie sesión con el correo de su cuenta Resumora para gestionar su plan y sus documentos. Actualice su perfil desde Cuenta. ¿Necesita ayuda para acceder? bossmind369@gmail.com (24–48 h).",
   "chat.faq.account.password": "Use Olvidé mi contraseña en el inicio de sesión para recibir un código y crear una nueva. No comparta contraseñas en el chat. Si falla: bossmind369@gmail.com (24–48 h).",
   "chat.faq.resume.studio": "Abra el Studio de CV con sesión iniciada y guarde a menudo. Si no carga: actualice, otro navegador o un archivo más pequeño. ¿Sigue bloqueado? bossmind369@gmail.com (24–48 h).",
   "chat.faq.privacy": "Protegemos sus documentos y datos de cuenta. Nunca pedimos el número completo de tarjeta ni contraseñas en el chat. Privacidad: bossmind369@gmail.com (24–48 h).",
-  "chat.faq.technical": "Reproducción, descarga o carga lenta: actualice, pruebe otro navegador y confirme el plan en Cuenta. La videoteca requiere un plan activo. Si falla: bossmind369@gmail.com (24–48 h).",
+  "chat.faq.technical": "Para problemas de carga o descarga: actualice, pruebe otro navegador y confirme que su plan está activo en Cuenta. Si persiste, bossmind369@gmail.com (24–48 h).",
   "chat.faq.human": "Un especialista puede continuar por correo. Escriba a bossmind369@gmail.com con el correo de la cuenta y una descripción breve. No envíe contraseñas ni el número completo de la tarjeta. Respuesta habitual en 24–48 horas.",
   "chat.faq.fallback": "No encontré una coincidencia concreta. Para ayuda urgente, escriba a bossmind369@gmail.com. Nuestro equipo suele responder en 24–48 horas.",
   "cancel.button": "Cancelar plan",
@@ -770,5 +769,6 @@
   "payments.receipt": "Descargar recibo",
   "payments.loading": "Cargando historial de pagos…",
   "payments.error": "No pudimos cargar su historial de pagos. Inténtelo de nuevo.",
-  "payments.amount": "{amount} {currency}"
+  "payments.amount": "{amount} {currency}",
+  "chat.quick.interview": "Preparación de entrevistas"
 }

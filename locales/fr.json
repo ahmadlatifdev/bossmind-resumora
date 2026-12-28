@@ -52,7 +52,7 @@
   "refund.historyTitle": "Historique des remboursements",
   "refund.noHistory": "Aucune demande pour le moment.",
   "refund.paid": "Paiement reçu",
-  "refund.confirmWarning": "Demander un remboursement révoquera immédiatement l’accès à toutes les vidéos et PDF premium. Êtes-vous sûr ?",
+  "refund.confirmWarning": "Demander un remboursement révoquera immédiatement l’accès à toutes les fonctionnalités et documents premium. Êtes-vous sûr ?",
   "refund.confirm": "Confirmer le remboursement",
   "refund.success": "Remboursement demandé. Vous recevrez un e-mail une fois le traitement terminé.",
   "refund.pendingButton": "Remboursement en attente",
@@ -84,7 +84,6 @@
   "chat.quickAria": "Sujets fréquents",
   "chat.quick.payments": "Paiements et remboursements",
   "chat.quick.studio": "Problèmes du Studio CV",
-  "chat.quick.videos": "Accès à la vidéothèque",
   "chat.quick.human": "Parler à un conseiller",
   "chat.fallback": "Je n’ai pas trouvé de correspondance précise. Pour une aide urgente, écrivez à bossmind369@gmail.com. Notre équipe répond généralement sous 24 à 48 heures.",
   "chat.contactSupport": "Contacter le support",
@@ -94,11 +93,11 @@
   "chat.faq.billing.refund": "Les remboursements dépendent du travail déjà livré. Ouvrez Compte pour voir vos paiements et demander un aperçu de remboursement. Aide facturation : bossmind369@gmail.com — réponse sous 24 à 48 heures.",
   "chat.faq.billing.cancel": "La résiliation se gère depuis Compte. Le travail restant peut influer sur un remboursement. Votre connexion reste active tant que vous ne demandez pas la fermeture. Spécialiste : bossmind369@gmail.com (24–48 h).",
   "chat.faq.billing.payment": "Les forfaits payants passent par un paiement sécurisé. Consultez l’historique dans Compte. Charge incorrecte : bossmind369@gmail.com avec date et montant — réponse sous 24 à 48 heures.",
-  "chat.faq.account.general": "Connectez-vous avec l’e-mail Resumora pour gérer forfait, documents et vidéothèque. Mettez à jour le profil dans Compte. Accès bloqué : bossmind369@gmail.com (24–48 h).",
+  "chat.faq.account.general": "Connectez-vous avec l’adresse de votre compte Resumora pour gérer votre plan et vos documents. Mettez à jour votre profil depuis Compte. Besoin d’aide pour accéder à votre compte ? Écrivez à bossmind369@gmail.com (24–48 h).",
   "chat.faq.account.password": "Utilisez Mot de passe oublié sur la page de connexion pour recevoir un code, puis définissez un nouveau mot de passe. N’envoyez jamais de mot de passe dans le chat. Échec : bossmind369@gmail.com (24–48 h).",
   "chat.faq.resume.studio": "Ouvrez le Studio CV connecté et enregistrez souvent. S’il ne charge pas : actualisez, autre navigateur, fichier plus petit. Toujours bloqué : bossmind369@gmail.com (24–48 h).",
   "chat.faq.privacy": "Nous protégeons vos documents et données de compte. Nous ne demandons jamais le numéro complet de carte ni le mot de passe dans le chat. Confidentialité : bossmind369@gmail.com (24–48 h).",
-  "chat.faq.technical": "Lecture, téléchargement ou page lente : actualisez, autre navigateur, vérifiez le forfait dans Compte. La vidéothèque exige un forfait actif. Toujours en échec : bossmind369@gmail.com (24–48 h).",
+  "chat.faq.technical": "Pour les problèmes de chargement ou de téléchargement : actualisez, essayez un autre navigateur et confirmez que votre plan est actif dans Compte. Si le problème persiste, écrivez à bossmind369@gmail.com (24–48 h).",
   "chat.faq.human": "Un spécialiste peut continuer par e-mail. Écrivez à bossmind369@gmail.com avec l’e-mail du compte et une courte description. Pas de mot de passe ni numéro de carte. Réponse typique sous 24 à 48 heures.",
   "chat.faq.fallback": "Je n’ai pas trouvé de correspondance précise. Pour une aide urgente, écrivez à bossmind369@gmail.com. Notre équipe répond généralement sous 24 à 48 heures.",
   "cancel.button": "Annuler le forfait",
@@ -770,5 +769,6 @@
   "payments.receipt": "Télécharger le reçu",
   "payments.loading": "Chargement de l’historique des paiements…",
   "payments.error": "Impossible de charger votre historique de paiements. Veuillez réessayer.",
-  "payments.amount": "{amount} {currency}"
+  "payments.amount": "{amount} {currency}",
+  "chat.quick.interview": "Préparation aux entretiens"
 }

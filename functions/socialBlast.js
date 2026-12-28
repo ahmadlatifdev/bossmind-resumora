@@ -169,24 +169,24 @@ async function postTikTok(caption) {
 const MESSAGES = {
   twitter: {
     en:
-      'Beat the ATS + ace the interview with Resumora.\nAI resume & cover letter, EN/FR interview videos, luxury PDFs.\nOne-time payment. No subscription.\n#jobsearch #resume #career #ATS #interviewprep\n' +
+      'Beat the ATS + ace the interview with Resumora.\nAI resume & cover letter, interview prep, luxury PDFs.\nOne-time payment. No subscription.\n#jobsearch #resume #career #ATS #interviewprep\n' +
       BRAND_URL,
     fr:
       'Bat l\u2019ATS + r\u00e9ussis l\u2019entretien avec Resumora.\nCV & lettre IA, vid\u00e9os d\u2019entretien EN/FR, PDF premium.\nPaiement unique. Sans abonnement.\n#emploi #cv #carriere #ATS #entretien\n' +
       BRAND_URL,
     es:
-      'Supera el ATS + triunfa en la entrevista con Resumora.\nCV y carta IA, videos de entrevista EN/FR, PDF premium.\nPago \u00fanico. Sin suscripci\u00f3n.\n#empleo #cv #carrera #ATS #entrevista\n' +
+      'Supera el ATS + triunfa en la entrevista con Resumora.\nCV y carta IA, preparación de entrevista, PDF premium.\nPago \u00fanico. Sin suscripci\u00f3n.\n#empleo #cv #carrera #ATS #entrevista\n' +
       BRAND_URL,
   },
   linkedin: {
     en:
-      'Your resume and your interview are one system.\n\nResumora fixes both:\n  \u2022 ATS-optimized resumes & cover letters\n  \u2022 Cinematic EN/FR interview training videos\n  \u2022 Luxury executive PDF templates\n  \u2022 One-time payment \u2014 no subscription\n\n\u2192 ' +
+      'Your resume and your interview are one system.\n\nResumora fixes both:\n  \u2022 ATS-optimized resumes & cover letters\n  \u2022 Personalized interview preparation\n  \u2022 Luxury executive PDF templates\n  \u2022 One-time payment \u2014 no subscription\n\n\u2192 ' +
       BRAND_URL,
     fr:
       'Votre CV et votre entretien forment un seul syst\u00e8me.\n\nResumora corrige les deux :\n  \u2022 CV et lettres optimis\u00e9s ATS\n  \u2022 Vid\u00e9os d\u2019entretien cin\u00e9matiques EN/FR\n  \u2022 Mod\u00e8les PDF ex\u00e9cutifs premium\n  \u2022 Paiement unique \u2014 sans abonnement\n\n\u2192 ' +
       BRAND_URL,
     es:
-      'Tu CV y tu entrevista son un solo sistema.\n\nResumora corrige ambos:\n  \u2022 CV y cartas optimizados ATS\n  \u2022 Videos de entrevista cinematogr\u00e1ficos EN/FR\n  \u2022 Plantillas PDF ejecutivas premium\n  \u2022 Pago \u00fanico \u2014 sin suscripci\u00f3n\n\n\u2192 ' +
+      'Tu CV y tu entrevista son un solo sistema.\n\nResumora corrige ambos:\n  \u2022 CV y cartas optimizados ATS\n  \u2022 Preparación de entrevista personalizada\n  \u2022 Plantillas PDF ejecutivas premium\n  \u2022 Pago \u00fanico \u2014 sin suscripci\u00f3n\n\n\u2192 ' +
       BRAND_URL,
   },
   facebook: {

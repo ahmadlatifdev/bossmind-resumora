@@ -89,10 +89,10 @@ const FAQ_ENTRIES = [
       'crash',
       'technique',
       'técnic',
-      'video',
-      'vidéo',
-      'library',
-      'download',
+      'interview',
+      'entretien',
+      'entrevista',
+      'cover letter',
       'ne marche',
       'no funciona',
     ],
@@ -138,7 +138,7 @@ const FAQ_BODIES = {
     'chat.faq.billing.payment':
       'Paid plans are processed securely at checkout. Open Account to view payment history. If a charge looks incorrect, email bossmind369@gmail.com with the date and amount — we respond within 24–48 hours.',
     'chat.faq.account.general':
-      'Sign in with your Resumora account email to manage your plan, documents, and Video Library. Update profile details from Account. Need help accessing your account? Email bossmind369@gmail.com (24–48 hours).',
+      'Sign in with your Resumora account email to manage your plan and documents. Update profile details from Account. Need help accessing your account? Email bossmind369@gmail.com (24–48 hours).',
     'chat.faq.account.password':
       'Use Forgot password / Reset password on the login page to receive a verification code, then set a new password. Never share passwords in chat. If reset fails, email bossmind369@gmail.com — we reply within 24–48 hours.',
     'chat.faq.resume.studio':
@@ -146,7 +146,7 @@ const FAQ_BODIES = {
     'chat.faq.privacy':
       'We protect your documents and account data under our privacy practices. We never ask for full card numbers or passwords in chat. Privacy questions: bossmind369@gmail.com — response within 24–48 hours.',
     'chat.faq.technical':
-      'For playback, download, or page load issues: refresh, try another browser, and confirm your plan is active on Account. Video Library requires an active plan. If it still fails, email bossmind369@gmail.com (24–48 hours).',
+      'For page load or download issues: refresh, try another browser, and confirm your plan is active on Account. If it still fails, email bossmind369@gmail.com (24–48 hours).',
     'chat.faq.human':
       'A specialist can continue by email. Write to bossmind369@gmail.com with your account email and a short description. Do not send passwords or full card numbers. We typically respond within 24–48 hours.',
     'chat.faq.fallback':
@@ -182,7 +182,7 @@ const FAQ_BODIES = {
     'chat.faq.billing.payment':
       'Los planes de pago se procesan de forma segura. Vea el historial en Cuenta. Si un cargo es incorrecto, escriba a bossmind369@gmail.com con fecha e importe — respuesta en 24–48 horas.',
     'chat.faq.account.general':
-      'Inicie sesión con el correo de Resumora para gestionar plan, documentos y videoteca. Actualice el perfil en Cuenta. ¿Problemas de acceso? bossmind369@gmail.com (24–48 h).',
+      'Inicie sesión con el correo de Resumora para gestionar plan y documentos. Actualice el perfil en Cuenta. ¿Problemas de acceso? bossmind369@gmail.com (24–48 h).',
     'chat.faq.account.password':
       'Use Olvidé mi contraseña en el inicio de sesión para recibir un código y crear una nueva. No comparta contraseñas en el chat. Si falla: bossmind369@gmail.com (24–48 h).',
     'chat.faq.resume.studio':
@@ -190,7 +190,7 @@ const FAQ_BODIES = {
     'chat.faq.privacy':
       'Protegemos sus documentos y datos de cuenta. Nunca pedimos el número completo de tarjeta ni contraseñas en el chat. Privacidad: bossmind369@gmail.com (24–48 h).',
     'chat.faq.technical':
-      'Reproducción, descarga o carga lenta: actualice, pruebe otro navegador y confirme el plan en Cuenta. La videoteca requiere un plan activo. Si falla: bossmind369@gmail.com (24–48 h).',
+      'Reproducción, descarga o carga lenta: actualice, pruebe otro navegador y confirme el plan en Cuenta. Si falla: bossmind369@gmail.com (24–48 h).',
     'chat.faq.human':
       'Un especialista puede continuar por correo. Escriba a bossmind369@gmail.com con el correo de la cuenta y una descripción breve. No envíe contraseñas ni el número completo de la tarjeta. Respuesta habitual en 24–48 horas.',
     'chat.faq.fallback':

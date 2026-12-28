@@ -20,10 +20,10 @@ Resume Studio is the editor for your documents. Sign in, open Studio, and save o
 If Studio will not load, try a refresh, another browser, or a smaller file upload.
 Still blocked: bossmind369@gmail.com with a short description of the screen you see.
 
-## video
+## interview
 
-Video Library is for members with an active plan. Sign in, then open Video Library.
-Downloads are limited per account. If a video will not play, check your plan on Account and retry.
+Interview preparation is part of the Pro and Business plans. Sign in and open Account to use it.
+If it will not start, confirm your plan is active on Account and retry.
 Access still failing: bossmind369@gmail.com.
 
 ## human

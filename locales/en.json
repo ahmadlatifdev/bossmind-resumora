@@ -52,7 +52,7 @@
   "refund.historyTitle": "Refund history",
   "refund.noHistory": "No refund requests yet.",
   "refund.paid": "Payment received",
-  "refund.confirmWarning": "Requesting a refund will immediately revoke access to all premium videos and PDFs. Are you sure?",
+  "refund.confirmWarning": "Requesting a refund will immediately revoke access to all premium features and documents. Are you sure?",
   "refund.confirm": "Confirm Refund",
   "refund.success": "Refund requested. You will receive an email once processed.",
   "refund.pendingButton": "Refund Pending",
@@ -84,7 +84,6 @@
   "chat.quickAria": "Common topics",
   "chat.quick.payments": "Payments & Refunds",
   "chat.quick.studio": "Resume Studio Issues",
-  "chat.quick.videos": "Video Library Access",
   "chat.quick.human": "Talk to Human Support",
   "chat.fallback": "I couldn't find a specific match. For urgent help, please email bossmind369@gmail.com. Our team typically responds within 24–48 hours.",
   "chat.contactSupport": "Contact Support",
@@ -94,11 +93,11 @@
   "chat.faq.billing.refund": "Refunds depend on how much of your service is already delivered. Open Account to review payments and request a refund preview when available. For billing help, email bossmind369@gmail.com — we reply within 24–48 hours.",
   "chat.faq.billing.cancel": "You can manage cancellation from Account. Unused work can affect whether a refund applies. Your login stays active until you ask us to close the account. Email bossmind369@gmail.com if you need a specialist (24–48 hour reply).",
   "chat.faq.billing.payment": "Paid plans are processed securely at checkout. Open Account to view payment history. If a charge looks incorrect, email bossmind369@gmail.com with the date and amount — we respond within 24–48 hours.",
-  "chat.faq.account.general": "Sign in with your Resumora account email to manage your plan, documents, and Video Library. Update profile details from Account. Need help accessing your account? Email bossmind369@gmail.com (24–48 hours).",
+  "chat.faq.account.general": "Sign in with your Resumora account email to manage your plan and documents. Update profile details from Account. Need help accessing your account? Email bossmind369@gmail.com (24–48 hours).",
   "chat.faq.account.password": "Use Forgot password / Reset password on the login page to receive a verification code, then set a new password. Never share passwords in chat. If reset fails, email bossmind369@gmail.com — we reply within 24–48 hours.",
   "chat.faq.resume.studio": "Open Resume Studio while signed in and save often. If Studio will not load, refresh, try another browser, or use a smaller file. Still blocked? Email bossmind369@gmail.com with a short description (24–48 hour reply).",
   "chat.faq.privacy": "We protect your documents and account data under our privacy practices. We never ask for full card numbers or passwords in chat. Privacy questions: bossmind369@gmail.com — response within 24–48 hours.",
-  "chat.faq.technical": "For playback, download, or page load issues: refresh, try another browser, and confirm your plan is active on Account. Video Library requires an active plan. If it still fails, email bossmind369@gmail.com (24–48 hours).",
+  "chat.faq.technical": "For page load or download issues: refresh, try another browser, and confirm your plan is active on Account. If it still fails, email bossmind369@gmail.com (24–48 hours).",
   "chat.faq.human": "A specialist can continue by email. Write to bossmind369@gmail.com with your account email and a short description. Do not send passwords or full card numbers. We typically respond within 24–48 hours.",
   "chat.faq.fallback": "I couldn't find a specific match. For urgent help, please email bossmind369@gmail.com. Our team typically responds within 24–48 hours.",
   "cancel.button": "Cancel Plan",
@@ -917,5 +916,6 @@
   "payments.receipt": "Download receipt",
   "payments.loading": "Loading payment history…",
   "payments.error": "We could not load your payment history. Please try again.",
-  "payments.amount": "{amount} {currency}"
+  "payments.amount": "{amount} {currency}",
+  "chat.quick.interview": "Interview Preparation"
 }

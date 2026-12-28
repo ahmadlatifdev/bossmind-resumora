@@ -12,7 +12,7 @@ const CHAT_ENDPOINTS = ['/api/chat/message', '/api/chat/send'] as const;
 const QUICK = [
   { intent: 'payment', key: 'chat.quick.payments' },
   { intent: 'resume', key: 'chat.quick.studio' },
-  { intent: 'technical', key: 'chat.quick.videos' },
+  { intent: 'technical', key: 'chat.quick.interview' },
   { intent: 'human', key: 'chat.quick.human' },
 ] as const;
 
@@ -66,7 +66,12 @@ export default function ClientChat() {
       return localReply(text, intentHint);
     }
 
-    const payload = JSON.stringify({ message: text, lang, intent: intentHint || '', planId: planId || '' });
+    const payload = JSON.stringify({
+      message: text,
+      lang,
+      intent: intentHint || '',
+      planId: planId || '',
+    });
     let lastStatus = 0;
 
     for (const path of CHAT_ENDPOINTS) {
