@@ -159,6 +159,29 @@ test('sync decision: newer server version wins over a recovery grant', () => {
   );
 });
 
+test('recovery gateway: grantCurrentSavedAt is declared in EVERY transaction scope (runtime regression)', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'resumeIngest.js'), 'utf8');
+  // Split into transaction callbacks and check declaration-before-use.
+  const txnStarts = [...src.matchAll(/db\.runTransaction\(async \(txn\) => \{/g)].map(
+    (m) => m.index
+  );
+  assert.ok(txnStarts.length >= 2, 'both sync transactions exist');
+  for (let i = 0; i < txnStarts.length; i += 1) {
+    const start = txnStarts[i];
+    const end = i + 1 < txnStarts.length ? txnStarts[i + 1] : src.length;
+    const block = src.slice(start, end);
+    if (!block.includes('grantCurrentSavedAt')) continue;
+    const firstUse = block.indexOf('grantCurrentSavedAt');
+    const decl = block.indexOf('let grantCurrentSavedAt');
+    assert.ok(
+      decl !== -1 && decl < firstUse,
+      `transaction #${i + 1}: grantCurrentSavedAt used before declaration`
+    );
+  }
+});
+
 test('secure gateway: draft + payment reads route through existing public services (static guard)', () => {
   const fs = require('node:fs');
   const path = require('node:path');

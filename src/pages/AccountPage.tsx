@@ -544,6 +544,7 @@ export default function AccountPage() {
     setRecoverOpen(true);
     setRecoverBusy(true);
     setRecoverSelected(null);
+    setRecoverOwnershipConfirmed(false);
     setRecoverStatus(t(lang, 'account.recoverScanning'));
     setRecoverCandidates([]);
     const candidates: any[] = [];
@@ -2282,7 +2283,12 @@ export default function AccountPage() {
                       className={
                         recoverSelected && recoverSelected.id === c.id ? 'primary' : 'ghost'
                       }
-                      onClick={() => setRecoverSelected(c)}
+                      onClick={() => {
+                        setRecoverSelected(c);
+                        // Ownership confirmation is per-document: switching
+                        // candidates always requires re-confirmation.
+                        setRecoverOwnershipConfirmed(false);
+                      }}
                       style={{ padding: '6px 12px', borderRadius: 999 }}
                     >
                       {t(lang, 'account.recoverSelect')}

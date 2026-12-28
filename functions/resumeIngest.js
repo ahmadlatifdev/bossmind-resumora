@@ -900,6 +900,19 @@ exports.getResumeDraft = onRequest(
             if (recoveryRequested && !grantValid) {
               return { action: 'grant_invalid', code: grantFailCode };
             }
+            // The grant was issued against a specific server version — if the
+            // resume changed since then, the restore must be re-reviewed.
+            if (
+              grantValid &&
+              grantCurrentSavedAt &&
+              latestSavedAt &&
+              grantCurrentSavedAt !== latestSavedAt
+            ) {
+              return {
+                action: 'conflict',
+                serverDraft: normalizeDraftDoc(latestDoc || {}),
+              };
+            }
             if (decision.action === 'conflict') {
               return {
                 action: 'conflict',
@@ -1126,6 +1139,7 @@ async function respondDraftGateway(res, { decoded, ent, body, isSync }) {
           let grantValid = false;
           let grantFailCode = '';
           let grantRef = null;
+          let grantCurrentSavedAt = '';
           if (recoveryRequested) {
             const g = await validateRecoveryGrantTx(
               txn,
@@ -1136,6 +1150,7 @@ async function respondDraftGateway(res, { decoded, ent, body, isSync }) {
             grantValid = g.ok;
             grantFailCode = g.code || '';
             grantRef = g.ref || null;
+            grantCurrentSavedAt = g.currentSavedAt || '';
           }
           const decision = decideSyncAction({
             hasLatest,
