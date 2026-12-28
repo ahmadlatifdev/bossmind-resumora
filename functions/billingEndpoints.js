@@ -388,6 +388,41 @@ function registerBillingEndpoints(exports) {
     }
   );
 
+  exports.reportClientIssue = onRequest(
+    {
+      region: 'us-central1',
+      cors: false,
+      timeoutSeconds: 20,
+      memory: '256MiB',
+    },
+    async (req, res) => {
+      cors(res, req);
+      if (req.method === 'OPTIONS') return res.status(204).send('');
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+      try {
+        const decoded = await verifyFirebaseUser(req);
+        if (!decoded) return res.status(401).json({ error: 'Authentication required' });
+        const body = parseBody(req);
+        const service = String(body.service || 'client').slice(0, 60);
+        const classification = String(body.classification || 'unclassified').slice(0, 80);
+        const detail = String(body.detail || '').slice(0, 500);
+        const { recordIncident } = require('./lib/sharedMemory');
+        const db = getFirestore();
+        const result = await recordIncident(db, {
+          project: 'resumora',
+          service,
+          classification,
+          severity: String(body.severity || 'low').slice(0, 20),
+          rootCause: detail ? `client-reported: ${detail}` : null,
+          deploymentVersion: null,
+        });
+        return res.status(200).json({ ok: true, incidentId: result.id });
+      } catch (err) {
+        return res.status(500).json({ error: err.message || 'Self-report failed' });
+      }
+    }
+  );
+
   exports.listPaymentHistory = onRequest(
     {
       region: 'us-central1',

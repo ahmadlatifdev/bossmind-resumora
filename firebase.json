@@ -168,6 +168,10 @@
         "function": "listPaymentHistory"
       },
       {
+        "source": "/api/self-report",
+        "function": "reportClientIssue"
+      },
+      {
         "source": "/api/refund-preview-v2",
         "function": "getRefundPreviewV2"
       },

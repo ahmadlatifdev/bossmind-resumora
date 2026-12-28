@@ -617,6 +617,43 @@ exports.parseResumeUpload = onRequest(
 // ---------------------------------------------------------------- resume draft retrieval
 
 /**
+ * CANONICAL draft document shape: { parsed: <resume>, updatedAt, contentHash }.
+ * Both the edit transaction and the secure sync endpoint store this SAME shape
+ * so viewers, Studio, PDF generation and recovery never see divergent formats.
+ * Legacy flat documents (an earlier sync shape) are normalized on read.
+ */
+function canonicalDraftDoc(draft) {
+  return {
+    parsed: draft && typeof draft === 'object' ? draft : {},
+    updatedAt: new Date().toISOString(),
+    contentHash: intake.hashString(JSON.stringify(draft || {})).slice(0, 24),
+  };
+}
+
+/** Normalize ANY stored draft doc into the flat resume object clients expect. */
+function normalizeDraftDoc(doc) {
+  const data = doc && typeof doc === 'object' ? doc : {};
+  const parsed = data.parsed && typeof data.parsed === 'object' ? data.parsed : {};
+  // Legacy flat shape (no `parsed` key): the fields themselves ARE the resume.
+  const hasParsedKey = 'parsed' in data;
+  const resume = hasParsedKey
+    ? { ...parsed }
+    : {
+        ...data,
+        parsed: undefined,
+        updatedAt: undefined,
+        contentHash: undefined,
+        backedUpAt: undefined,
+        customizedForJd: undefined,
+      };
+  return {
+    ...resume,
+    savedAt: data.updatedAt || null,
+    contentHash: data.contentHash || null,
+  };
+}
+
+/**
  * getResumeDraft — returns the authenticated user's LATEST SAVED resume from
  * server-side storage so the Studio and Dashboard are populated identically on
  * every device and session (never from per-browser localStorage alone).
@@ -666,9 +703,11 @@ exports.getResumeDraft = onRequest(
       if (req.method === 'POST') {
         // SECURE SYNC: explicit customer save/restore. Never consumes a free
         // edit. Guards: empty documents can never overwrite an existing resume;
-        // every sync backs up the previous version first.
+        // every sync backs up the previous version first; conflicts are
+        // detected against the client's known save time.
         const body = parseBody(req);
         const draft = body.draft && typeof body.draft === 'object' ? body.draft : {};
+        const baseSavedAt = String(body.baseSavedAt || '').trim();
         const isEmpty =
           !draft ||
           (!String(draft.name || '').trim() &&
@@ -684,9 +723,30 @@ exports.getResumeDraft = onRequest(
           );
           return;
         }
+        const incoming = canonicalDraftDoc(draft);
         const existing = await draftRef.get();
         if (existing.exists) {
-          const prev = existing.data() || {};
+          const prevDoc = existing.data() || {};
+          const prev = normalizeDraftDoc(prevDoc);
+          // Conflict detection: if the server has a NEWER save the client did
+          // not know about and the content differs, never silently overwrite.
+          if (
+            baseSavedAt &&
+            prev.savedAt &&
+            baseSavedAt < prev.savedAt &&
+            (prev.contentHash || '') !== incoming.contentHash
+          ) {
+            return res.status(409).json({
+              ok: false,
+              code: 'SYNC_CONFLICT',
+              error: 'Your resume was updated elsewhere. Review both versions before saving.',
+              serverDraft: prev,
+            });
+          }
+          // Identical content → no-op (verified sync).
+          if ((prev.contentHash || '') === incoming.contentHash) {
+            return res.status(200).json({ ok: true, synced: true, unchanged: true });
+          }
           const prevEmpty = !(
             String(prev.name || '').trim() ||
             String(prev.summary || '').trim() ||
@@ -697,20 +757,21 @@ exports.getResumeDraft = onRequest(
             // Version history: keep the previous resume recoverable.
             await draftsRef
               .doc(`versions_${new Date().toISOString().replace(/[:.]/g, '-')}`)
-              .set({ ...prev, backedUpAt: new Date().toISOString() });
+              .set({ ...prevDoc, backedUpAt: new Date().toISOString() });
             await pruneVersions(draftsRef, 5);
           }
         }
-        await draftRef.set({ ...draft, updatedAt: new Date().toISOString() });
-        return res.status(200).json({ ok: true, synced: true });
+        await draftRef.set(incoming);
+        return res.status(200).json({ ok: true, synced: true, savedAt: incoming.updatedAt });
       }
 
       const draftSnap = await draftRef.get();
       let draft = null;
       let savedAt = null;
       if (draftSnap.exists) {
-        draft = draftSnap.data() || {};
-        savedAt = draft.updatedAt || null;
+        const normalized = normalizeDraftDoc(draftSnap.data() || {});
+        draft = normalized;
+        savedAt = normalized.savedAt || null;
       }
       const versionsSnap = await draftsRef
         .where('backedUpAt', '!=', '')
@@ -722,7 +783,7 @@ exports.getResumeDraft = onRequest(
         .map((d) => ({
           id: d.id,
           savedAt: (d.data() || {}).backedUpAt || null,
-          draft: d.data() || {},
+          draft: normalizeDraftDoc(d.data() || {}),
         }))
         .filter((v) => v.savedAt);
       const userSnap = await userRef.get();
@@ -844,7 +905,8 @@ exports.generateResumePDF = onRequest(
       try {
         const savedSnap = await userRef.collection('resumeDrafts').doc('latest').get();
         if (savedSnap.exists && savedSnap.data()) {
-          draft = savedSnap.data() || {};
+          // Canonical shape { parsed, updatedAt, contentHash } — normalize.
+          draft = normalizeDraftDoc(savedSnap.data() || {});
         }
       } catch (err) {
         console.warn('[resumeIngest] saved draft read failed', (err && err.message) || err);

@@ -169,6 +169,30 @@ test('resume draft endpoints: server-side retrieval + PDF fallback (static guard
   );
 });
 
+test('resume storage: canonical shape, sync conflict guard, self-report (static guard)', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const ingest = fs.readFileSync(path.join(__dirname, '..', 'resumeIngest.js'), 'utf8');
+  assert.ok(ingest.includes('function canonicalDraftDoc'), 'canonical draft shape helper exists');
+  assert.ok(
+    ingest.includes('function normalizeDraftDoc'),
+    'legacy flat shape is normalized on read'
+  );
+  assert.ok(ingest.includes("'SYNC_CONFLICT'"), 'conflicting sync is rejected, never overwritten');
+  assert.ok(ingest.includes('unchanged: true'), 'identical content sync is a verified no-op');
+  const billing = fs.readFileSync(path.join(__dirname, '..', 'billingEndpoints.js'), 'utf8');
+  assert.ok(
+    billing.includes('exports.reportClientIssue'),
+    'client issues flow into shared error memory'
+  );
+  const api = fs.readFileSync(
+    path.join(__dirname, '..', '..', 'src', 'lib', 'resumeApi.js'),
+    'utf8'
+  );
+  assert.ok(api.includes('resumora_sync_queue_v1'), 'offline sync queue persists drafts');
+  assert.ok(api.includes('flushSyncQueue'), 'queued drafts retry on the next visit');
+});
+
 test('refund accounting: remaining refundable cents uses the Charge amount_refunded', () => {
   const { remainingRefundableCents } = require('../lib/refundEngine');
   assert.equal(remainingRefundableCents({ amount: 4900, amount_refunded: 0 }), 4900);
