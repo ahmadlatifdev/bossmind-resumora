@@ -2983,5 +2983,31 @@
       "browser screenshots of the full authenticated journey (owner session)",
       "Stripe test-mode E2E (owner keys)"
     ]
+  },
+  "resumeRecoveryAnd404_20261228": {
+    "recordedAt": "2026-12-28T17:45:00Z",
+    "verdict": "Resume recovery + 404 resolution implemented. STORAGE INVESTIGATION (all read-only): (a) Firestore - every candidate location swept (users/{uid}/resumeDrafts, resumeCustomizations top-level + subcollection, resumes, resumeDrafts, parsedResumes, audit collections): NO resume exists for the owner uid; (b) Cloud Storage bucket resumora-live.firebasestorage.app: only video masters exist, zero resume documents; (c) the customer original Chrome localStorage/IndexedDB/sessionStorage (incl. key resumora_resume_draft_v1) is NOT reachable from this environment - genuine access limitation, so recovery is implemented to run locally in the customer browser. 404 ROOT CAUSE: View My Resume calls GET /api/resume/draft whose rewrite + function were added in the same commits still deploying; pre-deploy the hosting rewrite 404s. Distinguishable now: endpoint 404 (deploy pending), 401 AUTH, 403 ENTITLEMENT_INACTIVE, 422 EMPTY_DRAFT, 503 DB_UNAVAILABLE, and localized viewer guidance replaces raw technical messages. NEW CAPABILITIES: Recover My Resume button scans browser storage (resume/draft/cv keys) + server version history with timestamps, restores on explicit confirmation; secure POST /api/resume/draft sync never consumes an edit, rejects empty docs (existing resume never overwritten), backs up previous versions (bounded 5); Studio auto-syncs approved drafts server-side after parse; PDF endpoint falls back to the saved server draft. Account state verified: Pro paid active, edits 0/2 used/2 remaining.",
+    "storageFindings": {
+      "firestore": "no resume document anywhere for the owner uid (pre-change sweep)",
+      "cloudStorage": "bucket contains video assets only; zero resume files",
+      "browserStorage": "NOT ACCESSIBLE from this environment (customer-side Chrome) - recovery implemented in-browser"
+    },
+    "files": [
+      "functions/resumeIngest.js",
+      "functions/tests/entitlementGate.test.js",
+      "src/lib/resumeApi.js",
+      "src/pages/StudioPage.tsx",
+      "src/pages/AccountPage.tsx",
+      "locales/en.json",
+      "locales/fr.json",
+      "locales/es.json"
+    ],
+    "tests": "functions suite pass (319); build pass",
+    "publicAccess": "Cloud Run Require authentication remains selected",
+    "blocked": [
+      "customer-browser storage scan (runs via the new Recover My Resume button)",
+      "authenticated screenshots (owner browser session)",
+      "Stripe test-mode E2E (owner keys)"
+    ]
   }
 }
