@@ -736,5 +736,14 @@
   "account.career.actions.introduction_pitch": "Créer ma présentation professionnelle",
   "account.career.actions.salary_negotiation": "Préparer la négociation salariale",
   "account.career.actions.follow_up_email": "Générer un e-mail de relance",
-  "account.career.actions.thank_you_email": "Générer un e-mail de remerciement"
+  "account.career.actions.thank_you_email": "Générer un e-mail de remerciement",
+  "videos.search": "Rechercher des vidéos…",
+  "videos.noResults": "Aucune vidéo ne correspond à votre recherche.",
+  "videos.planIncludes": "Votre plan comprend {n} téléchargements de vidéos éducatives.",
+  "account.viewBenefits": "Voir les avantages",
+  "account.upgradePlan": "Changer de plan",
+  "account.support.submit": "Envoyer une demande d’assistance",
+  "account.support.faq": "Consulter la foire aux questions",
+  "account.job.compare": "Comparer mes qualifications",
+  "account.job.gaps": "Identifier les compétences manquantes"
 }

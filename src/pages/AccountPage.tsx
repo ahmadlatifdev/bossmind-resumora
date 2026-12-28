@@ -845,6 +845,38 @@ export default function AccountPage() {
               disabled={jobBusy || !jobDesc.trim()}
             >
               {jobBusy ? t(lang, 'account.job.analyzing') : t(lang, 'account.job.analyze')}
+            </button>{' '}
+            <button
+              type="button"
+              onClick={onAnalyzeJob}
+              disabled={jobBusy || !jobDesc.trim()}
+              style={{
+                border: '1px solid var(--color-gold)',
+                borderRadius: 999,
+                background: 'transparent',
+                color: 'var(--color-navy)',
+                cursor: jobBusy ? 'wait' : 'pointer',
+                fontWeight: 600,
+                padding: '8px 14px',
+              }}
+            >
+              {t(lang, 'account.job.compare')}
+            </button>{' '}
+            <button
+              type="button"
+              onClick={onAnalyzeJob}
+              disabled={jobBusy || !jobDesc.trim()}
+              style={{
+                border: '1px solid var(--color-gold)',
+                borderRadius: 999,
+                background: 'transparent',
+                color: 'var(--color-navy)',
+                cursor: jobBusy ? 'wait' : 'pointer',
+                fontWeight: 600,
+                padding: '8px 14px',
+              }}
+            >
+              {t(lang, 'account.job.gaps')}
             </button>
             {jobError ? <p className="error-text">{jobError}</p> : null}
             {jobResult ? (
@@ -948,19 +980,72 @@ export default function AccountPage() {
               placeholder={t(lang, 'account.luxury.targetRole')}
               style={{ width: '100%', maxWidth: 400, marginBottom: 8, display: 'block' }}
             />
-            <button
-              type="button"
-              className="primary"
-              onClick={() => onCareerAction('interview_questions')}
-              disabled={careerBusy}
-            >
-              {careerBusy
-                ? t(lang, 'account.career.running')
-                : t(lang, 'account.career.actions.interview_questions')}
-            </button>
+            <div className="luxury-pdf-list" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {[
+                { action: 'interview_questions', tier: 'pro' },
+                { action: 'interview_answers', tier: 'business' },
+                { action: 'difficult_questions', tier: 'business' },
+                { action: 'introduction_pitch', tier: 'business' },
+              ].map(({ action, tier }) => {
+                const allowed = tier === 'pro' ? isProOrBusiness : isBusiness;
+                return allowed ? (
+                  <button
+                    key={action}
+                    type="button"
+                    onClick={() => onCareerAction(action)}
+                    disabled={careerBusy}
+                    style={{
+                      border: '1px solid var(--color-gold)',
+                      borderRadius: 999,
+                      background: 'transparent',
+                      color: 'var(--color-navy)',
+                      cursor: careerBusy ? 'wait' : 'pointer',
+                      fontWeight: 600,
+                      padding: '8px 14px',
+                    }}
+                  >
+                    {t(lang, `account.career.actions.${action}`)}
+                  </button>
+                ) : (
+                  <a
+                    key={action}
+                    href="/pricing"
+                    style={{
+                      border: '1px dashed var(--color-gold)',
+                      borderRadius: 999,
+                      padding: '8px 14px',
+                      color: 'var(--color-navy)',
+                      textDecoration: 'none',
+                      fontWeight: 600,
+                    }}
+                  >
+                    {t(lang, `account.career.actions.${action}`)} —{' '}
+                    {t(lang, 'account.viewBenefits')}
+                  </a>
+                );
+              })}
+            </div>
+            {careerError ? <p className="error-text">{careerError}</p> : null}
+            {careerResult && careerResult.sections ? (
+              <div className="job-match-results" role="status">
+                {careerResult.sections.map((sec, i) => (
+                  <div key={i} style={{ marginBottom: 10 }}>
+                    <strong>{sec.title}</strong>
+                    <ul>
+                      {(sec.lines || []).map((l: string, j: number) =>
+                        l ? <li key={j}>{l}</li> : <li key={j}>&nbsp;</li>
+                      )}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            ) : null}
           </>
         ) : (
-          <p className="muted">{t(lang, 'account.interview.restricted')}</p>
+          <p className="muted">
+            {t(lang, 'account.interview.restricted')}{' '}
+            <a href="/pricing">{t(lang, 'account.viewBenefits')}</a>
+          </p>
         )}
       </section>
 
@@ -1025,7 +1110,10 @@ export default function AccountPage() {
             ) : null}
           </>
         ) : (
-          <p className="muted">{t(lang, 'account.career.restricted')}</p>
+          <p className="muted">
+            {t(lang, 'account.career.restricted')}{' '}
+            <a href="/pricing">{t(lang, 'account.upgradePlan')}</a>
+          </p>
         )}
       </section>
 
@@ -1069,7 +1157,41 @@ export default function AccountPage() {
       <section className="account-card">
         <h2>{t(lang, 'account.support.title')}</h2>
         <p className="muted">{t(lang, 'account.support.lead')}</p>
-        <a href="/contact">{t(lang, 'nav.contact')}</a> · <a href="/faq">{t(lang, 'nav.faq')}</a>
+        <div className="luxury-pdf-list" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <a
+            href="/contact"
+            className="primary"
+            style={{ display: 'inline-block', padding: '10px 18px', borderRadius: 999 }}
+          >
+            {t(lang, 'nav.contact')}
+          </a>
+          <a
+            href="/contact"
+            style={{
+              display: 'inline-block',
+              padding: '10px 18px',
+              borderRadius: 999,
+              border: '1px solid var(--color-gold)',
+              color: 'var(--color-navy)',
+              textDecoration: 'none',
+            }}
+          >
+            {t(lang, 'account.support.submit')}
+          </a>
+          <a
+            href="/faq"
+            style={{
+              display: 'inline-block',
+              padding: '10px 18px',
+              borderRadius: 999,
+              border: '1px solid var(--color-gold)',
+              color: 'var(--color-navy)',
+              textDecoration: 'none',
+            }}
+          >
+            {t(lang, 'account.support.faq')}
+          </a>
+        </div>
       </section>
 
       <section className="account-card">

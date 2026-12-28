@@ -5,6 +5,8 @@ import { t, tFormat } from '../lib/i18n.js';
 import { useLangOptional } from '../i18n/LangContext';
 import { VIDEO_LIBRARY, MAX_VIDEO_DOWNLOADS } from '../lib/videoLibrary.js';
 import { fetchVideoCatalog } from '../lib/videoApi.js';
+import { useAuth } from '../auth/AuthContext';
+import { getTierLimits } from '../lib/plans.js';
 
 function mapCatalogItem(item) {
   const id = item.video_id || item.id;
@@ -44,7 +46,9 @@ function mapCatalogItem(item) {
 
 export default function VideosPage() {
   const { lang } = useLangOptional();
+  const { planId } = useAuth();
   const [library, setLibrary] = useState(VIDEO_LIBRARY);
+  const [query, setQuery] = useState('');
   const [catalogMeta, setCatalogMeta] = useState({ bilibiliConfigured: false, source: 'local' });
 
   useEffect(() => {
@@ -70,15 +74,44 @@ export default function VideosPage() {
     };
   }, []);
 
+  const tierLimits = getTierLimits(planId || 'basic');
+  const filtered = query.trim()
+    ? library.filter((v) =>
+        `${v.title || ''} ${v.description || ''} ${v.audioLang || ''}`
+          .toLowerCase()
+          .includes(query.trim().toLowerCase())
+      )
+    : library;
+
   return (
     <div className="app-main page-content">
       <h1>{t(lang, 'videos.title')}</h1>
       <p className="lead">{t(lang, 'videos.lead')}</p>
-      <section className="video-grid" aria-label={t(lang, 'videos.title')}>
-        {library.map((video) => (
-          <VideoCard key={video.id} video={video} uiLang={lang} />
-        ))}
-      </section>
+      <p className="muted">
+        {tFormat(lang, 'videos.planIncludes', {
+          n:
+            tierLimits.maxDownloads === Infinity
+              ? t(lang, 'studio.unlimited')
+              : tierLimits.maxDownloads,
+        })}
+      </p>
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder={t(lang, 'videos.search')}
+        aria-label={t(lang, 'videos.search')}
+        style={{ width: '100%', maxWidth: 480, marginBottom: 16, display: 'block' }}
+      />
+      {filtered.length === 0 ? (
+        <p className="muted">{t(lang, 'videos.noResults')}</p>
+      ) : (
+        <section className="video-grid" aria-label={t(lang, 'videos.title')}>
+          {filtered.map((video) => (
+            <VideoCard key={video.id} video={video} uiLang={lang} />
+          ))}
+        </section>
+      )}
 
       {catalogMeta.bilibiliConfigured ? (
         <p className="muted small" style={{ marginTop: 20 }}>

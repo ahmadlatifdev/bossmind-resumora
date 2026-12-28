@@ -883,5 +883,14 @@
   "account.career.actions.introduction_pitch": "Create My Professional Introduction",
   "account.career.actions.salary_negotiation": "Prepare Salary Negotiation",
   "account.career.actions.follow_up_email": "Generate Follow-Up Email",
-  "account.career.actions.thank_you_email": "Generate Thank-You Email"
+  "account.career.actions.thank_you_email": "Generate Thank-You Email",
+  "videos.search": "Search videos…",
+  "videos.noResults": "No videos match your search.",
+  "videos.planIncludes": "Your plan includes {n} educational video downloads.",
+  "account.viewBenefits": "View Benefits",
+  "account.upgradePlan": "Upgrade Plan",
+  "account.support.submit": "Submit Support Request",
+  "account.support.faq": "View Frequently Asked Questions",
+  "account.job.compare": "Compare My Qualifications",
+  "account.job.gaps": "Identify Missing Skills"
 }
