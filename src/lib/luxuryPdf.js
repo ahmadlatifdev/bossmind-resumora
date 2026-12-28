@@ -74,3 +74,26 @@ export function pdfFilenameFromResponse(res) {
   const m = cd.match(/filename="([^"]+)"/i);
   return m ? m[1] : 'resumora.pdf';
 }
+
+/** Preview the generated personalized TEXT (no download consumed) for review/editing. */
+export async function previewLuxuryText(asset, inputs = {}, lang = 'en') {
+  let token = '';
+  try {
+    token = auth.currentUser ? await auth.currentUser.getIdToken(true) : '';
+  } catch {
+    token = '';
+  }
+  const headers = {
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch('/api/luxury-pdf', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ asset, inputs, lang, mode: 'preview_text' }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}

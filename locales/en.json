@@ -964,5 +964,12 @@
   "service.jobAssistant": "Job Application Assistant",
   "service.interview": "Interview Preparation",
   "service.resumeCreateUpload": "Create or Upload Resume",
-  "account.luxury.jobTitlePlaceholder": "e.g. Product Manager"
+  "account.luxury.jobTitlePlaceholder": "e.g. Product Manager",
+  "account.resumeLoading": "Loading your saved resume…",
+  "account.resumeLoadError": "Your saved resume could not be loaded.",
+  "account.resumeRetry": "Retry",
+  "account.coverGeneratePreview": "Generate Preview",
+  "account.coverDownloadPdf": "Download PDF",
+  "account.coverEditLabel": "Preview and edit your cover letter",
+  "account.coverEditPlaceholder": "Generate a preview to review and edit your personalized cover letter before downloading."
 }

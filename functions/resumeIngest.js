@@ -41,6 +41,7 @@ const {
   buildResumePdf,
   buildResumeTwoPage,
   buildCoverLetter,
+  buildCoverLetterText,
   buildCareerPack,
 } = require('./lib/resumePdf');
 const intake = require('./lib/resumeIntake');
@@ -1349,6 +1350,16 @@ exports.generateLuxuryPdf = onRequest(
       }
     } catch {
       /* draft optional for cover letter */
+    }
+
+    // PREVIEW MODE: return the generated text for review/editing WITHOUT
+    // consuming a download or an edit credit.
+    if (String(body.mode || '') === 'preview_text') {
+      if (asset === 'cover_letter') {
+        return res.status(200).json({ ok: true, text: buildCoverLetterText(draft, inputs, lang) });
+      }
+      sendError(res, 400, 'PREVIEW_UNSUPPORTED', 'Text preview is available for cover letters.');
+      return;
     }
 
     // CORRECTION (entitlement protection): cover letters, career reports and

@@ -817,5 +817,12 @@
   "service.jobAssistant": "Assistant candidature",
   "service.interview": "Préparation aux entretiens",
   "service.resumeCreateUpload": "Créer ou téléverser un CV",
-  "account.luxury.jobTitlePlaceholder": "ex. Chef de produit"
+  "account.luxury.jobTitlePlaceholder": "ex. Chef de produit",
+  "account.resumeLoading": "Chargement de votre CV enregistré…",
+  "account.resumeLoadError": "Votre CV enregistré n’a pas pu être chargé.",
+  "account.resumeRetry": "Réessayer",
+  "account.coverGeneratePreview": "Générer l’aperçu",
+  "account.coverDownloadPdf": "Télécharger le PDF",
+  "account.coverEditLabel": "Aperçu et modification de votre lettre de motivation",
+  "account.coverEditPlaceholder": "Générez un aperçu pour relire et modifier votre lettre personnalisée avant de la télécharger."
 }

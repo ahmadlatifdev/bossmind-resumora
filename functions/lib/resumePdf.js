@@ -429,7 +429,16 @@ function buildCoverLetter(draft, inputs, lang) {
     .filter(Boolean);
   if (contact.length) blocks.push({ text: contact.join(' | '), size: 10, gap: 14 });
   blocks.push({ text: greeting, size: 11, gap: 10 });
-  for (const para of body) blocks.push({ text: para, size: 10.5, gap: 8 });
+  // Customer-edited text: when the client approved and edited the preview,
+  // their exact wording is used for the body (never invented content).
+  const editedText = sanitize(inputs.coverText || '').trim();
+  const finalBody = editedText
+    ? editedText
+        .split(/\n{1,2}/)
+        .map((l) => l.trim())
+        .filter(Boolean)
+    : body;
+  for (const para of finalBody) blocks.push({ text: para, size: 10.5, gap: 8 });
   blocks.push({ text: name, size: 11, gap: 0 });
 
   let rendered = renderAll(blocks);
@@ -464,6 +473,39 @@ function buildCoverLetter(draft, inputs, lang) {
     if (pages.length > 1) pages = [pages[0]];
   }
   return assemblePdf(pages.length ? pages : [rendered]);
+}
+
+/**
+ * Plain-text cover letter (mirrors buildCoverLetter content) for the
+ * preview-and-edit flow. Derived ONLY from the customer's real draft + inputs.
+ */
+function buildCoverLetterText(draft, inputs, lang) {
+  const jobTitle = sanitize(inputs.jobTitle).trim() || 'the open position';
+  const company = sanitize(inputs.company).trim();
+  const hiringManager = sanitize(inputs.hiringManager).trim();
+  const additionalInfo = sanitize(inputs.additionalInfo || '').trim();
+  const name = sanitize(draft.name).trim() || 'Resumora Client';
+  const summary = arr(draft.summary).join(' ').slice(0, 260) || 'a focused professional';
+  const skills = arr(draft.skills).slice(0, 6).join(', ');
+  const achievements = topAchievements(draft.experience, 3);
+  const greeting = hiringManager
+    ? `Dear ${hiringManager},`
+    : company
+      ? `Dear ${company} Hiring Team,`
+      : 'Dear Hiring Manager,';
+  const lines = [
+    greeting,
+    '',
+    `I am writing to apply for the ${jobTitle} role${company ? ` at ${company}` : ''}. ${summary}.`,
+  ];
+  if (skills) lines.push(`My core strengths are ${skills}.`);
+  lines.push('Highlights from my experience:');
+  for (const a of achievements) lines.push(`- ${a}`);
+  if (additionalInfo) lines.push(additionalInfo);
+  lines.push('Thank you for your consideration. I would welcome the opportunity to interview.');
+  lines.push('Sincerely,');
+  lines.push(name);
+  return lines.join('\n');
 }
 
 // ---------------------------------------------------------------- 2-page career pack
@@ -555,6 +597,7 @@ module.exports = {
   buildResumePdf,
   buildResumeTwoPage,
   buildCoverLetter,
+  buildCoverLetterText,
   buildCareerPack,
   countPdfPages,
   sanitize,

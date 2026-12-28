@@ -817,5 +817,12 @@
   "service.jobAssistant": "Asistente de solicitudes",
   "service.interview": "Preparación de entrevistas",
   "service.resumeCreateUpload": "Crear o subir CV",
-  "account.luxury.jobTitlePlaceholder": "p. ej. Gerente de producto"
+  "account.luxury.jobTitlePlaceholder": "p. ej. Gerente de producto",
+  "account.resumeLoading": "Cargando su CV guardado…",
+  "account.resumeLoadError": "No se pudo cargar su CV guardado.",
+  "account.resumeRetry": "Reintentar",
+  "account.coverGeneratePreview": "Generar vista previa",
+  "account.coverDownloadPdf": "Descargar PDF",
+  "account.coverEditLabel": "Vista previa y edición de su carta de presentación",
+  "account.coverEditPlaceholder": "Genere una vista previa para revisar y editar su carta personalizada antes de descargarla."
 }

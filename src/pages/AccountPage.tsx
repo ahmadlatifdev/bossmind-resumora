@@ -9,7 +9,12 @@ import {
   listRefundHistory,
   listPaymentHistory,
 } from '../lib/billingApi.js';
-import { getResumeDraft, downloadResumePdf, syncResumeDraft } from '../lib/resumeApi.js';
+import {
+  getResumeDraft,
+  downloadResumePdf,
+  syncResumeDraft,
+  reportClientIssue,
+} from '../lib/resumeApi.js';
 import ResumeViewer from '../components/ResumeViewer';
 import { getPlanById, localize, getTierLimits } from '../lib/plans.js';
 import { requestEmailVerification } from '../lib/authActions';
@@ -17,6 +22,7 @@ import {
   fetchLuxuryPdf,
   fetchPersonalizedLuxury,
   pdfFilenameFromResponse,
+  previewLuxuryText,
 } from '../lib/luxuryPdf.js';
 import { auth, db } from '../lib/firebase';
 import { doc, getDoc } from 'firebase/firestore';
@@ -218,6 +224,10 @@ export default function AccountPage() {
   const [recoverStatus, setRecoverStatus] = useState('');
   const [recoverSelected, setRecoverSelected] = useState<any>(null);
   const [workspace, setWorkspace] = useState<string>('');
+  const [draftLoadStatus, setDraftLoadStatus] = useState<string>('');
+  const [coverText, setCoverText] = useState('');
+  const [coverPreviewBusy, setCoverPreviewBusy] = useState(false);
+  const [coverPreviewError, setCoverPreviewError] = useState('');
   // Entitlements come ONLY from authenticated server-side records (Firestore
   // users/{uid}.planId via AuthContext). A locally selected or remembered plan
   // is NEVER treated as a purchased plan, and no fallback plan is invented.
@@ -322,6 +332,71 @@ export default function AccountPage() {
       cancelled = true;
     };
   }, [user]);
+
+  async function generateCoverPreview() {
+    if (coverPreviewBusy) return;
+    setCoverPreviewBusy(true);
+    setCoverPreviewError('');
+    try {
+      const data = await previewLuxuryText(
+        'cover_letter',
+        {
+          jobTitle: luxForm.jobTitle,
+          company: luxForm.company,
+          jobDescription: luxForm.jobDescription,
+          hiringManager: luxForm.hiringManager,
+          additionalInfo: luxForm.additionalInfo,
+        },
+        lang || 'en'
+      );
+      setCoverText(String(data.text || ''));
+    } catch (err) {
+      setCoverPreviewError(err instanceof Error ? err.message : t(lang, 'studio.pdfFailed'));
+    } finally {
+      setCoverPreviewBusy(false);
+    }
+  }
+
+  async function downloadCoverLetter() {
+    if (pdfBusy) return;
+    setPdfBusy(true);
+    try {
+      const res = await fetchPersonalizedLuxury(
+        'cover_letter',
+        {
+          jobTitle: luxForm.jobTitle,
+          company: luxForm.company,
+          jobDescription: luxForm.jobDescription,
+          hiringManager: luxForm.hiringManager,
+          additionalInfo: luxForm.additionalInfo,
+          coverText,
+        },
+        lang || 'en'
+      );
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setToast({ type: 'error', text: (data && data.error) || `HTTP ${res.status}` });
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = pdfFilenameFromResponse(res);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setToast({ type: 'success', text: t(lang, 'studio.downloadOk') });
+    } catch (err) {
+      setToast({
+        type: 'error',
+        text: err instanceof Error ? err.message : t(lang, 'studio.pdfFailed'),
+      });
+    } finally {
+      setPdfBusy(false);
+    }
+  }
 
   async function openViewer() {
     setViewerBusy(true);
@@ -570,18 +645,29 @@ export default function AccountPage() {
   }
 
   // Automatically load the saved resume whenever the My Resume workspace opens.
+  // Failures are VISIBLE with retry + recovery options (never silent).
+  const loadSavedResume = useCallback(async () => {
+    setDraftLoadStatus('loading');
+    try {
+      const data = await getResumeDraft();
+      if (data && data.found && data.draft) {
+        setViewerDraft(data.draft);
+        setDraftLoadStatus('ready');
+      } else {
+        setDraftLoadStatus('empty');
+      }
+    } catch {
+      setDraftLoadStatus('error');
+      reportClientIssue('resume-view', 'DRAFT_LOAD_FAILED', 'gateway draft_get failed').catch(
+        () => {}
+      );
+    }
+  }, []);
+
   useEffect(() => {
     if (workspace !== 'resume' || !user) return;
-    let cancelled = false;
-    getResumeDraft()
-      .then((data) => {
-        if (!cancelled && data && data.found && data.draft) setViewerDraft(data.draft);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [workspace, user]);
+    void loadSavedResume();
+  }, [workspace, user, loadSavedResume]);
 
   async function openCancelModal() {
     setModalOpen(true);
@@ -1247,13 +1333,15 @@ export default function AccountPage() {
                 gap: 10,
                 padding: '18px 16px',
                 borderRadius: 14,
-                border: '2px solid var(--color-gold)',
-                background: workspace === s.key ? 'var(--color-gold)' : '#fffdf4',
-                color: 'var(--color-navy)',
-                fontWeight: 700,
+                border: '2px solid #b28a1c',
+                background:
+                  workspace === s.key ? 'var(--color-gold-bright, #e8c456)' : 'var(--color-gold)',
+                color: '#0a1f3d',
+                fontWeight: 800,
                 fontSize: '1.05rem',
                 cursor: 'pointer',
                 minHeight: 64,
+                boxShadow: workspace === s.key ? '0 0 0 3px rgba(201,162,39,0.35)' : 'none',
               }}
             >
               <span aria-hidden="true" style={{ fontSize: '1.4rem' }}>
@@ -1269,6 +1357,27 @@ export default function AccountPage() {
         <section className="account-card">
           <h2>{t(lang, 'service.resume')}</h2>
           <p className="muted">{t(lang, 'account.freeEditsLead')}</p>
+          {draftLoadStatus === 'loading' ? (
+            <p className="muted" role="status">
+              {t(lang, 'account.resumeLoading')}
+            </p>
+          ) : null}
+          {draftLoadStatus === 'empty' ? (
+            <p className="muted" role="status">
+              {t(lang, 'account.noResume')}
+            </p>
+          ) : null}
+          {draftLoadStatus === 'error' ? (
+            <p className="error-text" role="alert">
+              {t(lang, 'account.resumeLoadError')}{' '}
+              <button type="button" className="ghost" onClick={loadSavedResume}>
+                {t(lang, 'account.resumeRetry')}
+              </button>{' '}
+              <button type="button" className="ghost" onClick={openRecover}>
+                {t(lang, 'account.recoverResume')}
+              </button>
+            </p>
+          ) : null}
           {downloadError ? <p className="error-text">{downloadError}</p> : null}
           <div className="luxury-pdf-list" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             <button
@@ -1426,15 +1535,46 @@ export default function AccountPage() {
                   style={{ width: '100%', maxWidth: 420, display: 'block', marginBottom: 10 }}
                 />
               </label>
-              <button
-                type="button"
-                className="primary"
-                disabled={pdfBusy || luxBusy}
-                onClick={() => openLuxModal('cover_letter')}
-                style={{ borderRadius: 999 }}
-              >
-                {t(lang, 'account.luxuryAsset.coverLetterGuide')}
-              </button>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={generateCoverPreview}
+                  disabled={coverPreviewBusy || pdfBusy}
+                  style={{ borderRadius: 999 }}
+                >
+                  {coverPreviewBusy
+                    ? t(lang, 'studio.syncSyncing')
+                    : t(lang, 'account.coverGeneratePreview')}
+                </button>
+                <button
+                  type="button"
+                  onClick={downloadCoverLetter}
+                  disabled={pdfBusy || !coverText.trim()}
+                  style={{
+                    borderRadius: 999,
+                    border: '1px solid var(--color-gold)',
+                    background: 'transparent',
+                    color: 'var(--color-navy)',
+                    fontWeight: 600,
+                    padding: '8px 14px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {pdfBusy ? t(lang, 'studio.downloading') : t(lang, 'account.coverDownloadPdf')}
+                </button>
+              </div>
+              {coverPreviewError ? <p className="error-text">{coverPreviewError}</p> : null}
+              <label className="account-field">
+                {t(lang, 'account.coverEditLabel')}
+                <textarea
+                  rows={12}
+                  value={coverText}
+                  onChange={(e) => setCoverText(e.target.value)}
+                  placeholder={t(lang, 'account.coverEditPlaceholder')}
+                  style={{ width: '100%', maxWidth: 620, display: 'block', marginTop: 4 }}
+                />
+              </label>
             </>
           ) : (
             <p className="muted">

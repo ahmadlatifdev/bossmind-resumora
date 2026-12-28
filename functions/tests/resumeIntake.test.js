@@ -612,6 +612,30 @@ test('buildCoverLetter: exactly 1 personalized page with job/company', () => {
   assert.ok(text.includes('Jane Smith'));
 });
 
+test('buildCoverLetterText: personalized plain-text preview mirrors the PDF content', () => {
+  const { buildCoverLetterText } = require('../lib/resumePdf');
+  const text = buildCoverLetterText(
+    LUX_DRAFT,
+    { jobTitle: 'Senior Product Manager', company: 'Acme Corp' },
+    'en'
+  );
+  assert.ok(text.includes('Acme Corp Hiring Team'));
+  assert.ok(text.includes('Senior Product Manager'));
+  assert.ok(text.includes('Jane Smith'));
+  assert.ok(text.includes('Sincerely,'));
+});
+
+test('buildCoverLetter: customer-edited text is used verbatim (never invented)', () => {
+  const { buildCoverLetter } = require('../lib/resumePdf');
+  const pdf = buildCoverLetter(
+    LUX_DRAFT,
+    { jobTitle: 'PM', coverText: 'Dear Acme team,\n\nMy edited introduction sentence.' },
+    'en'
+  );
+  const text = pdf.toString('latin1');
+  assert.ok(text.includes('My edited introduction sentence.'));
+});
+
 test('buildCareerPack: exactly 2 pages with 30-60-90, LinkedIn, outreach, interview sections', () => {
   const { buildCareerPack, countPdfPages } = require('../lib/resumePdf');
   const pdf = buildCareerPack(LUX_DRAFT, { targetRole: 'Data Lead' }, 'en');
