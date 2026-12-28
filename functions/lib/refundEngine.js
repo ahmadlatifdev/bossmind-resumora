@@ -13,6 +13,14 @@ function formatUsd(cents) {
 }
 
 /**
+ * Remaining refundable cents on a Stripe Charge. Stripe tracks partial
+ * refunds on the CHARGE object via amount_refunded (not on the PaymentIntent).
+ */
+function remainingRefundableCents(charge) {
+  return Math.max(0, Number(charge.amount || 0) - Number(charge.amount_refunded || 0));
+}
+
+/**
  * Build refund preview without mutating Stripe.
  */
 async function buildRefundPreview({ customerId, subscriptionId, planId, totalPaidCents }) {
@@ -195,4 +203,5 @@ module.exports = {
   buildRefundPreview,
   cancelSubscriptionWithRefund,
   formatUsd,
+  remainingRefundableCents,
 };

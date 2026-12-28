@@ -49,14 +49,48 @@ test('entitlement gate: revoked entitlementState is inactive', () => {
 });
 
 test('entitlement gate: authorized complimentary access (advanced) is preserved', () => {
-  const r = evaluateEntitlementState({ planId: 'advanced' });
+  const r = evaluateEntitlementState({ planId: 'advanced', complimentaryAccess: true });
   assert.equal(r.active, true);
   assert.equal(r.complimentary, true);
   assert.equal(r.reason, 'complimentary');
+  const r2 = evaluateEntitlementState({ planId: 'advanced', entitlementState: 'complimentary' });
+  assert.equal(r2.active, true);
+  assert.equal(r2.complimentary, true);
+});
+
+test('entitlement gate: planId advanced WITHOUT explicit authorization is NOT complimentary', () => {
+  const r = evaluateEntitlementState({ planId: 'advanced' });
+  assert.equal(r.active, false);
+  assert.equal(r.complimentary, false);
+  assert.equal(r.reason, 'unpaid');
 });
 
 test('entitlement gate: subscription active state counts as paid', () => {
   const r = evaluateEntitlementState({ planId: 'basic', subscriptionStatus: 'active' });
   assert.equal(r.active, true);
   assert.equal(r.reason, 'paid');
+});
+
+test('refund accounting: remaining refundable cents uses the Charge amount_refunded', () => {
+  const { remainingRefundableCents } = require('../lib/refundEngine');
+  assert.equal(remainingRefundableCents({ amount: 4900, amount_refunded: 0 }), 4900);
+  assert.equal(remainingRefundableCents({ amount: 4900, amount_refunded: 1617 }), 3283);
+  assert.equal(remainingRefundableCents({ amount: 4900, amount_refunded: 4900 }), 0);
+  assert.equal(remainingRefundableCents({ amount: 0 }), 0);
+});
+
+test('refund submissions require an approved expected amount (static guard)', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'billingEndpoints.js'), 'utf8');
+  assert.ok(src.includes('EXPECTED_REFUND_REQUIRED'), 'missing approved amount is rejected');
+  assert.ok(src.includes('REFUND_AMOUNT_CHANGED'), 'drifted amount is rejected');
+  assert.ok(
+    src.includes('resolveRefundablePurchase'),
+    'preview and processing share one purchase resolver'
+  );
+  assert.ok(
+    !src.includes('amount_refunded || 0) - Number(pi.amount_refunded'),
+    'no PaymentIntent-level refund math'
+  );
 });

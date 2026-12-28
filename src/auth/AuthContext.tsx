@@ -62,12 +62,16 @@ async function resolveSubscription(user: User): Promise<SubscriptionState> {
       state.active = false;
       if (typeof data.planId === 'string' && data.planId) state.planId = data.planId;
       const status = String(data.subscriptionStatus || data.subscription_status || '');
+      const complimentary =
+        data.planId === 'advanced' &&
+        (data.complimentaryAccess === true ||
+          String(data.entitlementState || '').toLowerCase() === 'complimentary');
       if (
         !revoked &&
         (data.hasActiveSubscription === true ||
           data.paid === true ||
           status.toLowerCase() === 'active' ||
-          data.planId === 'advanced')
+          complimentary)
       ) {
         state.active = true;
       }

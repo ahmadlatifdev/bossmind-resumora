@@ -30,7 +30,10 @@ function evaluateEntitlementState(userData) {
       reason: 'revoked',
     };
   }
-  const complimentary = String(data.planId || '').toLowerCase() === 'advanced';
+  const complimentary =
+    String(data.planId || '').toLowerCase() === 'advanced' &&
+    (data.complimentaryAccess === true ||
+      String(data.entitlementState || '').toLowerCase() === 'complimentary');
   const active =
     data.paid === true ||
     data.hasActiveSubscription === true ||

@@ -13,7 +13,11 @@ const {
   getServiceProgress,
   calculateRefundAmount,
 } = require('./lib/serviceDelivery');
-const { buildRefundPreview, cancelSubscriptionWithRefund } = require('./lib/refundEngine');
+const {
+  buildRefundPreview,
+  cancelSubscriptionWithRefund,
+  remainingRefundableCents,
+} = require('./lib/refundEngine');
 const { buildRefundPreviewV2 } = require('./lib/refundEngineV2');
 const { computeRevenueAnalytics, predictChurnRisk } = require('./lib/analyticsEngine');
 const { stripeApiSecrets, getStripeClient } = require('./lib/stripeSecrets');
@@ -21,6 +25,65 @@ const { stripeApiSecrets, getStripeClient } = require('./lib/stripeSecrets');
 // The ONLY refund calculation is the approved service-delivery policy in
 // ./lib/serviceDelivery (calculateRefundAmount) — shared by the preview and
 // the processing endpoints. No separate rates, no hardcoded percentages.
+
+/**
+ * Remaining refundable cents on a Stripe Charge (Stripe docs: amount_refunded).
+ */
+
+/**
+ * Resolve the SINGLE verified, eligible purchase shared by the refund preview
+ * AND the refund processing endpoint (so the previewed amount always equals
+ * the processed amount for the same purchase).
+ *
+ * Order: the customer's own stored PaymentIntent → its latest_charge (Stripe
+ * docs) → the most recent eligible Charge. Never trusts client ids; excludes
+ * refunded charges; accounts for partial refunds via the Charge's
+ * amount_refunded.
+ */
+async function resolveRefundablePurchase(stripe, userData) {
+  const customerId = String(userData.stripeCustomerId || '').trim();
+  const storedIntent = String(
+    userData.lastPaymentIntentId || userData.payment_intent_id || ''
+  ).trim();
+
+  let charge = null;
+  let paymentIntentId = storedIntent;
+
+  if (storedIntent) {
+    try {
+      const pi = await stripe.paymentIntents.retrieve(storedIntent);
+      if (pi && pi.status === 'succeeded') {
+        if (pi.latest_charge) {
+          const c = await stripe.charges.retrieve(String(pi.latest_charge));
+          if (c && c.paid) charge = c;
+        } else {
+          const list = await stripe.charges.list({ payment_intent: storedIntent, limit: 5 });
+          charge = list.data.find((c) => c.paid) || null;
+        }
+        if (charge) paymentIntentId = String(charge.payment_intent || storedIntent);
+      }
+    } catch (_) {
+      /* fall through to customer charge lookup */
+    }
+  }
+
+  if (!charge && customerId) {
+    const list = await stripe.charges.list({ customer: customerId, limit: 20 });
+    charge =
+      list.data.find((c) => c.paid && !c.refunded && remainingRefundableCents(c) > 0) || null;
+    if (charge) paymentIntentId = String(charge.payment_intent || '');
+  }
+
+  if (!charge || !paymentIntentId) return null;
+  const remaining = remainingRefundableCents(charge);
+  if (remaining <= 0) return null;
+  return {
+    paymentIntentId,
+    chargeId: String(charge.id),
+    remainingCents: remaining,
+    chargedAt: charge.created ? new Date(Number(charge.created) * 1000).toISOString() : null,
+  };
+}
 
 function loadEnvFiles() {
   try {
@@ -137,31 +200,24 @@ function registerBillingEndpoints(exports) {
         if (!ctx.subscriptionId && !ctx.customerId) {
           return res.status(400).json({ error: 'No customer or subscription found' });
         }
+        if (!ctx.stripe) {
+          return res.status(500).json({ error: 'STRIPE_SECRET_KEY not configured' });
+        }
 
-        // Never trust client-supplied amounts: derive the ACTUAL paid total from
-        // verified server-side payment records only (invoices, then charges).
-        let totalPaid = 0;
-        let verified = false;
-        if (ctx.stripe && ctx.subscriptionId) {
-          const invoices = await ctx.stripe.invoices.list({
-            subscription: ctx.subscriptionId,
-            status: 'paid',
-            limit: 20,
+        // Bind the preview to the SAME single verified purchase that the
+        // processing endpoint uses (never aggregate multiple payments).
+        // The purchase source is the authenticated user's own Firestore record.
+        let purchase = null;
+        if (ctx.userId) {
+          const userSnap = await getFirestore().collection('users').doc(String(ctx.userId)).get();
+          const userData = userSnap.exists ? userSnap.data() || {} : {};
+          purchase = await resolveRefundablePurchase(ctx.stripe, userData);
+        } else {
+          purchase = await resolveRefundablePurchase(ctx.stripe, {
+            stripeCustomerId: ctx.customerId,
           });
-          totalPaid = invoices.data.reduce((s, inv) => s + Number(inv.amount_paid || 0), 0);
-          verified = totalPaid > 0;
         }
-        if (!verified && ctx.stripe && ctx.customerId) {
-          const charges = await ctx.stripe.charges.list({ customer: ctx.customerId, limit: 20 });
-          totalPaid = charges.data
-            .filter((c) => c.paid)
-            .reduce((s, c) => s + Number(c.amount || 0), 0);
-          verified = totalPaid > 0;
-        }
-
-        if (!verified) {
-          // Payment verification unavailable: NO fabricated amounts, no
-          // advertised-price fallback. The client disables confirmation.
+        if (!purchase) {
           return res.status(200).json({
             ok: true,
             verification_unavailable: true,
@@ -177,7 +233,7 @@ function registerBillingEndpoints(exports) {
           customerId: ctx.customerId,
           subscriptionId: ctx.subscriptionId,
           planId: ctx.planId,
-          totalPaidCents: totalPaid,
+          totalPaidCents: purchase.remainingCents,
         });
 
         return res.status(200).json({
@@ -185,6 +241,9 @@ function registerBillingEndpoints(exports) {
           customer_id: ctx.customerId,
           subscription_id: ctx.subscriptionId,
           plan_id: ctx.planId,
+          payment_intent_id: purchase.paymentIntentId,
+          charge_id: purchase.chargeId,
+          charged_at: purchase.chargedAt,
           ...preview,
         });
       } catch (err) {
@@ -304,58 +363,19 @@ function registerBillingEndpoints(exports) {
         const stripe = getStripe();
         if (!stripe) return res.status(500).json({ error: 'STRIPE_SECRET_KEY not configured' });
 
-        // SECURITY: never trust a payment id from the client. Resolve the payment
-        // source from the authenticated user's own Firestore document only.
+        // SECURITY: never trust a payment id from the client. Resolve the
+        // SAME single verified purchase used by the preview endpoint, from the
+        // authenticated user's own Firestore document only.
         const db = getFirestore();
         const userSnap = await db.collection('users').doc(uid).get();
         const userData = userSnap.exists ? userSnap.data() || {} : {};
 
         const stripeCustomerId = String(userData.stripeCustomerId || '').trim();
-        let paymentIntentId = String(
-          userData.lastPaymentIntentId || userData.payment_intent_id || ''
-        ).trim();
-
-        // Resolve the single verified, eligible purchase (never trust client ids):
-        // exclude already-refunded charges and account for partial refunds via
-        // amount_refunded, so the remaining refundable balance is exact.
-        let totalPaidCents = 0;
-        let chargedAt = null;
-
-        if (paymentIntentId) {
-          try {
-            const pi = await stripe.paymentIntents.retrieve(paymentIntentId);
-            if (pi.status === 'succeeded') {
-              totalPaidCents = Math.max(
-                0,
-                Number(pi.amount_received || pi.amount || 0) - Number(pi.amount_refunded || 0)
-              );
-              chargedAt = pi.created ? new Date(Number(pi.created) * 1000).toISOString() : null;
-            }
-          } catch (_) {
-            /* fall back to charge lookup below */
-          }
-        }
-
-        if (totalPaidCents <= 0 && stripeCustomerId) {
-          const charges = await stripe.charges.list({ customer: stripeCustomerId, limit: 20 });
-          const charge = charges.data.find(
-            (c) => c.paid && !c.refunded && Number(c.amount || 0) > Number(c.amount_refunded || 0)
-          );
-          if (charge) {
-            paymentIntentId = charge.payment_intent ? String(charge.payment_intent) : '';
-            totalPaidCents = Math.max(
-              0,
-              Number(charge.amount || 0) - Number(charge.amount_refunded || 0)
-            );
-            chargedAt = charge.created
-              ? new Date(Number(charge.created) * 1000).toISOString()
-              : null;
-          }
-        }
-
-        if (!paymentIntentId || totalPaidCents <= 0) {
+        const purchase = await resolveRefundablePurchase(stripe, userData);
+        if (!purchase) {
           return res.status(400).json({ error: 'No eligible payment found to refund' });
         }
+        const { paymentIntentId, remainingCents, chargedAt, chargeId } = purchase;
 
         // Duplicate-submission guard: a processed refund for this customer is
         // terminal — never create a second financial transaction.
@@ -371,19 +391,26 @@ function registerBillingEndpoints(exports) {
         }
 
         // ONE authoritative refund calculation — the approved service-delivery
-        // policy, identical to the preview endpoint.
+        // policy, identical to the preview endpoint, on the SAME purchase.
         const planId = String(userData.planId || '').trim();
         const progress = await getServiceProgress(stripeCustomerId, '', planId);
-        const calc = calculateRefundAmount(progress, totalPaidCents);
+        const calc = calculateRefundAmount(progress, remainingCents);
         const refundAmount = Math.max(0, Math.floor(Number(calc.refundCents) || 0));
         if (refundAmount <= 0) {
           return res.status(400).json({ error: 'No refundable balance under the refund policy' });
         }
 
-        // The processed amount must EXACTLY match what the customer approved.
+        // REQUIRED: the exact amount the customer approved. Missing or drifted
+        // amounts are rejected — confirmation must always match processing.
         const body = parseBody(req);
         const expectedCents = Number(body.expectedRefundCents);
-        if (Number.isFinite(expectedCents) && expectedCents !== refundAmount) {
+        if (!Number.isFinite(expectedCents) || expectedCents <= 0) {
+          return res.status(400).json({
+            error: 'expectedRefundCents is required — refresh the refund preview first.',
+            code: 'EXPECTED_REFUND_REQUIRED',
+          });
+        }
+        if (expectedCents !== refundAmount) {
           return res.status(409).json({
             error: 'The refund amount changed since you reviewed it. Please refresh the preview.',
             code: 'REFUND_AMOUNT_CHANGED',
@@ -423,7 +450,7 @@ function registerBillingEndpoints(exports) {
           amount: refundAmount,
           status: stripeRefund.status === 'succeeded' ? 'completed' : 'pending',
           reason: 'prorated_client_refund',
-          charge_id: null,
+          charge_id: chargeId,
         });
 
         return res.status(200).json({
