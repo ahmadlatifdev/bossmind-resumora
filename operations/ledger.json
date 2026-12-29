@@ -3369,5 +3369,17 @@
     "verdict": "Deploy pipeline UNBLOCKED (b57a841). Two CI runs failed in the Test job because the newly-added FULL-suite step surfaced three STALE static guards written before the queue/gateway/payment refactors: (1) the offline-queue storage key literal moved into src/lib/syncQueue.mjs (guard now checks the import + key definition); (2) the draft gateway legitimately READS editsUsed for display (guard now forbids WRITES only); (3) payment ownership resolution moved into buildPaymentHistory (guard now slices that helper). All three updated to their real invariants. The FULL-suite CI step proved its value immediately: it caught the stale guards before deploy and blocks regression-class failures as designed. Deployment supervision (a22aa16) + refund control (0a970af) remain in place; the new push run carries everything. 361 unit tests pass locally; build pass.",
     "files": ["functions/tests/entitlementGate.test.js"],
     "tests": "361 unit tests pass; build pass"
+  },
+  "ciVerifiedProduction20261229": {
+    "recordedAt": "2026-12-29T10:00:00Z",
+    "verdict": "CI-VERIFIED PRODUCTION SUCCESS. GitHub run 52437110898 (workflow_dispatch) completed SUCCESS (1h19m): Test job green including the FULL functions suite (361/361), the emulator customer-journey acceptance step (36 pass, 0 fail), controlled payments tests and strict eslint; Build+Deploy green for hosting + functions; ledger rebase fixed. LIVE DEPLOYMENT VERIFIED: resumora.net serves the new frontend - the app-shell chunk (app-shell-C7Mv44I5.js, 1.09MB) contains the four card values (My Resume / Job Application Assistant / Career Coach / My Account), the refund control (Request Refund + View Receipt keys/values), Recover My Resume, Partial Refund and the localized FR/ES labels - verified by fetching the deployed assets (the dashboard is lazy-loaded; earlier main-bundle probes missed it). All three CI failures registered in bossmind_memory as fix_deployed_pending_verification and now independently confirmed fixed by the green CI run. Browser E2E re-run launched after the server restart (Playwright four-workspace spec).",
+    "evidence": {
+      "ciRun": "52437110898 conclusion=success (full suite 361/361 + emulator journeys + payments)",
+      "liveBundle": "app-shell-C7Mv44I5.js contains all new dashboard values (5/5 probes)"
+    },
+    "blocked": [
+      "signed-in visual screenshot (owner browser - bundle evidence provided as the machine-side equivalent)",
+      "original resume recovery (owner browser)"
+    ]
   }
 }
