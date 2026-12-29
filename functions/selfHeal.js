@@ -466,6 +466,35 @@ function analyze(observations) {
   const slow = hosting.filter((p) => p.latencyMs > 4000);
   const down = hosting.filter((p) => !p.healthy);
 
+  // SERVER-SIDE DEPLOYMENT SUPERVISION: independent of any local watcher.
+  // A deployment stuck in 'started' for >2h, or cancelled with no newer
+  // completion, is flagged here every minute and escalated via the normal
+  // incident/notification path.
+  const dep = observations.deployment || {};
+  if (dep.at && dep.conclusion === 'started') {
+    const ageMs = Date.now() - new Date(dep.at).getTime();
+    if (ageMs > 2 * 60 * 60 * 1000) {
+      findings.push({
+        code: 'deployment_stalled',
+        severity: 'high',
+        detail: { runId: dep.runId || null, minutes: Math.round(ageMs / 60000) },
+        rcaKey: 'heal.rca.deploymentStalled',
+      });
+      score -= 15;
+    }
+  } else if (dep.at && dep.conclusion === 'cancelled') {
+    const ageMs = Date.now() - new Date(dep.at).getTime();
+    if (ageMs > 2 * 60 * 60 * 1000) {
+      findings.push({
+        code: 'deployment_cancelled_unresolved',
+        severity: 'high',
+        detail: { runId: dep.runId || null, minutes: Math.round(ageMs / 60000) },
+        rcaKey: 'heal.rca.deploymentStalled',
+      });
+      score -= 15;
+    }
+  }
+
   for (const p of down) {
     findings.push({
       code: 'hosting_probe_failed',
@@ -1604,6 +1633,14 @@ async function runSelfHealCycle(db, stripe, { trigger = 'scheduler' } = {}) {
   });
 
   // MONITOR
+  const deployHealth = await (async () => {
+    try {
+      const snap = await db.collection('deployment_health').doc('current').get();
+      return snap.exists ? snap.data() || {} : {};
+    } catch {
+      return {};
+    }
+  })();
   const observations = {
     hosting: await monitorHosting(),
     firestore: await monitorFirestore(db),
@@ -1613,7 +1650,10 @@ async function runSelfHealCycle(db, stripe, { trigger = 'scheduler' } = {}) {
     security: await monitorSecurityAlerts(db),
     queueReload,
     deployment: {
-      note: 'gcloud/firebase deploy are HITL-only; Functions never rewrite secrets or .env files',
+      conclusion: deployHealth.conclusion || null,
+      runId: deployHealth.runId || null,
+      sha: deployHealth.sha || null,
+      at: deployHealth.at || null,
     },
   };
 
@@ -2250,6 +2290,7 @@ module.exports = {
   buildNextChecklist,
   advanceHealStateMachine: advanceHealStateMachine,
   runSelfHealCycle,
+  analyze,
   getHealthSnapshot,
   decideApproval,
   bulkAutoApprovePending,
