@@ -3321,5 +3321,23 @@
       "original resume recovery (owner browser)",
       "24h/7-day (elapsed time)"
     ]
+  },
+  "intelligentDashboardRound20261229": {
+    "recordedAt": "2026-12-29T07:00:00Z",
+    "verdict": "Intelligent dashboard round (0a970af). Refund control: permanent View Receipt + dynamic Request Refund beside plan info, driven by the pure refundButtonState engine (src/lib/refundState.mjs, unit-tested): eligible / partial / processing / fully-refunded / ineligible / no-plan / retry-verification states with localized labels - never fabricated amounts or raw errors. Refund sequence: modal now renders the verified preview table (original payment, services delivered milestones, previous refunds, eligible refund, original-method destination, access consequences, 5-10 business day processing) + Confirm / Keep My Plan / View Refund Policy; processing still requires the approved amount + purchase identity + idempotency. Next-step guidance: Job Assistant and Career Coach show contextual next-action hints; restricted career services show a lock + required plan + Explore Benefits (static paragraphs removed). Visual: gold controls keep bold dark text; four cards remain permanently gold with brighter selected state; layouts unchanged (2x2 desktop / 1-col mobile). Totals: 357 unit tests pass; build pass. Emulator journey suite (15) + payments gateway (5) + refundState (1) all green.",
+    "files": [
+      "src/lib/refundState.mjs",
+      "functions/tests/refundState.test.js",
+      "src/pages/AccountPage.tsx",
+      "locales/en.json",
+      "locales/fr.json",
+      "locales/es.json"
+    ],
+    "tests": "357 unit + 15 journeys + 5 payments + 1 refundState; build pass",
+    "blocked": [
+      "authenticated screenshots + browser E2E final run (owner browser / environment)",
+      "live Stripe test-mode E2E (owner test keys)",
+      "original resume recovery (owner browser)"
+    ]
   }
 }
