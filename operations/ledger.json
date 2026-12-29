@@ -3271,5 +3271,16 @@
       "original browser-resume recovery + final customer-visible confirmation (owner browser only)",
       "24h/7-day continuous verification (elapsed time)"
     ]
+  },
+  "memoryWorkerPhase1B_20261229": {
+    "recordedAt": "2026-12-29T05:00:00Z",
+    "verdict": "PHASE 1B reliability corrections complete (e801d7b) - isolated testing only; production replacement remains UNAPPROVED. A. Permanent duplicate protection: durable destination-side delivery records replace the capped 200-entry history; 10,000-record test with historical replay proves zero duplicate deliveries; targets receive a dedupeKey (destination idempotency). B. Receipt-failure recovery: delivery and receipt are separate phases; a confirmed delivery whose receipt storage failed persists delivered/receiptPending state and is completed by reconciliation - NEVER re-delivered (3-cycle test: 1 flush total across receipt-down and restored phases). C. Independent watchdog protection: outbox/state outages emit heartbeats + incidents (MEMORY_OUTBOX_UNAVAILABLE / MEMORY_STATE_UNAVAILABLE) instead of dying silently; owner pause respected with a paused heartbeat; missing heartbeat = worker-dead signal. D. Additional: atomic lease acquisition (single authorized delivery for simultaneous workers), failed recovery probes restart the circuit cooldown, consecutive failure counts persist across executions. E. Acceptance scenarios A-I all pass (10 worker tests). 351 total tests; strict eslint gate clean; build pass.",
+    "files": ["functions/lib/memorySyncWorker.js", "functions/tests/memorySyncWorker.test.js"],
+    "tests": "10 worker tests (scenarios A-I) + 351 total; eslint exit 0; build pass",
+    "phase": "Phase 1B complete; Phase 2 (production replacement) STILL UNAPPROVED",
+    "remaining": [
+      "real Firestore-Neon sync verification (requires approval to wire production deps)",
+      "24h/7-day continuous verification (elapsed time)"
+    ]
   }
 }
