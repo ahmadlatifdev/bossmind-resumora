@@ -16,6 +16,7 @@ import {
   reportClientIssue,
   requestRecoveryGrant,
 } from '../lib/resumeApi.js';
+import { refundButtonState } from '../lib/refundState.mjs';
 import ResumeViewer from '../components/ResumeViewer';
 import { getPlanById, localize, getTierLimits } from '../lib/plans.js';
 import { requestEmailVerification } from '../lib/authActions';
@@ -148,8 +149,20 @@ function CancelModal({ open, onClose, preview, loading, error, onConfirm, lang }
   );
 }
 
-function RefundModal({ open, onClose, loading, error, onConfirm, lang, disabled, amountText }) {
+function RefundModal({
+  open,
+  onClose,
+  loading,
+  error,
+  onConfirm,
+  lang,
+  disabled,
+  amountText,
+  preview,
+}) {
   if (!open) return null;
+  const delivered = preview ? Number(preview.delivered_count || 0) : null;
+  const milestones = preview ? Number(preview.total_milestones || 0) : null;
   return (
     <div className="cancel-modal-backdrop" role="presentation" onClick={onClose}>
       <div
@@ -160,7 +173,44 @@ function RefundModal({ open, onClose, loading, error, onConfirm, lang, disabled,
         onClick={(e) => e.stopPropagation()}
       >
         <h2 id="refund-modal-title">{t(lang, 'refund.requestButton')}</h2>
-        <p>{t(lang, 'refund.confirmWarning')}</p>
+        {preview ? (
+          <dl className="refund-preview-table">
+            <div>
+              <dt>{t(lang, 'refund.preview.payment')}</dt>
+              <dd>{preview.total_paid_formatted || '—'}</dd>
+            </div>
+            <div>
+              <dt>{t(lang, 'refund.preview.services')}</dt>
+              <dd>
+                {delivered === null
+                  ? '—'
+                  : `${delivered} / ${milestones} ${t(lang, 'refund.preview.milestones')}`}
+              </dd>
+            </div>
+            <div>
+              <dt>{t(lang, 'refund.preview.previousRefunds')}</dt>
+              <dd>{tFormat(lang, 'refund.preview.refundCount', { n: 0 })}</dd>
+            </div>
+            <div>
+              <dt>{t(lang, 'refund.preview.eligible')}</dt>
+              <dd>
+                <strong>{preview.refund_formatted || '—'}</strong>
+              </dd>
+            </div>
+            <div>
+              <dt>{t(lang, 'refund.preview.destination')}</dt>
+              <dd>{t(lang, 'refund.preview.originalMethod')}</dd>
+            </div>
+            <div>
+              <dt>{t(lang, 'refund.preview.consequences')}</dt>
+              <dd>{t(lang, 'refund.confirmWarning')}</dd>
+            </div>
+            <div>
+              <dt>{t(lang, 'refund.preview.processing')}</dt>
+              <dd>{t(lang, 'refund.preview.processingTime')}</dd>
+            </div>
+          </dl>
+        ) : null}
         {amountText ? (
           <p className="cancel-modal__refund">
             {t(lang, 'cancel.refundAmount')}: <strong>{amountText}</strong>
@@ -180,6 +230,11 @@ function RefundModal({ open, onClose, loading, error, onConfirm, lang, disabled,
             {loading ? t(lang, 'refund.working') : t(lang, 'refund.confirm')}
           </button>
         </div>
+        <p style={{ marginTop: 10 }}>
+          <a href="/faq" target="_blank" rel="noreferrer">
+            {t(lang, 'refund.viewPolicy')}
+          </a>
+        </p>
       </div>
     </div>
   );
@@ -247,6 +302,8 @@ export default function AccountPage() {
   });
   const [payStatus, setPayStatus] = useState<string>('');
   const [refundEligible, setRefundEligible] = useState<boolean | null>(null);
+  const [refundPreviewData, setRefundPreviewData] = useState<any>(null);
+  const [refundVerificationUnavailable, setRefundVerificationUnavailable] = useState(false);
   const [payments, setPayments] = useState<any[]>([]);
   const [paymentsLoading, setPaymentsLoading] = useState(false);
   const [paymentsError, setPaymentsError] = useState('');
@@ -292,10 +349,12 @@ export default function AccountPage() {
     if (user) loadRefunds();
   }, [user, loadRefunds]);
 
-  // Refund controls are hidden unless a verified, eligible payment exists.
+  // Refund controls are governed exclusively by the verified server preview.
   useEffect(() => {
     if (!hasActivePaidPlan) {
       setRefundEligible(false);
+      setRefundPreviewData(null);
+      setRefundVerificationUnavailable(false);
       return;
     }
     let cancelled = false;
@@ -303,15 +362,51 @@ export default function AccountPage() {
       try {
         const data = await getRefundPreview({});
         if (cancelled) return;
+        setRefundPreviewData(data);
+        setRefundVerificationUnavailable(Boolean(data.verification_unavailable));
         setRefundEligible(!data.verification_unavailable && Number(data.refund_cents || 0) > 0);
       } catch {
-        if (!cancelled) setRefundEligible(false);
+        if (!cancelled) {
+          setRefundEligible(false);
+          setRefundVerificationUnavailable(true);
+        }
       }
     })();
     return () => {
       cancelled = true;
     };
   }, [hasActivePaidPlan]);
+
+  const refundControl = refundButtonState({
+    hasActivePaidPlan,
+    eligible: refundEligible,
+    verificationUnavailable: refundVerificationUnavailable,
+    refundCents: Number((refundPreviewData && refundPreviewData.refund_cents) || 0),
+    refunds,
+    paymentStatus: payStatus,
+  });
+
+  function onRefundButton() {
+    if (refundControl.state === 'eligible' || refundControl.state === 'partial') {
+      openRefundModal();
+      return;
+    }
+    // Track/view/eligibility/payment-status flows land in My Account sections.
+    setWorkspace('account');
+    if (refundControl.state === 'retry') {
+      setRefundVerificationUnavailable(false);
+      setRefundEligible(null);
+    }
+  }
+
+  function onViewReceipt() {
+    const withReceipt = payments.find((p) => p.receipt_url);
+    if (withReceipt && withReceipt.receipt_url) {
+      window.open(withReceipt.receipt_url, '_blank', 'noopener');
+    } else {
+      setWorkspace('account');
+    }
+  }
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
@@ -1361,6 +1456,53 @@ export default function AccountPage() {
               })}`
             : ''}
         </p>
+        <div
+          className="luxury-pdf-list"
+          style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 6 }}
+        >
+          {subscriptionActive ? (
+            <button
+              type="button"
+              onClick={onViewReceipt}
+              style={{
+                padding: '8px 14px',
+                borderRadius: 999,
+                border: '1px solid var(--color-gold)',
+                background: 'transparent',
+                color: 'var(--color-gold)',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {t(lang, 'refund.viewReceipt')}
+            </button>
+          ) : null}
+          {subscriptionActive ? (
+            <button
+              type="button"
+              onClick={onRefundButton}
+              disabled={refundControl.disabled}
+              style={{
+                padding: '8px 14px',
+                borderRadius: 999,
+                border: '1px solid var(--color-gold)',
+                background:
+                  refundControl.state === 'eligible' || refundControl.state === 'partial'
+                    ? 'var(--color-gold)'
+                    : 'transparent',
+                color:
+                  refundControl.state === 'eligible' || refundControl.state === 'partial'
+                    ? '#0a1f3d'
+                    : 'var(--color-gold)',
+                fontWeight: 800,
+                cursor: refundControl.disabled ? 'default' : 'pointer',
+                opacity: refundControl.disabled ? 0.7 : 1,
+              }}
+            >
+              {t(lang, refundControl.labelKey)}
+            </button>
+          ) : null}
+        </div>
       </header>
 
       <div
@@ -1580,6 +1722,9 @@ export default function AccountPage() {
                 placeholder={t(lang, 'account.job.placeholder')}
                 style={{ width: '100%', maxWidth: 640, display: 'block', marginBottom: 10 }}
               />
+              {!jobResult && !jobBusy ? (
+                <p className="muted small">{t(lang, 'account.next.jobStart')}</p>
+              ) : null}
               <button
                 type="button"
                 className="primary"
@@ -1787,6 +1932,9 @@ export default function AccountPage() {
                   placeholder={t(lang, 'account.luxury.targetRole')}
                   style={{ width: '100%', maxWidth: 400, marginBottom: 8, display: 'block' }}
                 />
+                {!interviewResult && !careerBusy ? (
+                  <p className="muted small">{t(lang, 'account.next.careerStart')}</p>
+                ) : null}
                 <div
                   className="luxury-pdf-list"
                   style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}
@@ -1837,7 +1985,7 @@ export default function AccountPage() {
               </>
             ) : (
               <p className="muted">
-                {t(lang, 'account.interview.restricted')}{' '}
+                🔒 {tFormat(lang, 'account.requiresPlan', { plan: t(lang, 'plans.pro.name') })} ·{' '}
                 <a href="/pricing">{t(lang, 'account.exploreBenefits')}</a>
               </p>
             )
@@ -1914,8 +2062,8 @@ export default function AccountPage() {
               </>
             ) : (
               <p className="muted">
-                {t(lang, 'account.career.restricted')}{' '}
-                <a href="/pricing">{t(lang, 'account.exploreBenefits')}</a>
+                🔒 {tFormat(lang, 'account.requiresPlan', { plan: t(lang, 'plans.business.name') })}{' '}
+                · <a href="/pricing">{t(lang, 'account.exploreBenefits')}</a>
               </p>
             )
           ) : null}
@@ -1973,8 +2121,8 @@ export default function AccountPage() {
               </>
             ) : (
               <p className="muted">
-                {t(lang, 'account.career.restricted')}{' '}
-                <a href="/pricing">{t(lang, 'account.exploreBenefits')}</a>
+                🔒 {tFormat(lang, 'account.requiresPlan', { plan: t(lang, 'plans.business.name') })}{' '}
+                · <a href="/pricing">{t(lang, 'account.exploreBenefits')}</a>
               </p>
             )
           ) : null}
@@ -2233,6 +2381,7 @@ export default function AccountPage() {
         lang={lang}
         disabled={!refundPreview}
         amountText={refundPreview ? refundPreview.refund_formatted : null}
+        preview={refundPreview}
       />
 
       <ResumeViewer
