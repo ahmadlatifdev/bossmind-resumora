@@ -3339,5 +3339,11 @@
       "live Stripe test-mode E2E (owner test keys)",
       "original resume recovery (owner browser)"
     ]
+  },
+  "deploymentSupervisionRound20261229": {
+    "recordedAt": "2026-12-29T08:00:00Z",
+    "verdict": "Deployment supervision round (a22aa16). 1) Visible refund control + intelligent sequential workflows: ALREADY IMPLEMENTED in 0a970af (the review snapshot predated it) - current-source evidence: refundButtonState engine at src/lib/refundState.mjs, View Receipt + dynamic Request Refund beneath the plan line (AccountPage), next-step hints in Job/Career workspaces, lock+plan+Explore Benefits restricted states. 2) PERMANENT DEPLOYMENT SUPERVISION (new): the 1-minute self-heal now reads deployment_health/current (workflow START/RESULT records) and flags deployment_stalled (started >2h) and deployment_cancelled_unresolved (cancelled >2h, no newer completion) via the normal incident/notification path - server-side, independent of any local gh-watch commands. 4 unit tests added (fresh started NOT flagged). 3) No local watcher reliance: supervision now lives in the always-on scheduler; local watch failures (github API flakiness) no longer matter. 4) Queue untouched: no manual dispatches; the push-triggered pipeline continues (each new commit supersedes per the existing concurrency design). Totals: 361 unit tests pass; build pass; ledger 115.",
+    "files": ["functions/selfHeal.js", "functions/tests/deploymentSupervision.test.js"],
+    "tests": "361 unit tests pass; build pass"
   }
 }
