@@ -189,7 +189,15 @@ test('resume storage: canonical shape, sync conflict guard, self-report (static 
     path.join(__dirname, '..', '..', 'src', 'lib', 'resumeApi.js'),
     'utf8'
   );
-  assert.ok(api.includes('resumora_sync_queue_v1'), 'offline sync queue persists drafts');
+  const queue = fs.readFileSync(
+    path.join(__dirname, '..', '..', 'src', 'lib', 'syncQueue.mjs'),
+    'utf8'
+  );
+  assert.ok(
+    api.includes("from './syncQueue.mjs'") && api.includes('queueStorageKey'),
+    'offline sync queue persists drafts'
+  );
+  assert.ok(queue.includes('resumora_sync_queue_v1:'), 'per-user queue storage key defined');
   assert.ok(api.includes('flushSyncQueue'), 'queued drafts retry on the next visit');
 });
 
@@ -206,13 +214,13 @@ test('ownership + edit enforcement: client identities never trusted; sync never 
     'draft is resolved from the authenticated uid only (no client-supplied identity)'
   );
   assert.ok(
-    !/editsUsed/.test(draftBlock),
-    'the sync/read path never touches editsUsed (edit consumption stays in the server transaction)'
+    !/(editsUsed\s*[:=]\s*(FieldValue|[0-9])|editsUsed\s*\+)/.test(draftBlock),
+    'the sync/read path never WRITES editsUsed (read-only display is fine; consumption stays in the server transaction)'
   );
   const billing = fs.readFileSync(path.join(__dirname, '..', 'billingEndpoints.js'), 'utf8');
   const paymentBlock = billing.slice(
-    billing.indexOf('exports.listPaymentHistory'),
-    billing.indexOf('exports.getRevenueAnalytics')
+    billing.indexOf('async function buildPaymentHistory'),
+    billing.indexOf('function registerBillingEndpoints')
   );
   assert.ok(
     paymentBlock.includes('userData.stripeCustomerId') &&
