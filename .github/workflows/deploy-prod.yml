@@ -79,6 +79,24 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Authenticate to Google Cloud (Workload Identity Federation)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: "projects/994522492058/locations/global/workloadIdentityPools/github-pool/providers/github-provider"
+          service_account: "gh-oidc-sa@resumora-live.iam.gserviceaccount.com"
+
+      - name: Record deployment health START (BEFORE any deploy step)
+        if: always()
+        env:
+          PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID || 'resumora-live' }}
+        run: |
+          TOKEN=$(gcloud auth print-access-token)
+          curl -s -X PATCH \
+            "https://firestore.googleapis.com/v1/projects/$PROJECT_ID/databases/(default)/documents/deployment_health/current" \
+            -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+            -d "{\"fields\":{\"runId\":{\"stringValue\":\"$GITHUB_RUN_ID\"},\"conclusion\":{\"stringValue\":\"started\"},\"sha\":{\"stringValue\":\"$GITHUB_SHA\"},\"workflow\":{\"stringValue\":\"$GITHUB_WORKFLOW\"},\"at\":{\"timestampValue\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}}}" \
+            || echo "deployment health start write failed"
+
       - name: Install root deps
         run: npm ci
 
@@ -166,18 +184,6 @@ jobs:
         run: |
           echo "Rolling back hosting live channel to live-backup snapshot…"
           node scripts/ci/rollback-hosting-live.mjs
-
-      - name: Record deployment health START (cancelled-run detection)
-        if: always()
-        env:
-          PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID || 'resumora-live' }}
-        run: |
-          TOKEN=$(gcloud auth print-access-token)
-          curl -s -X PATCH \
-            "https://firestore.googleapis.com/v1/projects/$PROJECT_ID/databases/(default)/documents/deployment_health/current" \
-            -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-            -d "{\"fields\":{\"runId\":{\"stringValue\":\"$GITHUB_RUN_ID\"},\"conclusion\":{\"stringValue\":\"started\"},\"sha\":{\"stringValue\":\"$GITHUB_SHA\"},\"workflow\":{\"stringValue\":\"$GITHUB_WORKFLOW\"},\"at\":{\"timestampValue\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}}}" \
-            || echo "deployment health start write failed"
 
       - name: Record deployment health RESULT (cancelled-run detection)
         if: always()
