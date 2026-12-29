@@ -53,6 +53,13 @@ jobs:
         run: npm run test:billing
         env:
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+      - name: Run FULL functions test suite (blocks deploy on regressions)
+        run: node --test "functions/tests/*.test.js"
+      - name: Run emulator customer-journey acceptance (isolated accounts)
+        run: |
+          npx --yes firebase-tools emulators:exec \
+            --config emulator.config.json --project demo-resumora \
+            "node --test functions/tests/emulator/emulator-customer-journeys.spec.js functions/tests/emulator/emulator-refund.spec.js functions/tests/emulator/emulator-editcredits.spec.js"
       - name: Frontend hook-import guard (undefined-hook crash prevention)
         run: node --test functions/tests/frontendHooks.test.js
 

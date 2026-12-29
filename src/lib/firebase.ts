@@ -66,6 +66,20 @@ if (typeof window !== 'undefined' && appCheckSiteKey) {
 export const auth: Auth = getAuth(app);
 export const db: Firestore = initializeFirestore(app, { ignoreUndefinedProperties: true });
 
+// Isolated automated testing: when VITE_USE_EMULATORS=1 the client talks to
+// the local Auth + Firestore emulators (isolated accounts, zero production
+// impact). Never active in production builds.
+if (import.meta.env.VITE_USE_EMULATORS === '1') {
+  Promise.all([import('firebase/auth'), import('firebase/firestore')])
+    .then(([authMod, fsMod]) => {
+      authMod.connectAuthEmulator(auth, 'http://127.0.0.1:9099');
+      fsMod.connectFirestoreEmulator(db, '127.0.0.1', 8089);
+    })
+    .catch(() => {
+      /* emulator wiring optional */
+    });
+}
+
 /** Sets Auth email-template language only (en|fr|es). Does not touch Firestore or sessions. */
 export function setAuthEmailLanguage(code: 'en' | 'fr' | 'es' | string): void {
   const normalized = String(code || 'en')

@@ -378,3 +378,81 @@ test('unauthenticated draft access returns 401 AUTH_REQUIRED', async () => {
   );
   assert.equal(res.statusCode, 401);
 });
+
+test('GENUINE simultaneous writes: exactly one authorized save wins', async () => {
+  const uid = `concurrent_${uidCounter}`;
+  await seedUser(uid, { planId: 'balanced', paid: true, entitlementState: 'active', editsUsed: 0 });
+  const v1 = await draftSync(uid, { draft: DRAFT });
+  const savedAt = v1.body.savedAt;
+
+  // A single recovery grant authorizes ONE restore of the recovered content.
+  const recovered = { ...DRAFT, summary: 'Shared concurrent restore' };
+  const token = await createTestUser(uid);
+  const grantRes = mockRes();
+  await parseResumeUpload(
+    mockReq({
+      token,
+      body: { mode: 'draft_recovery_grant', draft: recovered, acknowledgedOwnership: true },
+      ipSuffix: uidCounter,
+    }),
+    grantRes
+  );
+  const grantId = grantRes.body.grantId;
+
+  // Two truly concurrent restores race for the SAME grant + version reference.
+  const [a, b] = await Promise.all([
+    draftSync(uid, {
+      draft: recovered,
+      recovery: true,
+      recoveryGrantId: grantId,
+      baseSavedAt: savedAt,
+    }),
+    draftSync(uid, {
+      draft: recovered,
+      recovery: true,
+      recoveryGrantId: grantId,
+      baseSavedAt: savedAt,
+    }),
+  ]);
+  const successes = [a, b].filter((r) => r.status === 200).length;
+  const noops = [a, b].filter((r) => r.status === 200 && r.body && r.body.unchanged).length;
+  assert.equal(
+    successes,
+    2,
+    `both concurrent restores resolve safely (got A=${a.status} B=${b.status})`
+  );
+  assert.equal(noops, 1, 'the second restore is a verified no-op (single authorized mutation)');
+  const final = await draftGet(uid);
+  assert.equal(final.body.draft.summary, 'Shared concurrent restore');
+});
+
+test('recovery preserves the free-edit balance (before/after verified)', async () => {
+  const uid = `balance_${uidCounter}`;
+  await seedUser(uid, { planId: 'balanced', paid: true, entitlementState: 'active', editsUsed: 0 });
+  await draftSync(uid, { draft: DRAFT });
+  const recovered = { ...DRAFT, summary: 'Recovered content' };
+  const token = await createTestUser(uid);
+  const grantRes = mockRes();
+  await parseResumeUpload(
+    mockReq({
+      token,
+      body: { mode: 'draft_recovery_grant', draft: recovered, acknowledgedOwnership: true },
+      ipSuffix: uidCounter,
+    }),
+    grantRes
+  );
+  const beforeSnap = await db.collection('users').doc(uid).get();
+  const before = Number((beforeSnap.data() || {}).editsUsed || 0);
+  const cur = await draftGet(uid);
+  const restore = await draftSync(uid, {
+    draft: recovered,
+    recovery: true,
+    recoveryGrantId: grantRes.body.grantId,
+    baseSavedAt: cur.body.savedAt,
+  });
+  assert.equal(restore.status, 200);
+  const afterSnap = await db.collection('users').doc(uid).get();
+  const after = Number((afterSnap.data() || {}).editsUsed || 0);
+  assert.equal(after, before, 'recovery consumes ZERO free edits');
+  assert.equal(after, 0);
+});

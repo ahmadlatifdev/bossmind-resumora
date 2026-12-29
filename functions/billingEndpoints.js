@@ -782,4 +782,5 @@ module.exports = {
   resolveRefundablePurchase,
   validateRefundIdentity,
   isRefundAlreadyProcessed,
+  buildPaymentHistory,
 };
