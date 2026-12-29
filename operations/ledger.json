@@ -3257,5 +3257,19 @@
     "files": ["functions/lib/memorySyncWorker.js", "functions/tests/memorySyncWorker.test.js"],
     "tests": "350 functions tests pass; eslint gate exit 0; build pass",
     "phase": "Phase 1 (hardening + isolated testing) COMPLETE; Phase 2 (production replacement) AWAITING SEPARATE APPROVAL"
+  },
+  "automatedCustomerJourneys20261229": {
+    "recordedAt": "2026-12-29T03:30:00Z",
+    "verdict": "AUTOMATED CUSTOMER-JOURNEY ACCEPTANCE delivered without the owner browser (482138d). New spec functions/tests/emulator/emulator-customer-journeys.spec.js runs the REAL production gateway (parseResumeUpload -> respondDraftGateway) against the Auth + Firestore emulators with emulator-minted ID tokens: 13/13 PASS. Coverage: seven isolated conditions (unpaid 403 ENTITLEMENT_INACTIVE; Basic initial save + verified read; Pro noop sync + 428 VERSION_REQUIRED + 403 EDIT_TRANSACTION_REQUIRED credit-bypass rejection; Business; refunded 403; revoked 403; authorized complimentary active); recovery journey end-to-end (grant issue -> authorized restore -> one-time consumption -> 403 RECOVERY_GRANT_USED); ownership acknowledgment required (400); expired grant (403 RECOVERY_GRANT_EXPIRED); stale-version 409 SYNC_CONFLICT; cross-account grant isolation (403 RECOVERY_GRANT_INVALID); unauthenticated 401. Real server bug FOUND + FIXED by the suite: invalid grants were misreported as EDIT_TRANSACTION_REQUIRED because the reject branch preceded the grant_invalid check in BOTH handlers - reordered so grant failures surface correctly. Total: 350 unit tests + 13 journey tests pass; strict eslint gate clean; build pass.",
+    "files": [
+      "functions/resumeIngest.js",
+      "functions/tests/emulator/emulator-customer-journeys.spec.js"
+    ],
+    "tests": "350 unit + 13 emulator journeys; eslint exit 0; build pass",
+    "remainingBlocked": [
+      "Stripe-dependent payment-history/receipt tests (needs owner Stripe test-mode keys)",
+      "original browser-resume recovery + final customer-visible confirmation (owner browser only)",
+      "24h/7-day continuous verification (elapsed time)"
+    ]
   }
 }
