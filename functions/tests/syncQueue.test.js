@@ -138,8 +138,20 @@ test('sync decision: no-op, initial, conflict, version restore, recovery, reject
       baseSavedAt: '',
       versionHashes: [],
     }),
+    { action: 'version_required' },
+    'an UNVERSIONED request can never overwrite (mandatory version validation)'
+  );
+  assert.deepEqual(
+    decideSyncAction({
+      hasLatest: true,
+      latestHash: 'h1',
+      latestSavedAt: 't1',
+      incomingHash: 'h2',
+      baseSavedAt: 't1',
+      versionHashes: [],
+    }),
     { action: 'reject' },
-    'unrecognized new content must go through the edit transaction (no credit bypass)'
+    'unrecognized new content with a VALID version reference must go through the edit transaction (no credit bypass)'
   );
 });
 
