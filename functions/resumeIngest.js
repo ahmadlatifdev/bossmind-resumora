@@ -886,11 +886,12 @@ exports.getResumeDraft = onRequest(
             if (decision.action === 'version_required') {
               return { action: 'version_required' };
             }
-            if (decision.action === 'reject') {
-              return { action: 'reject' };
-            }
+            // Grant failures MUST surface before the generic reject.
             if (recoveryRequested && !grantValid) {
               return { action: 'grant_invalid', code: grantFailCode };
+            }
+            if (decision.action === 'reject') {
+              return { action: 'reject' };
             }
             // The grant was issued against a specific server version — if the
             // resume changed since then, the restore must be re-reviewed.
@@ -1155,10 +1156,12 @@ async function respondDraftGateway(res, { decoded, ent, body, isSync }) {
           });
           if (decision.action === 'noop') return { action: 'noop' };
           if (decision.action === 'version_required') return { action: 'version_required' };
-          if (decision.action === 'reject') return { action: 'reject' };
+          // Grant failures MUST surface before the generic reject — otherwise
+          // an invalid recovery grant is misreported as a new modification.
           if (recoveryRequested && !grantValid) {
             return { action: 'grant_invalid', code: grantFailCode };
           }
+          if (decision.action === 'reject') return { action: 'reject' };
           // The grant was issued against a specific server version — if the
           // resume changed since then, the restore must be re-reviewed.
           if (
