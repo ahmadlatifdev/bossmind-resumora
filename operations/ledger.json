@@ -3381,5 +3381,11 @@
       "signed-in visual screenshot (owner browser - bundle evidence provided as the machine-side equivalent)",
       "original resume recovery (owner browser)"
     ]
+  },
+  "globalAutonomousActivation20261229": {
+    "recordedAt": "2026-12-29T11:00:00Z",
+    "verdict": "MASTER GLOBAL ACTIVATION assessment (0e773f6). Most requirements were ALREADY implemented and CI-verified across this work cycle; this round added the remaining monitoring gap. ACTIVATED (CI-verified): 3 public plans with server-enforced entitlements + complimentary-only-for-authorized; payment->entitlement webhook with stale-marker clearing; four workspaces with guided sequences; global payment/refund controls with the refund-state engine; EN/FR/ES complete; shared memory (bossmind_memory + incidents + self-report) with production replacement still UNAPPROVED; 24/7 schedulers (health 1min, watchdog 5min, memory 1min, recovery 1min, finance 15min); self-heal MAPE-K with HITL for critical actions; deployment supervision (START/RESULT + stalled/cancelled detection); CI blocking deploys on regressions (361/361 + journeys + payments). NEW THIS ROUND: customer API functionality probes - the 1-minute self-heal probes /api/resume/parse, /api/resume/pdf, /api/refunds and REQUIRES a 401 answer (a CDN 403 or 5xx = availability regression), covering the 5-minute customer-API target. MASTER ADMIN: automation section shows Self-Healing / Shared Memory / Error Memory / Watchdog / Recovery / Deployments with the six-status scheme and recency evidence (never green on stale data). REMAINING ACCEPTANCE GATES (honest): 24h continuous + 7d reliability (elapsed time), live Stripe test-mode E2E (owner keys), original-resume recovery + signed-in screenshot (owner browser), 99.99% availability claim (needs infrastructure verification, not claimed). Restrictions honored: no new expenses/infra, no Cloud permission changes, no Stripe price changes, no unauthorized payments/refunds, Enterprise paused, videos excluded, nothing deleted.",
+    "tests": "362 unit + 15 journeys + 5 payments + 5 supervision; eslint clean; build pass",
+    "files": ["functions/selfHeal.js", "functions/tests/deploymentSupervision.test.js"]
   }
 }
