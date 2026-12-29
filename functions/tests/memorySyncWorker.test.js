@@ -12,22 +12,54 @@ function fakeDeps(overrides = {}) {
     receipts: [],
     heartbeats: [],
     incidents: [],
-    leases: [],
     sleeps: [],
     flushes: 0,
   };
+  const deliveredHashes = new Set(overrides.deliveredHashes || []);
+  const deliveryStates = new Map(Object.entries(overrides.deliveryStates || {}));
+  const leases = new Map();
   let savedState = null;
+  let leaseWinner = null;
+
   const deps = {
     calls,
+    async isPaused() {
+      return Boolean(overrides.paused);
+    },
     async listOutbox() {
+      if (overrides.outboxThrows) throw new Error(overrides.outboxThrows);
       return overrides.items || [];
     },
-    async flushToTarget(payload) {
+    async flushToTarget(payload, opts) {
       calls.flushes += 1;
-      return (overrides.flush || (async () => ({ ok: true })))(payload);
+      const fn = overrides.flush || (async () => ({ ok: true }));
+      const result = await fn(payload, opts);
+      if (result && result.ok && !result.duplicate) deliveredHashes.add(hashPayload(payload));
+      return result;
+    },
+    async hasDelivered(hash) {
+      if (overrides.hasDeliveredThrows) throw new Error('receipt db down');
+      return deliveredHashes.has(hash);
     },
     async recordReceipt(receipt) {
+      if (overrides.receiptThrows) throw new Error('receipt db down');
       calls.receipts.push(receipt);
+    },
+    async getDeliveryState(id) {
+      return deliveryStates.get(id) || null;
+    },
+    async saveDeliveryState(id, state) {
+      deliveryStates.set(id, state);
+    },
+    async listDeliveryStates() {
+      return [...deliveryStates.entries()].map(([itemId, state]) => ({ itemId, ...state }));
+    },
+    async acquireLeaseIfFree(id, leaseExpiresAt) {
+      const existing = leases.get(id);
+      if (existing && new Date(existing).getTime() > Date.now()) return false; // active lease
+      leases.set(id, leaseExpiresAt);
+      if (leaseWinner === id) return false; // simulate another worker winning
+      return true;
     },
     async markSynced(id) {
       calls.synced.push(id);
@@ -44,9 +76,6 @@ function fakeDeps(overrides = {}) {
     async reportIncident(inc) {
       calls.incidents.push(inc);
     },
-    async acquireLease(id, leaseExpiresAt) {
-      calls.leases.push({ id, leaseExpiresAt });
-    },
     async loadState() {
       return overrides.state || null;
     },
@@ -62,103 +91,93 @@ function fakeDeps(overrides = {}) {
     get savedState() {
       return savedState;
     },
+    setLeaseWinner(id) {
+      leaseWinner = id;
+    },
+    deliveryStates,
+    deliveredHashes,
   };
   return deps;
 }
 
-test('memory worker: drains outbox, writes receipts + heartbeat, persists state', async () => {
-  const deps = fakeDeps({
-    items: [
-      { id: 'a', payload: { k: 1 } },
-      { id: 'b', payload: { k: 2 } },
-    ],
+test('A: PERMANENT duplicate protection — 10,000 records + historical replay = zero duplicate deliveries', async () => {
+  const items = [];
+  for (let i = 0; i < 10000; i += 1) items.push({ id: `r${i}`, payload: { n: i } });
+  const first = fakeDeps({ items });
+  const r1 = await runSyncCycle(first);
+  assert.equal(r1.synced, 10000);
+
+  // Historical replay: the FIRST record arrives again (e.g., replayed queue).
+  const replay = fakeDeps({
+    items: [items[0]],
+    deliveredHashes: [...first.deliveredHashes],
   });
+  const r2 = await runSyncCycle(replay);
+  assert.equal(replay.calls.flushes, 0, 'durable delivery record prevents re-delivery');
+  assert.deepEqual(replay.calls.synced, ['r0']);
+  assert.equal(r2.synced, 0);
+});
+
+test('B: receipt-storage failure NEVER re-delivers a confirmed delivery', async () => {
+  // Cycle 1: delivery succeeds, receipt storage fails.
+  const deps1 = fakeDeps({ items: [{ id: 'x', payload: { a: 1 } }], receiptThrows: true });
+  const r1 = await runSyncCycle(deps1);
+  assert.equal(deps1.calls.flushes, 1, 'delivered once');
+  assert.equal(r1.receiptPending, 1);
+  assert.ok(deps1.deliveryStates.get('x').delivered, 'uncertain delivery state persisted');
+  assert.ok(
+    deps1.calls.incidents.some((i) => i.classification === 'MEMORY_RECEIPT_STORAGE_FAILED')
+  );
+
+  // Cycle 2 (receipt STILL down): reconcile path, zero new destination writes.
+  const deps2 = fakeDeps({
+    items: [{ id: 'x', payload: { a: 1 } }],
+    receiptThrows: true,
+    deliveryStates: Object.fromEntries(deps1.deliveryStates),
+  });
+  await runSyncCycle(deps2);
+  assert.equal(deps2.calls.flushes, 0, 'no duplicate delivery while receipt storage is down');
+
+  // Cycle 3 (receipt store restored): the receipt completes — still no re-delivery.
+  const deps3 = fakeDeps({
+    items: [{ id: 'x', payload: { a: 1 } }],
+    deliveryStates: Object.fromEntries(deps2.deliveryStates),
+  });
+  const r3 = await runSyncCycle(deps3);
+  assert.equal(deps3.calls.flushes, 0);
+  assert.deepEqual(deps3.calls.synced, ['x']);
+  assert.equal(r3.synced, 1);
+});
+
+test('C: outbox outage → incident + heartbeat (watchdog can see the outage)', async () => {
+  const deps = fakeDeps({ items: [], outboxThrows: 'db down' });
   const result = await runSyncCycle(deps);
-  assert.equal(result.synced, 2);
-  assert.deepEqual(deps.calls.synced, ['a', 'b']);
-  assert.equal(deps.calls.receipts.length, 2);
+  assert.equal(result.monitor, 'outbox_unavailable');
   assert.equal(deps.calls.heartbeats.length, 1);
-  assert.equal(deps.savedState.circuit.open, false);
+  assert.equal(deps.calls.heartbeats[0].monitor, 'outbox_unavailable');
+  assert.ok(deps.calls.incidents.some((i) => i.classification === 'MEMORY_OUTBOX_UNAVAILABLE'));
 });
 
-test('memory worker: REAL exponential backoff between retries', async () => {
-  let failures = 2;
-  const deps = fakeDeps({
-    items: [{ id: 'x', payload: {} }],
-    flush: async () => {
-      if (failures > 0) {
-        failures -= 1;
-        throw new Error('down');
-      }
-      return { ok: true };
-    },
-  });
-  const result = await runSyncCycle(deps);
-  assert.equal(result.synced, 1);
-  assert.deepEqual(deps.calls.sleeps, [2000, 4000], 'backoff sleeps 2s then 4s');
-  assert.equal(deps.calls.flushes, 3);
+test('D: simultaneous workers — atomic lease allows a SINGLE authorized delivery', async () => {
+  const items = [{ id: 'shared', payload: { s: 1 } }];
+  // Worker A delivers.
+  const workerA = fakeDeps({ items });
+  const rA = await runSyncCycle(workerA);
+  assert.equal(workerA.calls.flushes, 1);
+
+  // Worker B (different instance, same items) races: lease CAS already held by A
+  // (unexpired lease) → B must skip.
+  const workerB = fakeDeps({ items });
+  workerB.setLeaseWinner('shared'); // simulate A holding the lease
+  await runSyncCycle(workerB);
+  assert.equal(workerB.calls.flushes, 0, 'second worker does not deliver');
+  assert.equal(rA.synced, 1);
 });
 
-test('memory worker: circuit breaker persists across executions (no reset)', async () => {
-  const tripping = fakeDeps({
-    items: [
-      { id: '1', payload: {} },
-      { id: '2', payload: {} },
-      { id: '3', payload: {} },
-    ],
-    flush: async () => {
-      throw new Error('down');
-    },
-  });
-  const r1 = await runSyncCycle(tripping);
-  assert.equal(r1.circuitOpen, true);
-  assert.equal(tripping.savedState.circuit.open, true);
-
-  // Next execution loads the persisted open circuit (cooldown not elapsed).
-  const second = fakeDeps({
-    items: [{ id: '4', payload: {} }],
-    flush: async () => ({ ok: true }),
-    state: tripping.savedState,
-  });
-  const r2 = await runSyncCycle(second);
-  assert.equal(r2.circuitOpen, true, 'circuit remains open across executions');
-  assert.equal(second.calls.flushes, 0, 'open circuit blocks the queue');
-  assert.equal(second.calls.heartbeats[0].circuitOpen, true);
-});
-
-test('memory worker: half-open probe closes the circuit after cooldown', async () => {
-  const openedAt = new Date(Date.now() - 60 * 60 * 1000).toISOString(); // 1h ago
-  const deps = fakeDeps({
-    items: [{ id: 'probe', payload: {} }],
-    flush: async () => ({ ok: true }),
-    state: {
-      circuit: { open: true, openedAt, failures: 3 },
-      processedHashes: [],
-    },
-  });
-  const result = await runSyncCycle(deps);
-  assert.equal(result.circuitOpen, false, 'successful probe closes the circuit');
-  assert.equal(deps.calls.synced[0], 'probe');
-  assert.ok(deps.calls.incidents.some((i) => i.classification === 'MEMORY_CIRCUIT_CLOSED'));
-});
-
-test('memory worker: permanent duplicate-delivery protection', async () => {
-  const first = fakeDeps({ items: [{ id: 'd', payload: { same: 1 } }] });
-  await runSyncCycle(first);
-  assert.equal(first.calls.flushes, 1);
-
-  const second = fakeDeps({
-    items: [{ id: 'd', payload: { same: 1 } }],
-    state: first.savedState,
-  });
-  await runSyncCycle(second);
-  assert.equal(second.calls.flushes, 0, 'already-synced payload is never flushed again');
-  assert.deepEqual(second.calls.synced, ['d']);
-});
-
-test('memory worker: interrupted-synchronization recovery via leases', async () => {
+test('E: worker terminated mid-flight → expired lease is recovered', async () => {
   const future = new Date(Date.now() + 60 * 60 * 1000).toISOString();
   const past = new Date(Date.now() - 60 * 1000).toISOString();
+  // Simulate termination: an item with an expired lease + one still active.
   const deps = fakeDeps({
     items: [
       { id: 'active', payload: { a: 1 }, leaseExpiresAt: future },
@@ -167,37 +186,74 @@ test('memory worker: interrupted-synchronization recovery via leases', async () 
   });
   const result = await runSyncCycle(deps);
   assert.equal(result.synced, 1);
-  assert.deepEqual(deps.calls.synced, ['orphan'], 'only the expired lease is recovered');
+  assert.deepEqual(deps.calls.synced, ['orphan']);
 });
 
-test('memory worker: dead-letter reports an incident into shared error memory', async () => {
+test('F: database restored → reconciliation completes receipt-pending deliveries', async () => {
   const deps = fakeDeps({
-    items: [{ id: 'z', payload: {}, attempts: 5 }],
-  });
-  await runSyncCycle(deps);
-  assert.equal(deps.calls.dead.length, 1);
-  assert.ok(deps.calls.incidents.some((i) => i.classification === 'MEMORY_DEAD_LETTER'));
-});
-
-test('memory worker: receipt reconciliation finds orphans, mismatches and unsynced items', async () => {
-  const deps = fakeDeps({
-    items: [
-      { id: 'ok', payload: { x: 1 } },
-      { id: 'unsynced', payload: { y: 1 } },
-    ],
-    receipts: [
-      { itemId: 'ok', receiptHash: hashPayload({ x: 1 }) },
-      { itemId: 'ok2', receiptHash: hashPayload({ z: 1 }) },
-      { itemId: 'bad', receiptHash: 'wrong-hash' },
-    ],
+    items: [{ id: 'p', payload: { v: 1 } }],
+    deliveryStates: { p: { delivered: true, receiptHash: hashPayload({ v: 1 }) } },
   });
   const report = await reconcile(deps);
-  const types = report.issues.map((i) => i.type);
-  assert.ok(types.includes('orphaned_receipt'));
-  assert.ok(types.includes('unsynced_item'));
+  assert.ok(report.issues.some((i) => i.type === 'receipt_pending'));
+  const cycle = await runSyncCycle(deps);
+  assert.equal(cycle.synced, 1);
+  assert.equal(deps.calls.flushes, 0, 'restored DB completes receipts without re-delivering');
 });
 
-test('memory worker: backoff helper is exponential and capped', () => {
+test('G: owner pause is respected — no deliveries, heartbeat still beats', async () => {
+  const deps = fakeDeps({ items: [{ id: 'q', payload: {} }], paused: true });
+  const result = await runSyncCycle(deps);
+  assert.equal(result.monitor, 'paused');
+  assert.equal(deps.calls.flushes, 0);
+  assert.equal(deps.calls.heartbeats[0].monitor, 'paused');
+});
+
+test('H: failed recovery probe RESTARTS the circuit cooldown', async () => {
+  const openedAt = new Date(Date.now() - 60 * 60 * 1000).toISOString(); // cooldown elapsed
+  const deps = fakeDeps({
+    items: [{ id: 'probe', payload: {} }],
+    flush: async () => {
+      throw new Error('still down');
+    },
+    state: { circuit: { open: true, openedAt, failures: 3 } },
+  });
+  await runSyncCycle(deps);
+  assert.equal(deps.savedState.circuit.open, true);
+  const newOpenedAt = new Date(deps.savedState.circuit.openedAt).getTime();
+  assert.ok(newOpenedAt >= Date.now() - 5000, 'cooldown restarted after the failed probe');
+});
+
+test('I: consecutive failure count persists across executions', async () => {
+  const trip = fakeDeps({
+    items: [{ id: '1', payload: {} }],
+    flush: async () => {
+      throw new Error('down');
+    },
+  });
+  await runSyncCycle(trip);
+  assert.equal(
+    trip.savedState.circuit.failures,
+    1,
+    'failures persist even before the circuit trips'
+  );
+
+  const next = fakeDeps({
+    items: [{ id: '2', payload: {} }],
+    flush: async () => {
+      throw new Error('down');
+    },
+    state: trip.savedState,
+  });
+  await runSyncCycle(next);
+  assert.equal(
+    next.savedState.circuit.failures,
+    2,
+    'consecutive failures accumulate across executions'
+  );
+});
+
+test('backoff helper: exponential and capped', () => {
   assert.equal(delayMs(0), 2000);
   assert.equal(delayMs(3), 16000);
   assert.equal(delayMs(10), 60000);

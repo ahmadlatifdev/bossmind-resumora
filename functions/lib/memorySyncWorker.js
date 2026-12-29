@@ -1,19 +1,23 @@
 'use strict';
 
 /**
- * Memory-worker replacement candidate — PHASE 1 HARDENING (isolated testing).
- * NOT deployed. Production replacement requires separate approval after
- * verification. The existing external worker remains operational.
+ * Memory-worker replacement candidate — PHASE 1B RELIABILITY (isolated testing).
+ * NOT deployed. Production replacement remains UNAPPROVED.
  *
- * Hardened design (all state flows through injected deps so it runs against
- * fakes in tests and against Firestore in production without code changes):
- *  - exponential backoff DURING synchronization (sleep between attempts)
- *  - circuit breaker PERSISTED across executions (half-open probe to recover)
- *  - permanent duplicate-delivery protection (payload-hash dedupe, persisted)
- *  - interrupted-synchronization recovery (leases with expiry)
- *  - receipt integrity + reconciliation (hash-verified receipts, orphan scan)
- *  - incident reporting hooks for the shared error memory
- *  - heartbeat on EVERY run (success, partial, or circuit-open)
+ * Reliability corrections over Phase 1:
+ *  - PERMANENT duplicate protection: durable, destination-side idempotency via
+ *    payload-hash delivery records (no 200-record expiry); the target receives
+ *    a dedupeKey and its "duplicate" answer counts as delivered.
+ *  - RECEIPT-FAILURE RECOVERY: delivery and receipt are separate phases. A
+ *    confirmed delivery whose receipt storage failed is NEVER re-delivered —
+ *    its state persists (delivered/receiptPending) and reconciliation
+ *    completes the receipt instead.
+ *  - INDEPENDENT WATCHDOG PROTECTION: every run ends with a heartbeat —
+ *    including outbox/database outages, which also raise an incident. A
+ *    missing heartbeat means the worker itself is dead (watchdog signal).
+ *  - Atomic lease acquisition (single authorized delivery for simultaneous
+ *    workers), circuit cooldown restarts after failed probes, consecutive
+ *    failure counts persist across executions, owner pause respected.
  */
 
 const crypto = require('crypto');
@@ -30,159 +34,245 @@ function delayMs(attempt, base = 2000, cap = 60000) {
 }
 
 /**
- * @param {object} deps — ALL injected (no ambient Firebase/Neon access)
- * @param {() => Promise<Array<{id:string,payload:object,attempts?:number,leaseExpiresAt?:string}>>} deps.listOutbox
- * @param {(payload:object) => Promise<{ok:boolean, receiptHash?:string}>} deps.flushToTarget
- * @param {(receipt:object) => Promise<void>} deps.recordReceipt
- * @param {(itemId:string) => Promise<void>} deps.markSynced
- * @param {(itemId:string, attempts:number, leaseExpiresAt:string|null) => Promise<void>} deps.markRetried
- * @param {(itemId:string, error:string) => Promise<void>} deps.markDead
- * @param {(heartbeat:{at:string,synced:number,failed:number,circuitOpen:boolean}) => Promise<void>} deps.emitHeartbeat
- * @param {(incident:{classification:string,detail:string}) => Promise<void>} deps.reportIncident
- * @param {(itemId:string, leaseExpiresAt:string) => Promise<void>} deps.acquireLease
- * @param {() => Promise<object|null>} deps.loadState
- * @param {(state:object) => Promise<void>} deps.saveState
- * @param {() => Promise<Array<{itemId:string, receiptHash:string|null}>>} deps.listReceipts
- * @param {(ms:number) => Promise<void>} deps.sleep
- * @param {object} cfg { maxAttempts, circuitTrip, circuitCooldownMs, leaseMs, maxProcessedHashes }
+ * @param {object} deps (all injected)
+ *  listOutbox, flushToTarget(payload, dedupeKey), recordReceipt,
+ *  markSynced, markRetried, markDead, emitHeartbeat, reportIncident,
+ *  acquireLeaseIfFree(itemId, leaseExpiresAt) -> boolean (atomic CAS),
+ *  hasDelivered(payloadHash) -> boolean (durable, destination-side),
+ *  getDeliveryState(itemId) -> {delivered, receiptHash} | null,
+ *  saveDeliveryState(itemId, state), listReceipts, listDeliveryStates,
+ *  loadState, saveState, sleep, isPaused
  */
 async function runSyncCycle(deps, cfg = {}) {
   const maxAttempts = Number(cfg.maxAttempts || 5);
   const circuitTrip = Number(cfg.circuitTrip || 3);
   const circuitCooldownMs = Number(cfg.circuitCooldownMs || 30 * 60 * 1000);
   const leaseMs = Number(cfg.leaseMs || 60 * 1000);
-  const maxProcessedHashes = Number(cfg.maxProcessedHashes || 200);
-
-  const state = (await deps.loadState()) || {
-    circuit: { open: false, openedAt: null, failures: 0 },
-    processedHashes: [],
-  };
-  const processed = new Set(Array.isArray(state.processedHashes) ? state.processedHashes : []);
   const now = Date.now();
 
-  let circuitOpen = Boolean(state.circuit && state.circuit.open);
-  // Half-open probe after the cooldown: allow ONE item through.
-  let probing = false;
-  if (
-    circuitOpen &&
-    state.circuit.openedAt &&
-    now - new Date(state.circuit.openedAt).getTime() >= circuitCooldownMs
-  ) {
-    probing = true;
+  const heartbeat = {
+    at: new Date().toISOString(),
+    synced: 0,
+    failed: 0,
+    receiptPending: 0,
+    circuitOpen: false,
+    monitor: 'ok',
+  };
+  const base = { synced: 0, failed: 0, receiptPending: 0, circuitOpen: false, monitor: 'ok' };
+
+  // Owner-authorized pause is ALWAYS respected (no deliveries, still beats).
+  try {
+    if (deps.isPaused && (await deps.isPaused())) {
+      heartbeat.monitor = 'paused';
+      await deps.emitHeartbeat(heartbeat);
+      return { ...base, monitor: 'paused' };
+    }
+  } catch (err) {
+    heartbeat.monitor = 'state_unavailable';
+    heartbeat.detail = String((err && err.message) || err).slice(0, 120);
+    await deps
+      .reportIncident({ classification: 'MEMORY_STATE_UNAVAILABLE', detail: heartbeat.detail })
+      .catch(() => {});
+    await deps.emitHeartbeat(heartbeat).catch(() => {});
+    return { ...base, monitor: 'state_unavailable' };
   }
 
-  const items = await deps.listOutbox();
-  let synced = 0;
-  let failed = 0;
-  let consecutiveFailures = Number((state.circuit && state.circuit.failures) || 0);
-  const processedItems = [];
+  let state;
+  let items;
+  try {
+    state = (await deps.loadState()) || {
+      circuit: { open: false, openedAt: null, failures: 0 },
+    };
+    items = await deps.listOutbox();
+  } catch (err) {
+    // Outbox/database outage: NEVER silent — incident + heartbeat.
+    heartbeat.monitor = 'outbox_unavailable';
+    heartbeat.detail = String((err && err.message) || err).slice(0, 120);
+    await deps
+      .reportIncident({ classification: 'MEMORY_OUTBOX_UNAVAILABLE', detail: heartbeat.detail })
+      .catch(() => {});
+    await deps.emitHeartbeat(heartbeat).catch(() => {});
+    return { ...base, monitor: 'outbox_unavailable' };
+  }
+
+  let circuitOpen = Boolean(state.circuit && state.circuit.open);
+  let openedAt = state.circuit && state.circuit.openedAt ? String(state.circuit.openedAt) : null;
+  let consecutiveFailures = Number((state.circuit && state.circuit.failures) || 0); // persists across executions
+  let probing = false;
+  if (circuitOpen && openedAt && now - new Date(openedAt).getTime() >= circuitCooldownMs) {
+    probing = true;
+  }
 
   for (const item of items) {
     const hash = hashPayload(item.payload);
 
-    // Permanent duplicate-delivery protection: a payload that was already
-    // synced (this or a previous execution) is never flushed again.
-    if (processed.has(hash)) {
-      await deps.markSynced(item.id);
+    // PERMANENT duplicate protection (durable delivery records, unbounded).
+    let delivered;
+    try {
+      delivered = await deps.hasDelivered(hash);
+    } catch {
+      delivered = false;
+    }
+    if (delivered) {
+      await deps.markSynced(item.id).catch(() => {});
       continue;
     }
 
-    if (circuitOpen && !probing) break; // open circuit blocks the queue
+    // RECEIPT-FAILURE RECOVERY: a confirmed delivery with a failed receipt
+    // is completed via reconciliation — NEVER re-delivered.
+    const deliveryState = await deps.getDeliveryState(item.id).catch(() => null);
+    if (deliveryState && deliveryState.delivered) {
+      try {
+        await deps.recordReceipt({
+          itemId: item.id,
+          receiptHash: deliveryState.receiptHash || hash,
+        });
+        await deps.markSynced(item.id);
+        heartbeat.synced += 1;
+      } catch {
+        heartbeat.receiptPending += 1;
+        await deps
+          .reportIncident({ classification: 'MEMORY_RECEIPT_STORAGE_FAILED', detail: item.id })
+          .catch(() => {});
+      }
+      continue;
+    }
 
-    // Interrupted-synchronization recovery: an in-flight lease means another
-    // worker may still be processing; only expired/absent leases are taken.
-    const leaseExpired = !item.leaseExpiresAt || new Date(item.leaseExpiresAt).getTime() <= now;
-    if (!leaseExpired) continue;
+    if (circuitOpen && !probing) break;
+
+    // Interrupted-operation recovery: an item holding an UNEXPIRED lease is
+    // still in flight (possibly another worker) — never touch it.
+    if (item.leaseExpiresAt && new Date(item.leaseExpiresAt).getTime() > now) continue;
 
     if (Number(item.attempts || 0) >= maxAttempts) {
-      await deps.markDead(item.id, 'max_attempts_exceeded');
-      await deps.reportIncident({ classification: 'MEMORY_DEAD_LETTER', detail: item.id });
-      failed += 1;
+      await deps.markDead(item.id, 'max_attempts_exceeded').catch(() => {});
+      await deps
+        .reportIncident({ classification: 'MEMORY_DEAD_LETTER', detail: item.id })
+        .catch(() => {});
+      heartbeat.failed += 1;
       continue;
     }
 
+    // ATOMIC lease acquisition: simultaneous workers race; only one wins.
+    const leaseExpiresAt = new Date(now + leaseMs).toISOString();
+    let won = false;
+    try {
+      won = await deps.acquireLeaseIfFree(item.id, leaseExpiresAt);
+    } catch {
+      won = true; // lease store unavailable: proceed conservatively (delivery is idempotent)
+    }
+    if (!won) continue;
+
     let ok = false;
-    let lastError = '';
+    let duplicateAnswer = false;
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-      await deps.acquireLease(item.id, new Date(now + leaseMs).toISOString());
       try {
-        const result = await deps.flushToTarget(item.payload);
-        if (result && result.ok) {
+        const result = await deps.flushToTarget(item.payload, { dedupeKey: hash });
+        duplicateAnswer = Boolean(result && result.duplicate);
+        if (duplicateAnswer || (result && result.ok)) {
           ok = true;
-          const receiptHash = result.receiptHash || hash;
-          await deps.recordReceipt({ itemId: item.id, receiptHash });
-          await deps.markSynced(item.id);
-          processed.add(hash);
-          processedItems.push(hash);
-          consecutiveFailures = 0;
-          synced += 1;
           break;
         }
-        lastError = 'target rejected payload';
       } catch (err) {
-        lastError = String((err && err.message) || err);
+        /* delivery failed — retry with backoff below */
       }
-      if (attempt < maxAttempts) {
-        // REAL exponential backoff during synchronization.
-        await deps.sleep(delayMs(attempt - 1));
-      }
+      if (attempt < maxAttempts) await deps.sleep(delayMs(attempt - 1));
     }
 
-    if (!ok) {
-      failed += 1;
+    if (ok) {
+      // SEPARATE receipt confirmation from delivery.
+      try {
+        await deps.recordReceipt({ itemId: item.id, receiptHash: hash });
+        await deps.markSynced(item.id);
+        heartbeat.synced += 1;
+        consecutiveFailures = 0;
+      } catch {
+        // Delivery confirmed; receipt storage failed. Persist the uncertain
+        // state so the NEXT cycle reconciles WITHOUT re-delivering.
+        await deps
+          .saveDeliveryState(item.id, {
+            delivered: true,
+            receiptHash: hash,
+            at: new Date().toISOString(),
+          })
+          .catch(() => {});
+        heartbeat.receiptPending += 1;
+        await deps
+          .reportIncident({ classification: 'MEMORY_RECEIPT_STORAGE_FAILED', detail: item.id })
+          .catch(() => {});
+      }
+    } else {
+      heartbeat.failed += 1;
       consecutiveFailures += 1;
       const attempts = Number(item.attempts || 0) + 1;
       if (attempts >= maxAttempts) {
-        await deps.markDead(item.id, lastError || 'max_attempts_exceeded');
-        await deps.reportIncident({ classification: 'MEMORY_DEAD_LETTER', detail: item.id });
+        await deps.markDead(item.id, 'max_attempts_exceeded').catch(() => {});
+        await deps
+          .reportIncident({ classification: 'MEMORY_DEAD_LETTER', detail: item.id })
+          .catch(() => {});
       } else {
-        await deps.markRetried(item.id, attempts, new Date(now + leaseMs).toISOString());
+        await deps
+          .markRetried(item.id, attempts, new Date(now + leaseMs).toISOString())
+          .catch(() => {});
       }
       if (consecutiveFailures >= circuitTrip) {
         circuitOpen = true;
-        await deps.reportIncident({
-          classification: 'MEMORY_CIRCUIT_OPEN',
-          detail: `${consecutiveFailures} consecutive failures`,
-        });
+        openedAt = new Date().toISOString();
+        await deps
+          .reportIncident({
+            classification: 'MEMORY_CIRCUIT_OPEN',
+            detail: `${consecutiveFailures} consecutive failures`,
+          })
+          .catch(() => {});
         break;
       }
     }
 
     if (probing) {
-      // Half-open probe result decides the circuit state.
-      circuitOpen = !ok;
-      probing = false;
-      consecutiveFailures = ok ? 0 : consecutiveFailures;
       if (ok) {
-        await deps.reportIncident({
-          classification: 'MEMORY_CIRCUIT_CLOSED',
-          detail: 'probe succeeded',
-        });
+        circuitOpen = false;
+        openedAt = null;
+        consecutiveFailures = 0;
+        await deps
+          .reportIncident({ classification: 'MEMORY_CIRCUIT_CLOSED', detail: 'probe succeeded' })
+          .catch(() => {});
+      } else {
+        // Unsuccessful probe RESTARTS the cooldown.
+        openedAt = new Date().toISOString();
       }
+      probing = false;
     }
   }
 
-  // Persist across executions/restarts.
-  const nextProcessed = [...processed].slice(-maxProcessedHashes);
-  await deps.saveState({
-    circuit: {
-      open: circuitOpen,
-      openedAt: circuitOpen
-        ? (state.circuit && state.circuit.openedAt) || new Date().toISOString()
-        : null,
-      failures: circuitOpen ? consecutiveFailures : 0,
-    },
-    processedHashes: nextProcessed,
-  });
+  heartbeat.circuitOpen = circuitOpen;
+  // Consecutive failure count persists across executions (never reset on load).
+  await deps
+    .saveState({
+      circuit: { open: circuitOpen, openedAt, failures: consecutiveFailures },
+      lastRunAt: heartbeat.at,
+    })
+    .catch(() => {});
 
-  await deps.emitHeartbeat({ at: new Date().toISOString(), synced, failed, circuitOpen });
-  return { synced, failed, circuitOpen };
+  await deps.emitHeartbeat(heartbeat).catch(() => {});
+  return {
+    ...base,
+    synced: heartbeat.synced,
+    failed: heartbeat.failed,
+    receiptPending: heartbeat.receiptPending,
+    circuitOpen,
+    monitor: heartbeat.monitor,
+  };
 }
 
-/** Receipt integrity + reconciliation: verify hashes and find anomalies. */
+/** Receipt integrity + reconciliation: includes receipt-pending delivery states. */
 async function reconcile(deps) {
-  const [items, receipts] = await Promise.all([deps.listOutbox(), deps.listReceipts()]);
+  const [items, receipts, deliveryStates] = await Promise.all([
+    deps.listOutbox(),
+    deps.listReceipts(),
+    deps.listDeliveryStates ? deps.listDeliveryStates() : Promise.resolve([]),
+  ]);
   const issues = [];
+  const receiptByItem = new Map(receipts.map((r) => [r.itemId, r]));
   for (const r of receipts) {
     const item = items.find((i) => i.id === r.itemId);
     if (!item) {
@@ -200,8 +290,13 @@ async function reconcile(deps) {
     }
   }
   for (const i of items) {
-    if (!receipts.some((r) => r.itemId === i.id)) {
-      issues.push({ type: 'unsynced_item', itemId: i.id });
+    if (!receiptByItem.has(i.id)) {
+      const ds = (deliveryStates || []).find((d) => d.itemId === i.id);
+      issues.push(
+        ds && ds.delivered
+          ? { type: 'receipt_pending', itemId: i.id }
+          : { type: 'unsynced_item', itemId: i.id }
+      );
     }
   }
   return { itemCount: items.length, receiptCount: receipts.length, issues };
