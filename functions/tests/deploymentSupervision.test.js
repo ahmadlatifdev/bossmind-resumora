@@ -50,3 +50,17 @@ test('deployment supervision: successful completion produces no deployment findi
   );
   assert.ok(!result.findings.some((f) => String(f.code).startsWith('deployment_')));
 });
+
+test('customer API probes verify auth-gated availability (expected 401, not CDN 403)', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'selfHeal.js'), 'utf8');
+  assert.ok(src.includes('/api/resume/parse'), 'parse gateway probed');
+  assert.ok(src.includes('/api/resume/pdf'), 'pdf gateway probed');
+  assert.ok(src.includes('/api/refunds'), 'refunds gateway probed');
+  assert.ok(src.includes('expectedStatus: 401'), 'auth-gated probes require a 401 answer');
+  assert.ok(
+    src.includes('expectedStatus != null ? res.status === expectedStatus'),
+    'a CDN 403 or 5xx on a customer API is an availability regression'
+  );
+});

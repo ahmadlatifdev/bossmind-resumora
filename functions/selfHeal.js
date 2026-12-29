@@ -333,7 +333,10 @@ async function maybeRestartLocalQueue() {
   }
 }
 
-async function probeUrl(url, { method = 'GET', timeoutMs = 12000 } = {}) {
+async function probeUrl(
+  url,
+  { method = 'GET', timeoutMs = 12000, expectedStatus = null, headers = {}, body = null } = {}
+) {
   const started = Date.now();
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -342,14 +345,21 @@ async function probeUrl(url, { method = 'GET', timeoutMs = 12000 } = {}) {
       method,
       redirect: 'follow',
       signal: ctrl.signal,
-      headers: { 'User-Agent': 'Resumora-SelfHeal/1.0' },
+      headers: { 'User-Agent': 'Resumora-SelfHeal/1.0', ...headers },
+      ...(body != null ? { body } : {}),
     });
     const latencyMs = Date.now() - started;
+    // Auth-gated customer APIs prove availability by answering 401 (their own
+    // handler) — a CDN 403 (private invoker) or 5xx means UNHEALTHY.
+    const healthy =
+      expectedStatus != null
+        ? res.status === expectedStatus
+        : res.status >= 200 && res.status < 400;
     return {
       url,
       method,
-      ok: res.status >= 200 && res.status < 500,
-      healthy: res.status >= 200 && res.status < 400,
+      ok: expectedStatus != null ? healthy : res.status >= 200 && res.status < 500,
+      healthy,
       status: res.status,
       latencyMs,
     };
@@ -374,6 +384,26 @@ async function monitorHosting() {
     results.push(await probeUrl(`${SITE_ORIGIN}${path}`));
   }
   results.push(await probeUrl(`${SITE_ORIGIN}/api/create-checkout-session`, { method: 'OPTIONS' }));
+  // CUSTOMER API FUNCTIONALITY (5-min scheduler): auth-gated endpoints must
+  // answer 401 from their own handlers — a CDN 403 (private invoker) or 5xx
+  // is a genuine availability regression.
+  results.push(
+    await probeUrl(`${SITE_ORIGIN}/api/resume/parse`, {
+      method: 'POST',
+      expectedStatus: 401,
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    })
+  );
+  results.push(
+    await probeUrl(`${SITE_ORIGIN}/api/resume/pdf`, {
+      method: 'POST',
+      expectedStatus: 401,
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    })
+  );
+  results.push(await probeUrl(`${SITE_ORIGIN}/api/refunds`, { expectedStatus: 401 }));
   return results;
 }
 
