@@ -3250,5 +3250,12 @@
     ],
     "tests": "346 functions tests pass; build pass",
     "deployRun": "52412891443 in progress"
+  },
+  "memoryWorkerPhase1_20261229": {
+    "recordedAt": "2026-12-29T01:00:00Z",
+    "verdict": "PHASE 1 (isolated testing + hardening) executed per approval (1f1d543). Backoff now integrated during synchronization (sleeps 2s/4s/... capped 60s between attempts - test asserts the exact delays). Circuit breaker PERSISTS across executions (state saved/loaded via injected deps) with half-open probe recovery after cooldown - tests prove it does not reset. Permanent duplicate-delivery protection: persisted payload-hash dedupe (capped 200) - same payload never flushes twice even across restarts. Interrupted-synchronization recovery: expiring leases; only expired/absent leases are processed (orphan recovery test). Receipt integrity + reconciliation: hash verification, orphaned-receipt + hash-mismatch + unsynced-item detection. Incident hooks: MEMORY_DEAD_LETTER / MEMORY_CIRCUIT_OPEN / MEMORY_CIRCUIT_CLOSED flow to shared error memory (asserted). Heartbeat emitted on EVERY run including circuit-open state (watchdog supervision input). 9 unit tests with simulated dependencies; strict eslint gate clean; 350 total tests pass; build pass. Existing external worker PRESERVED and untouched; replacement NOT deployed - production replacement requires separate approval after verification.",
+    "files": ["functions/lib/memorySyncWorker.js", "functions/tests/memorySyncWorker.test.js"],
+    "tests": "350 functions tests pass; eslint gate exit 0; build pass",
+    "phase": "Phase 1 (hardening + isolated testing) COMPLETE; Phase 2 (production replacement) AWAITING SEPARATE APPROVAL"
   }
 }
