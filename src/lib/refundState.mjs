@@ -1,20 +1,9 @@
-/**
- * Select the receipt that belongs to the verified current purchase.
- * 1. The server-preview `chargeId` is authoritative (exact match).
- * 2. Otherwise prefer the most recent succeeded (non-refunded) charge receipt.
- * 3. Never fall back to a refunded/partial historical charge receipt.
- */
+// Only a unique match for the verified purchase can provide its receipt.
 export function selectCurrentReceipt(payments, verifiedChargeId = null) {
-  const list = Array.isArray(payments) ? payments.filter((p) => p && p.receipt_url) : [];
-  if (verifiedChargeId) {
-    const exact = list.find((p) => p.id === verifiedChargeId);
-    if (exact) return exact;
-  }
-  const succeeded = list.filter((p) => String(p.status || '') === 'succeeded');
-  if (!succeeded.length) return null;
-  return succeeded
-    .slice()
-    .sort((a, b) => new Date(b.created || 0).getTime() - new Date(a.created || 0).getTime())[0];
+  if (!Array.isArray(payments) || typeof verifiedChargeId !== 'string' || !verifiedChargeId.trim())
+    return null;
+  const matches = payments.filter((payment) => payment?.id === verifiedChargeId);
+  return matches.length === 1 && matches[0].receipt_url ? matches[0] : null;
 }
 
 /**

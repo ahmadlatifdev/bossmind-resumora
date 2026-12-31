@@ -348,7 +348,9 @@ test('both refund submit paths require a verified preview (client static guard)'
   );
   assert.ok(src.includes('openRefundModal'), 'refund modal fetches the verified preview first');
   assert.ok(
-    src.includes('disabled={!refundPreview}'),
+    src.replace(/\s/g, '').includes(
+      'disabled={!refundPreview?.charge_id||!refundPreview?.currency||!(Number(refundPreview.refund_cents)>0)||!!refundPreview.verification_unavailable}'
+    ),
     'confirm disabled without a verified preview'
   );
   // Cancellation path must send the SAME identifiers as the refund modal.

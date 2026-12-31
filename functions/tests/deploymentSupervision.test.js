@@ -60,7 +60,7 @@ test('customer API probes verify auth-gated availability (expected 401, not CDN 
   assert.ok(src.includes('/api/refunds'), 'refunds gateway probed');
   assert.ok(src.includes('expectedStatus: 401'), 'auth-gated probes require a 401 answer');
   assert.ok(
-    src.includes('expectedStatus != null ? res.status === expectedStatus'),
+    src.replace(/\s+/g, ' ').includes('expectedStatus != null ? res.status === expectedStatus'),
     'a CDN 403 or 5xx on a customer API is an availability regression'
   );
 });

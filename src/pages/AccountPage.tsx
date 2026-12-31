@@ -505,8 +505,7 @@ export default function AccountPage() {
   }
   function showCurrentReceipt() {
     const id = refundPreviewData?.charge_id;
-    const matching = typeof id === 'string' && id.trim() ? payments.filter((p) => p.id === id) : [];
-    const link = matching.length === 1 ? matching[0].receipt_url : null;
+    const link = selectCurrentReceipt(payments, id)?.receipt_url;
     if (typeof link === 'string' && link.startsWith('https://pay.stripe.com/receipts/')) {
       window.open(link, '_blank', 'noopener,noreferrer');
       return;
