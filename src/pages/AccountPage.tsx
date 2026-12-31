@@ -16,7 +16,7 @@ import {
   reportClientIssue,
   requestRecoveryGrant,
 } from '../lib/resumeApi.js';
-import { refundButtonState } from '../lib/refundState.mjs';
+import { refundButtonState, selectCurrentReceipt } from '../lib/refundState.mjs';
 import ResumeViewer from '../components/ResumeViewer';
 import { getPlanById, localize, getTierLimits } from '../lib/plans.js';
 import { requestEmailVerification } from '../lib/authActions';
@@ -30,6 +30,78 @@ import { auth, db } from '../lib/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import { useUserJourney } from '../lib/useUserJourney';
 import './account.css';
+import './resumora-overview.css';
+const overviewCopy = {
+  en: [
+    'Client dashboard',
+    'Welcome back',
+    'Current plan',
+    'Payment',
+    'Paid',
+    'Free edits',
+    'remaining',
+    'View receipt',
+    'Request refund',
+    'Plan benefits',
+    'Your workspace',
+    'My Resume',
+    'Job Application Assistant',
+    'Career Coach',
+    'My Account',
+    'Edit, preview & download',
+    'Tailor your application',
+    'Prepare for interviews',
+    'Payments, support & settings',
+    'Check status',
+    'Receipt unavailable for this purchase.',
+  ],
+  fr: [
+    'Tableau de bord',
+    'Bon retour',
+    'Forfait actuel',
+    'Paiement',
+    'Payé',
+    'Modifications gratuites',
+    'disponibles',
+    'Voir le reçu',
+    'Demander un remboursement',
+    'Avantages',
+    'Votre espace',
+    'Mon CV',
+    'Assistant de candidature',
+    'Coach de carrière',
+    'Mon compte',
+    'Modifier, consulter et télécharger',
+    'Adapter votre candidature',
+    'Préparer vos entretiens',
+    'Paiements, aide et paramètres',
+    'Vérifier',
+    'Reçu indisponible pour cet achat.',
+  ],
+  es: [
+    'Panel de cliente',
+    'Hola',
+    'Plan actual',
+    'Pago',
+    'Pagado',
+    'Ediciones gratuitas',
+    'disponibles',
+    'Ver recibo',
+    'Solicitar reembolso',
+    'Ventajas del plan',
+    'Tu espacio',
+    'Mi currículum',
+    'Asistente de solicitudes',
+    'Orientación profesional',
+    'Mi cuenta',
+    'Editar, revisar y descargar',
+    'Adapta tu candidatura',
+    'Prepara tus entrevistas',
+    'Pagos, ayuda y ajustes',
+    'Verificar',
+    'Recibo no disponible para esta compra.',
+  ],
+};
 
 /** Professional inline vector icons (no external icon dependency). */
 const ICON_PROPS = {
@@ -155,14 +227,20 @@ function RefundModal({
   loading,
   error,
   onConfirm,
+  onRetry,
   lang,
   disabled,
   amountText,
   preview,
+  previousRefunds,
 }) {
   if (!open) return null;
   const delivered = preview ? Number(preview.delivered_count || 0) : null;
   const milestones = preview ? Number(preview.total_milestones || 0) : null;
+  const refundCount =
+    previousRefunds && previousRefunds.count != null ? Number(previousRefunds.count) : 0;
+  const refundTotal =
+    previousRefunds && previousRefunds.totalCents != null ? Number(previousRefunds.totalCents) : 0;
   return (
     <div className="cancel-modal-backdrop" role="presentation" onClick={onClose}>
       <div
@@ -189,7 +267,7 @@ function RefundModal({
             </div>
             <div>
               <dt>{t(lang, 'refund.preview.previousRefunds')}</dt>
-              <dd>{tFormat(lang, 'refund.preview.refundCount', { n: 0 })}</dd>
+              <dd>{preview.rmPrior ?? '—'}</dd>
             </div>
             <div>
               <dt>{t(lang, 'refund.preview.eligible')}</dt>
@@ -218,6 +296,11 @@ function RefundModal({
         ) : null}
         {error ? <p className="error-text">{error}</p> : null}
         <div className="cancel-modal__actions">
+          {error && !preview ? (
+            <button type="button" className="btn-keep" onClick={onRetry} disabled={loading}>
+              {t(lang, 'refund.state.retryVerification')}
+            </button>
+          ) : null}
           <button type="button" className="btn-keep" onClick={onClose} disabled={loading}>
             {t(lang, 'cancel.keepPlan')}
           </button>
@@ -319,6 +402,7 @@ export default function AccountPage() {
   const [recoverStatus, setRecoverStatus] = useState('');
   const [recoverSelected, setRecoverSelected] = useState<any>(null);
   const [recoverOwnershipConfirmed, setRecoverOwnershipConfirmed] = useState(false);
+  const [checkingNow, setCheckingNow] = useState(false);
   const [workspace, setWorkspace] = useState<string>('');
   const [careerTab, setCareerTab] = useState<string>('interview');
   const [draftLoadStatus, setDraftLoadStatus] = useState<string>('');
@@ -350,7 +434,7 @@ export default function AccountPage() {
   }, [user, loadRefunds]);
 
   // Refund controls are governed exclusively by the verified server preview.
-  useEffect(() => {
+  const loadRefundEligibility = useCallback(async () => {
     if (!hasActivePaidPlan) {
       setRefundEligible(false);
       setRefundPreviewData(null);
@@ -358,24 +442,26 @@ export default function AccountPage() {
       return;
     }
     let cancelled = false;
-    (async () => {
-      try {
-        const data = await getRefundPreview({});
-        if (cancelled) return;
-        setRefundPreviewData(data);
-        setRefundVerificationUnavailable(Boolean(data.verification_unavailable));
-        setRefundEligible(!data.verification_unavailable && Number(data.refund_cents || 0) > 0);
-      } catch {
-        if (!cancelled) {
-          setRefundEligible(false);
-          setRefundVerificationUnavailable(true);
-        }
+    try {
+      const data = await getRefundPreview({});
+      if (cancelled) return;
+      setRefundPreviewData(data);
+      setRefundVerificationUnavailable(Boolean(data.verification_unavailable));
+      setRefundEligible(!data.verification_unavailable && Number(data.refund_cents || 0) > 0);
+    } catch {
+      if (!cancelled) {
+        setRefundEligible(false);
+        setRefundVerificationUnavailable(true);
       }
-    })();
+    }
     return () => {
       cancelled = true;
     };
   }, [hasActivePaidPlan]);
+
+  useEffect(() => {
+    void loadRefundEligibility();
+  }, [loadRefundEligibility]);
 
   const refundControl = refundButtonState({
     hasActivePaidPlan,
@@ -386,6 +472,11 @@ export default function AccountPage() {
     paymentStatus: payStatus,
   });
 
+  const previousRefundTotal = refunds.reduce(
+    (sum, r) => sum + (typeof r.amount === 'number' ? r.amount : 0),
+    0
+  );
+
   function onRefundButton() {
     if (refundControl.state === 'eligible' || refundControl.state === 'partial') {
       openRefundModal();
@@ -394,18 +485,73 @@ export default function AccountPage() {
     // Track/view/eligibility/payment-status flows land in My Account sections.
     setWorkspace('account');
     if (refundControl.state === 'retry') {
-      setRefundVerificationUnavailable(false);
+      // GENUINE server re-verification request, not a local state reset.
       setRefundEligible(null);
+      setRefundVerificationUnavailable(false);
+      void loadRefundEligibility();
     }
   }
 
-  function onViewReceipt() {
-    const withReceipt = payments.find((p) => p.receipt_url);
-    if (withReceipt && withReceipt.receipt_url) {
-      window.open(withReceipt.receipt_url, '_blank', 'noopener');
-    } else {
-      setWorkspace('account');
+  const labels = overviewCopy[lang === 'fr' || lang === 'es' ? lang : 'en'];
+  function showDetails(section: string) {
+    setWorkspace('account');
+    requestAnimationFrame(() => {
+      const item = document.getElementById('rm-' + section) as HTMLDetailsElement | null;
+      if (!item) return;
+      item.open = true;
+      item.querySelector('summary')?.focus({ preventScroll: true });
+      item.scrollIntoView({ block: 'center' });
+    });
+  }
+  function showCurrentReceipt() {
+    const id = refundPreviewData?.charge_id;
+    const matching = typeof id === 'string' && id.trim() ? payments.filter((p) => p.id === id) : [];
+    const link = matching.length === 1 ? matching[0].receipt_url : null;
+    if (typeof link === 'string' && link.startsWith('https://pay.stripe.com/receipts/')) {
+      window.open(link, '_blank', 'noopener,noreferrer');
+      return;
     }
+    showDetails('payments');
+    setToast({ type: 'error', text: labels[20] });
+  }
+  async function showRefundOptions() {
+    if (refundBusy || checkingNow) return;
+    if (refundPending || refundControl.state === 'processing' || payStatus === 'refunded') {
+      showDetails('refunds');
+      return;
+    }
+    if (!hasActivePaidPlan) {
+      showDetails('payments');
+      return;
+    }
+    if (refundControl.state === 'eligible' || refundControl.state === 'partial') {
+      await onRefundButton();
+      return;
+    }
+    setCheckingNow(true);
+    try {
+      await openRefundModal();
+    } finally {
+      setCheckingNow(false);
+    }
+  }
+  function currentRefundTotal(p: any) {
+    if (!p?.charge_id || !p.currency || paymentsLoading || paymentsError) return null;
+    const matches = payments.filter((row) => row.id === p.charge_id);
+    if (matches.length !== 1) return null;
+    const row = matches[0];
+    const currency = String(p.currency).toUpperCase();
+    if (
+      !/^[A-Z]{3}$/.test(currency) ||
+      String(row.currency).toUpperCase() !== currency ||
+      !Number.isSafeInteger(row.amount_refunded) ||
+      row.amount_refunded < 0
+    )
+      return null;
+    const fmt = new Intl.NumberFormat(lang, { style: 'currency', currency });
+    return fmt.format(
+      row.amount_refunded / 10 ** (fmt.resolvedOptions().maximumFractionDigits ?? 2)
+    );
   }
 
   useEffect(() => {
@@ -906,6 +1052,7 @@ export default function AccountPage() {
         setRefundError(t(lang, 'cancel.verificationUnavailable'));
         return;
       }
+      setRefundPreviewData(data);
       setRefundPreview(data);
     } catch {
       setRefundError(t(lang, 'cancel.verificationUnavailable'));
@@ -913,6 +1060,13 @@ export default function AccountPage() {
   }
 
   async function requestRefund() {
+    if (
+      !refundPreview?.charge_id ||
+      !refundPreview?.currency ||
+      !(Number(refundPreview.refund_cents) > 0) ||
+      refundPreview.verification_unavailable
+    )
+      return;
     if (!refundPreview || refundBusy) return;
     setRefundBusy(true);
     setRefundError('');
@@ -1367,7 +1521,7 @@ export default function AccountPage() {
   }
 
   return (
-    <div className="account-page">
+    <div className="account-page rm-page">
       {journey.state === 'READY_TO_UPLOAD' ? (
         <section className="account-card journey-empty">
           <h2>Build your resume</h2>
@@ -1430,138 +1584,133 @@ export default function AccountPage() {
           </button>
         </div>
       ) : null}
-      <header className="account-hero">
-        <h1>
-          {tFormat(lang, 'account.welcomeBack', {
-            name:
-              user.displayName ||
+      <section className="rm" aria-labelledby="rm-title">
+        <div className="rm-kicker">{labels[0]}</div>
+        <h1 id="rm-title">
+          {labels[1]}
+          <em>
+            ,{' '}
+            {user.displayName ||
               String(user.email || '').split('@')[0] ||
-              t(lang, 'account.guestName'),
-          })}
+              t(lang, 'account.guestName')}
+          </em>
         </h1>
-        <p className="plan-chip">
-          {plan ? (
-            <>
-              <strong>{localize(plan.name, lang)}</strong> · {plan.priceLabel}
-            </>
-          ) : (
-            t(lang, 'account.noPlan')
-          )}
-          {payStatus === 'paid' && subscriptionActive
-            ? ` · ${t(lang, 'account.paymentStatus.paid')}`
-            : ''}
-          {subscriptionActive
-            ? ` · ${tFormat(lang, 'account.remainingEdits', {
-                n: Math.max(0, tierLimits.editsLimit - counters.editsUsed),
-              })}`
-            : ''}
-        </p>
-        <div
-          className="luxury-pdf-list"
-          style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 6 }}
-        >
-          {subscriptionActive ? (
+        <div className="rm-info">
+          <div className="rm-data">
+            <div>
+              <small>{labels[2]}</small>
+              <strong>
+                {plan ? (
+                  <>
+                    {localize(plan.name, lang)} · {plan.priceLabel}
+                  </>
+                ) : (
+                  t(lang, 'account.noPlan')
+                )}
+              </strong>
+            </div>
+            <div>
+              <small>{labels[3]}</small>
+              <strong className={payStatus === 'paid' ? 'is-paid' : ''}>
+                {payStatus === 'paid'
+                  ? labels[4]
+                  : payStatus === 'refunded'
+                    ? t(lang, 'payments.statusRefunded')
+                    : '—'}
+              </strong>
+            </div>
+            <div>
+              <small>{labels[5]}</small>
+              <strong>
+                {subscriptionActive
+                  ? Math.max(0, tierLimits.editsLimit - counters.editsUsed) + ' ' + labels[6]
+                  : '—'}
+              </strong>
+            </div>
+          </div>
+          <div className="rm-actions">
+            <button type="button" data-go="receipt" onClick={showCurrentReceipt}>
+              <svg aria-hidden="true" viewBox="0 0 24 24" {...ICON_PROPS}>
+                <path d="M5 2h14v20l-3.5-2-3.5 2-3.5-2L5 22zM9 7h6M9 11h6M9 15h3" />
+              </svg>
+              {labels[7]}
+            </button>
             <button
               type="button"
-              onClick={onViewReceipt}
-              style={{
-                padding: '8px 14px',
-                borderRadius: 999,
-                border: '1px solid var(--color-gold)',
-                background: 'transparent',
-                color: 'var(--color-gold)',
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
+              data-go="refund"
+              disabled={refundBusy || checkingNow}
+              onClick={showRefundOptions}
             >
-              {t(lang, 'refund.viewReceipt')}
+              <svg aria-hidden="true" viewBox="0 0 24 24" {...ICON_PROPS}>
+                <path d="M4 4v6h6M4 10a9 9 0 1 1 2 9M12 7v5l3 2" />
+              </svg>
+              {checkingNow
+                ? t(lang, 'refund.working')
+                : refundPending || refundControl.state === 'processing'
+                  ? t(lang, 'refund.state.track')
+                  : payStatus === 'refunded'
+                    ? t(lang, 'refund.state.viewDetails')
+                    : labels[8]}
             </button>
-          ) : null}
-          {subscriptionActive ? (
-            <button
-              type="button"
-              onClick={onRefundButton}
-              disabled={refundControl.disabled}
-              style={{
-                padding: '8px 14px',
-                borderRadius: 999,
-                border: '1px solid var(--color-gold)',
-                background:
-                  refundControl.state === 'eligible' || refundControl.state === 'partial'
-                    ? 'var(--color-gold)'
-                    : 'transparent',
-                color:
-                  refundControl.state === 'eligible' || refundControl.state === 'partial'
-                    ? '#0a1f3d'
-                    : 'var(--color-gold)',
-                fontWeight: 800,
-                cursor: refundControl.disabled ? 'default' : 'pointer',
-                opacity: refundControl.disabled ? 0.7 : 1,
-              }}
-            >
-              {t(lang, refundControl.labelKey)}
+            <button type="button" data-go="benefits" onClick={() => showDetails('plan')}>
+              <svg aria-hidden="true" viewBox="0 0 24 24" {...ICON_PROPS}>
+                <path d="M2 8l5-5h10l5 5-10 13zM2 8h20M12 21L8 8l4-5 4 5z" />
+              </svg>
+              {labels[9]}
             </button>
-          ) : null}
+          </div>
         </div>
-      </header>
-
-      <div
-        className="service-grid"
-        style={{
-          display: 'grid',
-          gap: 16,
-          marginBottom: 20,
-        }}
-      >
-        {[
-          { key: 'resume', label: t(lang, 'service.resume'), icon: SERVICE_ICONS.document },
-          { key: 'job', label: t(lang, 'service.jobAssistant'), icon: SERVICE_ICONS.briefcase },
-          { key: 'career', label: t(lang, 'service.careerCoach'), icon: SERVICE_ICONS.compass },
-          { key: 'account', label: t(lang, 'service.myAccount'), icon: SERVICE_ICONS.user },
-        ].map((s) => (
-          <button
-            key={s.key}
-            type="button"
-            onClick={() => setWorkspace(workspace === s.key ? '' : s.key)}
-            aria-pressed={workspace === s.key}
-            className="service-card"
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 12,
-              padding: '28px 16px',
-              borderRadius: 18,
-              border: '2px solid #b28a1c',
-              background:
-                workspace === s.key ? 'var(--color-gold-bright, #e8c456)' : 'var(--color-gold)',
-              color: '#0a1f3d',
-              fontWeight: 800,
-              fontSize: '1.1rem',
-              letterSpacing: '0.04em',
-              cursor: 'pointer',
-              minHeight: 132,
-              boxShadow: workspace === s.key ? '0 8px 22px rgba(201,162,39,0.35)' : 'none',
-              transition: 'transform .15s ease, box-shadow .15s ease',
-            }}
-            onMouseEnter={(e) => {
-              (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(-2px)';
-            }}
-            onMouseLeave={(e) => {
-              (e.currentTarget as HTMLButtonElement).style.transform = 'none';
-            }}
-          >
-            <span
-              aria-hidden="true"
-              style={{ display: 'block', width: 44, height: 44, color: '#0a1f3d' }}
+        <h2>{labels[10]}</h2>
+        <div className="rm-grid">
+          {[
+            { key: 'resume', icon: SERVICE_ICONS.document },
+            { key: 'job', icon: SERVICE_ICONS.briefcase },
+            { key: 'career', icon: SERVICE_ICONS.compass },
+            { key: 'account', icon: SERVICE_ICONS.user },
+          ].map((item, i) => (
+            <button
+              key={item.key}
+              type="button"
+              aria-pressed={workspace === item.key}
+              onClick={() => {
+                const next = workspace === item.key ? '' : item.key;
+                setWorkspace(next);
+                if (next)
+                  requestAnimationFrame(() =>
+                    document.getElementById('rm-content')?.scrollIntoView({ block: 'start' })
+                  );
+              }}
             >
-              {s.icon}
-            </span>
-            {s.label}
-          </button>
-        ))}
-      </div>
+              <svg
+                aria-hidden="true"
+                className="rm-wave"
+                viewBox="0 0 360 140"
+                preserveAspectRatio="none"
+              >
+                {Array.from({ length: 23 }, (_, n) => (
+                  <path
+                    key={n}
+                    d={`M-10 ${80 + 4 * n} C115 ${180 + 3 * n} 190 ${-85 + 5 * n} 380 ${24 + 5 * n}`}
+                  />
+                ))}
+              </svg>
+              <span className="rm-icon" aria-hidden="true">
+                {item.icon}
+              </span>
+              <span className="rm-label">
+                <b>{labels[11 + i]}</b>
+                <span>{labels[15 + i]}</span>
+              </span>
+              <span className="rm-arrow" aria-hidden="true">
+                <svg viewBox="0 0 24 24" {...ICON_PROPS}>
+                  <path d="M5 19L19 5M6 5h13v13" />
+                </svg>
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
+      <div id="rm-content" style={{ scrollMarginTop: 100 }} />
 
       {workspace === 'resume' ? (
         <section className="account-card">
@@ -2155,7 +2304,7 @@ export default function AccountPage() {
             ) : null}
           </details>
 
-          <details open>
+          <details id="rm-plan" open>
             <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
               {t(lang, 'account.sectionPlan')}
             </summary>
@@ -2200,7 +2349,7 @@ export default function AccountPage() {
             </p>
           </details>
 
-          <details>
+          <details id="rm-payments">
             <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
               {t(lang, 'account.sectionPayments')}
             </summary>
@@ -2246,7 +2395,7 @@ export default function AccountPage() {
             </div>
           </details>
 
-          <details>
+          <details id="rm-refunds">
             <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
               {t(lang, 'account.sectionRefunds')}
             </summary>
@@ -2373,15 +2522,24 @@ export default function AccountPage() {
       />
 
       <RefundModal
+        onRetry={showRefundOptions}
         open={refundModalOpen}
         onClose={() => !refundBusy && setRefundModalOpen(false)}
-        loading={refundBusy}
+        loading={refundBusy || checkingNow}
         error={refundError}
         onConfirm={requestRefund}
         lang={lang}
-        disabled={!refundPreview}
+        disabled={
+          !refundPreview?.charge_id ||
+          !refundPreview?.currency ||
+          !(Number(refundPreview.refund_cents) > 0) ||
+          !!refundPreview.verification_unavailable
+        }
         amountText={refundPreview ? refundPreview.refund_formatted : null}
-        preview={refundPreview}
+        preview={
+          refundPreview ? { ...refundPreview, rmPrior: currentRefundTotal(refundPreview) } : null
+        }
+        previousRefunds={{ count: refunds.length, totalCents: previousRefundTotal }}
       />
 
       <ResumeViewer

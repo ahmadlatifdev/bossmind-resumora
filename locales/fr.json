@@ -874,6 +874,7 @@
   "refund.preview.milestones": "étapes",
   "refund.preview.previousRefunds": "Remboursements antérieurs",
   "refund.preview.refundCount": "{n} traité(s)",
+  "refund.preview.refundSummary": "{n} traité(s) · {amount} remboursé au total",
   "refund.preview.eligible": "Remboursement admissible",
   "refund.preview.destination": "Destination du remboursement",
   "refund.preview.originalMethod": "Mode de paiement d’origine",

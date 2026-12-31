@@ -1021,6 +1021,7 @@
   "refund.preview.milestones": "milestones",
   "refund.preview.previousRefunds": "Previous refunds",
   "refund.preview.refundCount": "{n} processed",
+  "refund.preview.refundSummary": "{n} processed · {amount} total refunded",
   "refund.preview.eligible": "Eligible refund",
   "refund.preview.destination": "Refund destination",
   "refund.preview.originalMethod": "Original payment method",

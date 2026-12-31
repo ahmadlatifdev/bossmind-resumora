@@ -874,6 +874,7 @@
   "refund.preview.milestones": "etapas",
   "refund.preview.previousRefunds": "Reembolsos anteriores",
   "refund.preview.refundCount": "{n} procesado(s)",
+  "refund.preview.refundSummary": "{n} procesado(s) · {amount} reembolsado en total",
   "refund.preview.eligible": "Reembolso elegible",
   "refund.preview.destination": "Destino del reembolso",
   "refund.preview.originalMethod": "Método de pago original",

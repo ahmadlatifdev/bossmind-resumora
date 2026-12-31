@@ -1,5 +1,24 @@
 /**
- * Refund button state engine — pure, unit-testable.
+ * Select the receipt that belongs to the verified current purchase.
+ * 1. The server-preview `chargeId` is authoritative (exact match).
+ * 2. Otherwise prefer the most recent succeeded (non-refunded) charge receipt.
+ * 3. Never fall back to a refunded/partial historical charge receipt.
+ */
+export function selectCurrentReceipt(payments, verifiedChargeId = null) {
+  const list = Array.isArray(payments) ? payments.filter((p) => p && p.receipt_url) : [];
+  if (verifiedChargeId) {
+    const exact = list.find((p) => p.id === verifiedChargeId);
+    if (exact) return exact;
+  }
+  const succeeded = list.filter((p) => String(p.status || '') === 'succeeded');
+  if (!succeeded.length) return null;
+  return succeeded
+    .slice()
+    .sort((a, b) => new Date(b.created || 0).getTime() - new Date(a.created || 0).getTime())[0];
+}
+
+/**
+ * Refund button state engine - pure, unit-testable.
  * Determines the customer-visible refund control from verified server inputs.
  * NEVER fabricates amounts or exposes raw errors.
  */

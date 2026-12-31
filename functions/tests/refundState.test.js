@@ -65,3 +65,35 @@ test('refund state engine: all customer conditions map to the correct control', 
     'ineligible'
   );
 });
+
+test('receipt selection matches the verified current purchase, not historical refunds', async () => {
+  const { selectCurrentReceipt } = await import('../../src/lib/refundState.mjs');
+  const payments = [
+    {
+      id: 'ch_basic_old',
+      status: 'refunded',
+      created: '2026-11-08T00:00:00.000Z',
+      receipt_url: 'https://receipt/basic',
+    },
+    {
+      id: 'ch_pro_current',
+      status: 'succeeded',
+      created: '2026-12-27T18:14:21.000Z',
+      receipt_url: 'https://receipt/pro',
+    },
+  ];
+  assert.equal(selectCurrentReceipt(payments, 'ch_pro_current').receipt_url, 'https://receipt/pro');
+  assert.equal(selectCurrentReceipt(payments, null), null);
+  assert.equal(selectCurrentReceipt(payments, 'ch_missing'), null);
+  assert.equal(
+    selectCurrentReceipt([{ id: 'ch_current', status: 'succeeded' }, ...payments], 'ch_current'),
+    null
+  );
+  // A refunded-only history never yields a receipt for the current purchase.
+  assert.equal(
+    selectCurrentReceipt([payments[0]], 'ch_pro_current'),
+    null,
+    'historical refunded charge is not presented as current-purchase receipt'
+  );
+  assert.equal(selectCurrentReceipt([], null), null);
+});
