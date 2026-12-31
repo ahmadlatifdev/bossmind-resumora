@@ -18,6 +18,8 @@ const {
   cancelSubscriptionWithRefund,
   remainingRefundableCents,
 } = require('./lib/refundEngine');
+const { buildVerifiedPurchase, resolveSessionOwner } = require('./lib/checkoutVerification');
+const { APPROVED_PLANS, canonicalizePlanId } = require('./lib/checkoutPricing');
 const { buildRefundPreviewV2 } = require('./lib/refundEngineV2');
 const { computeRevenueAnalytics, predictChurnRisk } = require('./lib/analyticsEngine');
 const { stripeApiSecrets, getStripeClient } = require('./lib/stripeSecrets');
@@ -112,14 +114,24 @@ async function resolveRefundablePurchase(stripe, userData) {
     if (charge) paymentIntentId = String(charge.payment_intent || '');
   }
 
-  if (!charge || !paymentIntentId) return null;
+  if (
+    !charge ||
+    !charge.id ||
+    charge.refunded ||
+    charge.disputed ||
+    !charge.currency ||
+    !paymentIntentId ||
+    !charge.payment_intent
+  )
+    return null;
   const remaining = remainingRefundableCents(charge);
-  if (remaining <= 0) return null;
+  if (!Number.isSafeInteger(remaining) || remaining <= 0) return null;
   return {
     paymentIntentId,
     chargeId: String(charge.id),
     currency: String(charge.currency || 'usd').toLowerCase(),
     remainingCents: remaining,
+    previouslyRefundedCents: Number(charge.amount_refunded || 0),
     chargedAt: charge.created ? new Date(Number(charge.created) * 1000).toISOString() : null,
   };
 }
@@ -265,6 +277,137 @@ async function buildPaymentHistory(stripe, db, uid) {
     }));
 }
 
+// A profile can be edited by its owner. Neither its payment IDs nor an email
+// match prove who owns a charge. Recheck Stripe on preview AND confirmation.
+async function resolveRefundablePurchaseForAccount(stripe, db, uid, userData) {
+  if (userData.paymentStatus !== 'paid' && userData.paid !== true) return null;
+  const ref = await db.collection('stripe_current_checkouts').doc(uid).get();
+  let session;
+  if (ref.exists) {
+    const sessionId = ref.data()?.sessionId;
+    if (!sessionId) return null;
+    session = await stripe.checkout.sessions.retrieve(sessionId);
+    if (session?.id !== sessionId) return null;
+  } else {
+    // Older one-time checkouts can have neither a Customer nor a stored intent.
+    // Stripe lists newest first. Select by UID before checking the balance so a
+    // refunded or mismatched current purchase cannot expose an older payment.
+    const matchesAccount = (item) =>
+      resolveSessionOwner(item) === uid &&
+      (item.metadata?.projectId || 'resumora') === 'resumora' &&
+      item.payment_status === 'paid';
+    const recent = await stripe.checkout.sessions.list({ status: 'complete', limit: 100 });
+    session = recent.data.find(matchesAccount);
+    // A profile reference may narrow a search beyond the recent window.
+    // It must never substitute for Stripe's checkout owner and current plan.
+    if (!session && recent.has_more) {
+      const intent = userData.lastPaymentIntentId || userData.payment_intent_id;
+      const customer = userData.stripeCustomerId;
+      const filter =
+        typeof customer === 'string' && /^cus_[A-Za-z0-9]+$/.test(customer)
+          ? { customer }
+          : typeof intent === 'string' && /^pi_[A-Za-z0-9]+$/.test(intent)
+            ? { payment_intent: intent }
+            : null;
+      if (filter) {
+        const older = await stripe.checkout.sessions.list({
+          status: 'complete',
+          limit: 100,
+          ...filter,
+        });
+        session = older.data.find(matchesAccount);
+      }
+    }
+  }
+
+  const verified = buildVerifiedPurchase(session, { uid });
+  if (
+    !verified.verified ||
+    verified.mode !== 'payment' ||
+    verified.paymentStatus !== 'paid' ||
+    session.status !== 'complete' ||
+    (session.metadata?.projectId || 'resumora') !== 'resumora' ||
+    (session.metadata?.firebaseUid && session.metadata.firebaseUid !== uid) ||
+    !Object.hasOwn(APPROVED_PLANS, verified.planId) ||
+    verified.planId !== canonicalizePlanId(userData.planId) ||
+    verified.currency !== 'USD' ||
+    typeof session.payment_intent !== 'string' ||
+    !session.payment_intent
+  )
+    return null;
+
+  // Never list unrelated customer charges when this specific intent fails.
+  const purchase = await resolveRefundablePurchase(stripe, {
+    lastPaymentIntentId: session.payment_intent,
+  });
+  if (
+    !purchase ||
+    purchase.paymentIntentId !== session.payment_intent ||
+    purchase.currency !== verified.currency.toLowerCase() ||
+    purchase.remainingCents > verified.amountCents
+  )
+    return null;
+
+  return { ...purchase, planId: verified.planId, customerId: session.customer || '' };
+}
+
+function refundPreviewHandler(buildPreview) {
+  return async (req, res) => {
+    cors(res, req);
+    res.set('Cache-Control', 'private, no-store');
+    if (req.method === 'OPTIONS') return res.status(204).send('');
+    if (req.method !== 'GET' && req.method !== 'POST') {
+      return res.status(405).json({ error: 'Method not allowed' });
+    }
+    const decoded = await verifyFirebaseUser(req);
+    if (!decoded?.uid) return res.status(401).json({ error: 'Authentication required' });
+    try {
+      const uid = String(decoded.uid);
+      const stripe = getStripe();
+      if (!stripe) return res.status(503).json({ error: 'Refund verification unavailable' });
+      const db = getFirestore();
+      const snap = await db.collection('users').doc(uid).get();
+      const userData = snap.exists ? snap.data() || {} : {};
+      const purchase = isRefundAlreadyProcessed(userData)
+        ? null
+        : await resolveRefundablePurchaseForAccount(stripe, db, uid, userData);
+      if (!purchase) {
+        return res.status(200).json({
+          ok: true,
+          verification_unavailable: true,
+          total_paid_cents: 0,
+          refund_cents: 0,
+          total_paid_formatted: null,
+          refund_formatted: null,
+          reason: 'no_verified_payment',
+        });
+      }
+      const preview = await buildPreview({
+        customerId: purchase.customerId || uid,
+        subscriptionId: '',
+        planId: purchase.planId,
+        totalPaidCents: purchase.remainingCents,
+      });
+      return res.status(200).json({
+        ok: true,
+        customer_id: purchase.customerId,
+        subscription_id: '',
+        plan_id: purchase.planId,
+        payment_intent_id: purchase.paymentIntentId,
+        charge_id: purchase.chargeId,
+        currency: purchase.currency,
+        charged_at: purchase.chargedAt,
+        ...preview,
+        original_paid_cents: purchase.remainingCents + purchase.previouslyRefundedCents,
+        previously_refunded_cents: purchase.previouslyRefundedCents,
+      });
+    } catch (err) {
+      console.error('[refund-preview] verification failed', err?.type || err?.name);
+      return res.status(503).json({ error: 'Refund verification unavailable' });
+    }
+  };
+}
+
 function registerBillingEndpoints(exports) {
   ensurePlansSeeded().catch(() => {});
 
@@ -276,79 +419,7 @@ function registerBillingEndpoints(exports) {
       memory: '256MiB',
       secrets: stripeApiSecrets,
     },
-    async (req, res) => {
-      cors(res, req);
-      if (req.method === 'OPTIONS') return res.status(204).send('');
-      if (req.method !== 'GET' && req.method !== 'POST') {
-        return res.status(405).json({ error: 'Method not allowed' });
-      }
-
-      try {
-        const body = req.method === 'GET' ? req.query : parseBody(req);
-        const ctx = await resolveCustomerContext(req, body);
-        if (!ctx.decoded && process.env.ALLOW_UNAUTH_BILLING !== 'true') {
-          return res.status(401).json({ error: 'Authentication required' });
-        }
-        if (!ctx.subscriptionId && !ctx.customerId) {
-          return res.status(400).json({ error: 'No customer or subscription found' });
-        }
-        if (!ctx.stripe) {
-          return res.status(500).json({ error: 'STRIPE_SECRET_KEY not configured' });
-        }
-
-        // Bind the preview to the SAME single verified purchase that the
-        // processing endpoint uses (never aggregate multiple payments).
-        // The purchase source is the authenticated user's own Firestore record.
-        let purchase = null;
-        let userData = {};
-        if (ctx.userId) {
-          const userSnap = await getFirestore().collection('users').doc(String(ctx.userId)).get();
-          userData = userSnap.exists ? userSnap.data() || {} : {};
-          purchase = await resolveRefundablePurchase(ctx.stripe, userData);
-        } else {
-          purchase = await resolveRefundablePurchase(ctx.stripe, {
-            stripeCustomerId: ctx.customerId,
-          });
-        }
-        if (!purchase) {
-          return res.status(200).json({
-            ok: true,
-            verification_unavailable: true,
-            total_paid_cents: 0,
-            refund_cents: 0,
-            total_paid_formatted: null,
-            refund_formatted: null,
-            reason: 'no_verified_payment',
-          });
-        }
-
-        // ONE authoritative calculation, identical inputs to processClientRefund:
-        // the user record's planId + stripeCustomerId (never the client body).
-        const planId = String(userData.planId || ctx.planId || 'basic').trim();
-        const customerId = String(userData.stripeCustomerId || ctx.customerId || '').trim();
-
-        const preview = await buildRefundPreview({
-          customerId,
-          subscriptionId: '',
-          planId,
-          totalPaidCents: purchase.remainingCents,
-        });
-
-        return res.status(200).json({
-          ok: true,
-          customer_id: customerId,
-          subscription_id: '',
-          plan_id: planId,
-          payment_intent_id: purchase.paymentIntentId,
-          charge_id: purchase.chargeId,
-          currency: purchase.currency,
-          charged_at: purchase.chargedAt,
-          ...preview,
-        });
-      } catch (err) {
-        return res.status(500).json({ error: err.message || 'Refund preview failed' });
-      }
-    }
+    refundPreviewHandler(buildRefundPreview)
   );
 
   exports.cancelSubscription = onRequest(
@@ -540,21 +611,20 @@ function registerBillingEndpoints(exports) {
 
       try {
         const decoded = await verifyFirebaseUser(req);
-        if (!decoded) return res.status(401).json({ error: 'Authentication required' });
+        if (!decoded?.uid) return res.status(401).json({ error: 'Authentication required' });
         const uid = String(decoded.uid);
 
         const stripe = getStripe();
         if (!stripe) return res.status(500).json({ error: 'STRIPE_SECRET_KEY not configured' });
 
         // SECURITY: never trust a payment id from the client. Resolve the
-        // SAME single verified purchase used by the preview endpoint, from the
-        // authenticated user's own Firestore document only.
+        // SAME single verified purchase used by the preview endpoint, from Stripe
+        // using only the authenticated account's checkout.
         const db = getFirestore();
         const userSnap = await db.collection('users').doc(uid).get();
         const userData = userSnap.exists ? userSnap.data() || {} : {};
 
-        const stripeCustomerId = String(userData.stripeCustomerId || '').trim();
-        const purchase = await resolveRefundablePurchase(stripe, userData);
+        const purchase = await resolveRefundablePurchaseForAccount(stripe, db, uid, userData);
         if (!purchase) {
           return res.status(400).json({ error: 'No eligible payment found to refund' });
         }
@@ -571,8 +641,8 @@ function registerBillingEndpoints(exports) {
 
         // ONE authoritative refund calculation — the approved service-delivery
         // policy, identical to the preview endpoint, on the SAME purchase.
-        const planId = String(userData.planId || '').trim();
-        const progress = await getServiceProgress(stripeCustomerId, '', planId);
+        const stripeCustomerId = purchase.customerId;
+        const progress = await getServiceProgress(stripeCustomerId || uid, '', purchase.planId);
         const calc = calculateRefundAmount(progress, remainingCents);
         const refundAmount = Math.max(0, Math.floor(Number(calc.refundCents) || 0));
         if (refundAmount <= 0) {
@@ -678,65 +748,7 @@ function registerBillingEndpoints(exports) {
       memory: '256MiB',
       secrets: stripeApiSecrets,
     },
-    async (req, res) => {
-      cors(res, req);
-      if (req.method === 'OPTIONS') return res.status(204).send('');
-      if (req.method !== 'GET' && req.method !== 'POST') {
-        return res.status(405).json({ error: 'Method not allowed' });
-      }
-      try {
-        const body = req.method === 'GET' ? req.query : parseBody(req);
-        const ctx = await resolveCustomerContext(req, body);
-        if (!ctx.decoded && process.env.ALLOW_UNAUTH_BILLING !== 'true') {
-          return res.status(401).json({ error: 'Authentication required' });
-        }
-        // Same single-purchase binding as V1 — never aggregate payments.
-        let purchase = null;
-        let userData = {};
-        if (ctx.userId) {
-          const userSnap = await getFirestore().collection('users').doc(String(ctx.userId)).get();
-          userData = userSnap.exists ? userSnap.data() || {} : {};
-          purchase = await resolveRefundablePurchase(ctx.stripe, userData);
-        } else {
-          purchase = await resolveRefundablePurchase(ctx.stripe, {
-            stripeCustomerId: ctx.customerId,
-          });
-        }
-        if (!purchase) {
-          // No verified payment records: never fall back to advertised prices.
-          return res.status(200).json({
-            ok: true,
-            verification_unavailable: true,
-            total_paid_cents: 0,
-            refund_cents: 0,
-            total_paid_formatted: null,
-            refund_formatted: null,
-            reason: 'no_verified_payment',
-          });
-        }
-        // ONE authoritative calculation, identical inputs to processClientRefund.
-        const planId = String(userData.planId || ctx.planId || 'basic').trim();
-        const customerId = String(userData.stripeCustomerId || ctx.customerId || '').trim();
-        const preview = await buildRefundPreviewV2({
-          customerId,
-          subscriptionId: '',
-          planId,
-          totalPaidCents: purchase.remainingCents,
-        });
-        return res.status(200).json({
-          ok: true,
-          customer_id: customerId,
-          plan_id: planId,
-          payment_intent_id: purchase.paymentIntentId,
-          charge_id: purchase.chargeId,
-          currency: purchase.currency,
-          charged_at: purchase.chargedAt,
-          ...preview,
-        });
-      } catch (err) {
-        return res.status(500).json({ error: err.message || 'Preview v2 failed' });
-      }
-    }
+    refundPreviewHandler(buildRefundPreviewV2)
   );
 
   exports.getRevenueAnalytics = onRequest(

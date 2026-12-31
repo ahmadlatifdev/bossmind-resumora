@@ -374,6 +374,13 @@ async function handleCheckoutSessionCompleted(event, stripe) {
       // Normalize on write + guard downgrades (keep the higher existing plan).
       if (!downgrade) {
         grant.planId = newPlanId || null;
+        // Guest checkouts may have no Stripe Customer. Store the session
+        // pointer server-side in the same transaction as the entitlement.
+        if ((session.metadata?.projectId || 'resumora') === 'resumora') {
+          tx.set(db.collection('stripe_current_checkouts').doc(String(uid)), {
+            sessionId: session.id,
+          });
+        }
       }
       tx.set(userRef, grant, { merge: true });
       return downgrade ? 'checkout_fulfilled_downgrade_guarded' : 'checkout_fulfilled';

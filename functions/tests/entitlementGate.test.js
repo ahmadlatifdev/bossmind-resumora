@@ -123,8 +123,8 @@ test('payment history endpoint is server-resolved with receipts (static guard)',
   assert.ok(src.includes('masked_reference'), 'masked transaction references returned');
   assert.ok(src.includes('receipt_url'), 'receipts returned');
   assert.ok(
-    src.includes("const planId = String(userData.planId || ctx.planId || 'basic').trim()"),
-    'refund preview resolves planId from the user record (parity with processing)'
+    src.includes('verified.planId !== canonicalizePlanId(userData.planId)'),
+    'the verified checkout plan must match the authenticated account plan'
   );
 });
 
@@ -326,7 +326,9 @@ test('refund submissions require an approved expected amount (static guard)', ()
   const v2End = src.indexOf('exports.getRevenueAnalytics =');
   const v2Block = src.slice(v2Start, v2End);
   assert.ok(
-    v2Block.includes('resolveRefundablePurchase'),
+    v2Block.includes('refundPreviewHandler(buildRefundPreviewV2)') &&
+      src.includes('refundPreviewHandler(buildRefundPreview)') &&
+      src.includes('await resolveRefundablePurchaseForAccount(stripe, db, uid, userData)'),
     'V2 uses the single-purchase resolver (no aggregation)'
   );
   assert.ok(
@@ -348,9 +350,11 @@ test('both refund submit paths require a verified preview (client static guard)'
   );
   assert.ok(src.includes('openRefundModal'), 'refund modal fetches the verified preview first');
   assert.ok(
-    src.replace(/\s/g, '').includes(
-      'disabled={!refundPreview?.charge_id||!refundPreview?.currency||!(Number(refundPreview.refund_cents)>0)||!!refundPreview.verification_unavailable}'
-    ),
+    src
+      .replace(/\s/g, '')
+      .includes(
+        'disabled={!refundPreview?.charge_id||!refundPreview?.currency||!(Number(refundPreview.refund_cents)>0)||!!refundPreview.verification_unavailable}'
+      ),
     'confirm disabled without a verified preview'
   );
   // Cancellation path must send the SAME identifiers as the refund modal.

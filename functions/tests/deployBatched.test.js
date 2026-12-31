@@ -10,6 +10,20 @@ async function load() {
   return import('../../scripts/deploy-functions-batched.mjs');
 }
 
+test('queued deploy prioritizes requested fixes despite older rollout timestamps', async () => {
+  const { prioritizeDeployments } = await load();
+  const skipped = new Set(['a', 'b', 'c']);
+  const targets = ['a', 'b', 'c', 'd', 'e'];
+  const done = new Set(['c']);
+  assert.deepEqual(prioritizeDeployments(targets, '', done, skipped), ['d', 'e']);
+  assert.deepEqual(prioritizeDeployments(targets, 'e, b, unknown, c, b', done, skipped), [
+    'e',
+    'b',
+    'd',
+  ]);
+  assert.deepEqual([...skipped], ['a']);
+});
+
 test('chunk splits into bounded batches and keeps order', async () => {
   const { chunk } = await load();
   assert.deepEqual(chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);

@@ -70,6 +70,9 @@
 }
 
 .cancel-modal {
+  box-sizing: border-box;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
   width: min(32rem, 100%);
   background: linear-gradient(165deg, #0a1a3a, #05080f);
   border: 1px solid rgba(212, 175, 55, 0.35);
@@ -104,6 +107,28 @@
   margin: 0;
   padding-left: 1.1rem;
   font-size: 0.95rem;
+}
+
+.refund-preview-table > div {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 0.75rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.2);
+  overflow-wrap: anywhere;
+}
+.refund-preview-table dd {
+  margin: 0;
+}
+
+@media (max-width: 440px) {
+  .refund-preview-table > div {
+    grid-template-columns: 1fr;
+    gap: 0.2rem;
+  }
+  .refund-preview-table dt {
+    color: #e8c456;
+  }
 }
 
 .cancel-modal__refund {

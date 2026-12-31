@@ -232,15 +232,15 @@ function RefundModal({
   disabled,
   amountText,
   preview,
-  previousRefunds,
+  onSupport,
 }) {
   if (!open) return null;
-  const delivered = preview ? Number(preview.delivered_count || 0) : null;
-  const milestones = preview ? Number(preview.total_milestones || 0) : null;
-  const refundCount =
-    previousRefunds && previousRefunds.count != null ? Number(previousRefunds.count) : 0;
-  const refundTotal =
-    previousRefunds && previousRefunds.totalCents != null ? Number(previousRefunds.totalCents) : 0;
+  const formatMoney = (cents: number) =>
+    new Intl.NumberFormat(lang, { style: 'currency', currency: preview.currency }).format(
+      cents / 100
+    );
+  const delivered = preview?.progress?.delivered_count ?? null;
+  const milestones = preview?.progress?.total_milestones ?? null;
   return (
     <div className="cancel-modal-backdrop" role="presentation" onClick={onClose}>
       <div
@@ -255,7 +255,11 @@ function RefundModal({
           <dl className="refund-preview-table">
             <div>
               <dt>{t(lang, 'refund.preview.payment')}</dt>
-              <dd>{preview.total_paid_formatted || '—'}</dd>
+              <dd>
+                {Number.isSafeInteger(preview.original_paid_cents)
+                  ? formatMoney(preview.original_paid_cents)
+                  : preview.total_paid_formatted || '—'}
+              </dd>
             </div>
             <div>
               <dt>{t(lang, 'refund.preview.services')}</dt>
@@ -267,7 +271,11 @@ function RefundModal({
             </div>
             <div>
               <dt>{t(lang, 'refund.preview.previousRefunds')}</dt>
-              <dd>{preview.rmPrior ?? '—'}</dd>
+              <dd>
+                {Number.isSafeInteger(preview.previously_refunded_cents)
+                  ? formatMoney(preview.previously_refunded_cents)
+                  : '—'}
+              </dd>
             </div>
             <div>
               <dt>{t(lang, 'refund.preview.eligible')}</dt>
@@ -294,7 +302,15 @@ function RefundModal({
             {t(lang, 'cancel.refundAmount')}: <strong>{amountText}</strong>
           </p>
         ) : null}
-        {error ? <p className="error-text">{error}</p> : null}
+        {loading && !preview ? <p role="status">{t(lang, 'refund.state.verifying')}</p> : null}
+        {error ? (
+          <p role="alert" className="error-text">
+            {error}
+          </p>
+        ) : null}
+        {preview && preview.refund_cents === 0 ? (
+          <p role="status">{t(lang, 'cancel.noRefund')}</p>
+        ) : null}
         <div className="cancel-modal__actions">
           {error && !preview ? (
             <button type="button" className="btn-keep" onClick={onRetry} disabled={loading}>
@@ -304,17 +320,24 @@ function RefundModal({
           <button type="button" className="btn-keep" onClick={onClose} disabled={loading}>
             {t(lang, 'cancel.keepPlan')}
           </button>
-          <button
-            type="button"
-            className="btn-confirm-cancel"
-            onClick={onConfirm}
-            disabled={loading || disabled}
-          >
-            {loading ? t(lang, 'refund.working') : t(lang, 'refund.confirm')}
-          </button>
+          {error || (preview && disabled) ? (
+            <button type="button" className="btn-keep" onClick={onSupport} disabled={loading}>
+              {t(lang, 'account.sectionSupport')}
+            </button>
+          ) : null}
+          {preview && !disabled ? (
+            <button
+              type="button"
+              className="btn-confirm-cancel"
+              onClick={onConfirm}
+              disabled={loading || disabled}
+            >
+              {loading ? t(lang, 'refund.working') : t(lang, 'refund.confirm')}
+            </button>
+          ) : null}
         </div>
         <p style={{ marginTop: 10 }}>
-          <a href="/faq" target="_blank" rel="noreferrer">
+          <a href="/refund-policy" target="_blank" rel="noreferrer">
             {t(lang, 'refund.viewPolicy')}
           </a>
         </p>
@@ -472,26 +495,6 @@ export default function AccountPage() {
     paymentStatus: payStatus,
   });
 
-  const previousRefundTotal = refunds.reduce(
-    (sum, r) => sum + (typeof r.amount === 'number' ? r.amount : 0),
-    0
-  );
-
-  function onRefundButton() {
-    if (refundControl.state === 'eligible' || refundControl.state === 'partial') {
-      openRefundModal();
-      return;
-    }
-    // Track/view/eligibility/payment-status flows land in My Account sections.
-    setWorkspace('account');
-    if (refundControl.state === 'retry') {
-      // GENUINE server re-verification request, not a local state reset.
-      setRefundEligible(null);
-      setRefundVerificationUnavailable(false);
-      void loadRefundEligibility();
-    }
-  }
-
   const labels = overviewCopy[lang === 'fr' || lang === 'es' ? lang : 'en'];
   function showDetails(section: string) {
     setWorkspace('account');
@@ -523,36 +526,8 @@ export default function AccountPage() {
       showDetails('payments');
       return;
     }
-    if (refundControl.state === 'eligible' || refundControl.state === 'partial') {
-      await onRefundButton();
-      return;
-    }
-    setCheckingNow(true);
-    try {
-      await openRefundModal();
-    } finally {
-      setCheckingNow(false);
-    }
+    await openRefundModal();
   }
-  function currentRefundTotal(p: any) {
-    if (!p?.charge_id || !p.currency || paymentsLoading || paymentsError) return null;
-    const matches = payments.filter((row) => row.id === p.charge_id);
-    if (matches.length !== 1) return null;
-    const row = matches[0];
-    const currency = String(p.currency).toUpperCase();
-    if (
-      !/^[A-Z]{3}$/.test(currency) ||
-      String(row.currency).toUpperCase() !== currency ||
-      !Number.isSafeInteger(row.amount_refunded) ||
-      row.amount_refunded < 0
-    )
-      return null;
-    const fmt = new Intl.NumberFormat(lang, { style: 'currency', currency });
-    return fmt.format(
-      row.amount_refunded / 10 ** (fmt.resolvedOptions().maximumFractionDigits ?? 2)
-    );
-  }
-
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
       setEmailVerified(nextUser ? nextUser.emailVerified : true);
@@ -1042,19 +1017,31 @@ export default function AccountPage() {
   }
 
   async function openRefundModal() {
+    if (checkingNow || refundBusy) return;
+    setCheckingNow(true);
     setRefundModalOpen(true);
     setRefundError('');
     setRefundPreview(null);
     try {
       const data = await getRefundPreview({});
-      if (data && data.verification_unavailable) {
+      if (
+        data?.verification_unavailable ||
+        !data?.charge_id ||
+        !/^[A-Z]{3}$/i.test(data.currency || '') ||
+        !Number.isSafeInteger(data.refund_cents) ||
+        data.refund_cents < 0
+      ) {
         setRefundError(t(lang, 'cancel.verificationUnavailable'));
         return;
       }
+      setRefundVerificationUnavailable(false);
+      setRefundEligible(data.refund_cents > 0);
       setRefundPreviewData(data);
       setRefundPreview(data);
     } catch {
       setRefundError(t(lang, 'cancel.verificationUnavailable'));
+    } finally {
+      setCheckingNow(false);
     }
   }
 
@@ -2444,7 +2431,7 @@ export default function AccountPage() {
             </div>
           </details>
 
-          <details>
+          <details id="rm-support">
             <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
               {t(lang, 'account.sectionSupport')}
             </summary>
@@ -2535,10 +2522,11 @@ export default function AccountPage() {
           !!refundPreview.verification_unavailable
         }
         amountText={refundPreview ? refundPreview.refund_formatted : null}
-        preview={
-          refundPreview ? { ...refundPreview, rmPrior: currentRefundTotal(refundPreview) } : null
-        }
-        previousRefunds={{ count: refunds.length, totalCents: previousRefundTotal }}
+        preview={refundPreview}
+        onSupport={() => {
+          setRefundModalOpen(false);
+          showDetails('support');
+        }}
       />
 
       <ResumeViewer

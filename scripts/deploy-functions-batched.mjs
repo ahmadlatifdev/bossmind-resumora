@@ -107,6 +107,16 @@ export function normalizeFunctions(raw) {
   return [...seen].sort();
 }
 
+// A queued production push can overlap an older rollout. A newer updateTime
+// alone then proves nothing about the revision. The optional commit trailer
+// "Deploy-First: fnA,fnB" prioritizes only already requested targets and
+// requires a same-SHA checkpoint to skip them. No other targets are dropped.
+export function prioritizeDeployments(requested, trailer, done, liveSkipped) {
+  const first = new Set(trailer.split(',').map((name) => name.trim()).filter((name) => requested.includes(name)));
+  for (const name of first) liveSkipped.delete(name);
+  return [...new Set([...first, ...requested])].filter((name) => !done.has(name) && !liveSkipped.has(name));
+}
+
 export function parseLiveFunctionTimes(jsonText) {
   const map = new Map();
   let parsed;
@@ -250,7 +260,8 @@ async function main() {
     }
   }
 
-  const remaining = requested.filter((fn) => !done.has(fn) && !liveSkipped.has(fn));
+  const trailer = git(['show', '-s', '--format=%(trailers:key=Deploy-First,valueonly)', 'HEAD']).stdout;
+  const remaining = prioritizeDeployments(requested, trailer, done, liveSkipped);
   const batches = chunk(remaining, args.batchSize);
   console.log('==============================================');
   console.log(`  Batched functions deploy -> ${PROJECT} (${CODEBASE}, ${REGION})`);
