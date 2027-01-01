@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { useLangOptional } from '../i18n/LangContext';
 import { onAuthStateChanged } from 'firebase/auth';
@@ -18,6 +19,7 @@ import {
 } from '../lib/resumeApi.js';
 import { refundButtonState, selectCurrentReceipt } from '../lib/refundState.mjs';
 import ResumeViewer from '../components/ResumeViewer';
+import ClientSidebar, { type ClientView } from '../components/ClientSidebar';
 import { getPlanById, localize, getTierLimits } from '../lib/plans.js';
 import { requestEmailVerification } from '../lib/authActions';
 import {
@@ -102,6 +104,27 @@ const overviewCopy = {
     'Recibo no disponible para esta compra.',
   ],
 };
+
+const CLIENT_VIEWS: ClientView[] = [
+  'dashboard',
+  'resume',
+  'job',
+  'career',
+  'account',
+  'billing',
+  'support',
+];
+
+function normalizeView(raw: string | null | undefined): ClientView {
+  const value = String(raw || '');
+  return (CLIENT_VIEWS as string[]).includes(value) ? (value as ClientView) : 'dashboard';
+}
+
+function workspaceForView(view: ClientView): string {
+  if (view === 'dashboard') return '';
+  if (view === 'billing' || view === 'support') return 'account';
+  return view;
+}
 
 /** Professional inline vector icons (no external icon dependency). */
 const ICON_PROPS = {
@@ -426,7 +449,19 @@ export default function AccountPage() {
   const [recoverSelected, setRecoverSelected] = useState<any>(null);
   const [recoverOwnershipConfirmed, setRecoverOwnershipConfirmed] = useState(false);
   const [checkingNow, setCheckingNow] = useState(false);
-  const [workspace, setWorkspace] = useState<string>('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const viewParam = searchParams.get('view') || '';
+  const activeView = normalizeView(viewParam);
+  const [workspace, setWorkspace] = useState<string>(() => workspaceForView(activeView));
+  const [pendingSection, setPendingSection] = useState<string>('');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('resumora_sidebar_collapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [careerTab, setCareerTab] = useState<string>('interview');
   const [draftLoadStatus, setDraftLoadStatus] = useState<string>('');
   const [coverText, setCoverText] = useState('');
@@ -442,6 +477,71 @@ export default function AccountPage() {
 
   const tierLimits = getTierLimits(planId);
   const hasLuxuryPdfs = subscriptionActive && tierLimits.hasLuxuryPdfs;
+
+  const rawDisplayName =
+    String(user?.displayName || '').trim() ||
+    String(user?.email || '').split('@')[0] ||
+    t(lang, 'account.guestName');
+  const firstName =
+    rawDisplayName.split(/[\s._-]+/).filter(Boolean)[0] || t(lang, 'account.guestName');
+
+  // Keep the active workspace in sync with ?view=... so sidebar links,
+  // workspace cards and browser back/forward stay connected.
+  useEffect(() => {
+    const view = normalizeView(viewParam);
+    setWorkspace(workspaceForView(view));
+    if (view === 'billing') setPendingSection('payments');
+    if (view === 'support') setPendingSection('support');
+  }, [viewParam]);
+
+  // Open + scroll to a specific My Account section after its workspace renders.
+  useEffect(() => {
+    if (!pendingSection || workspace !== 'account') return undefined;
+    let raf1 = 0;
+    let raf2 = 0;
+    raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        const item = document.getElementById('rm-' + pendingSection) as HTMLDetailsElement | null;
+        if (!item) return;
+        item.open = true;
+        item.querySelector('summary')?.focus({ preventScroll: true });
+        item.scrollIntoView({ block: 'center' });
+        setPendingSection('');
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+    };
+  }, [pendingSection, workspace]);
+
+  // Drawer: lock page scroll, close on Escape/desktop resize.
+  useEffect(() => {
+    if (!drawerOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDrawerOpen(false);
+    };
+    const onResize = () => {
+      if (window.innerWidth > 1024) setDrawerOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('resize', onResize);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [drawerOpen]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('resumora_sidebar_collapsed', sidebarCollapsed ? '1' : '0');
+    } catch {
+      /* storage unavailable */
+    }
+  }, [sidebarCollapsed]);
 
   const loadRefunds = useCallback(async () => {
     try {
@@ -495,16 +595,54 @@ export default function AccountPage() {
     paymentStatus: payStatus,
   });
 
+  function goToView(view: ClientView) {
+    const next = normalizeView(view);
+    setWorkspace(workspaceForView(next));
+    const params = new URLSearchParams(window.location.search);
+    if (next === 'dashboard') params.delete('view');
+    else params.set('view', next);
+    setSearchParams(params, { replace: false });
+  }
+
+  function handleSidebarNavigate(view: ClientView) {
+    const next = normalizeView(view);
+    setDrawerOpen(false);
+    goToView(next);
+    if (next === 'billing') {
+      setPendingSection('payments');
+      return;
+    }
+    if (next === 'support') {
+      setPendingSection('support');
+      return;
+    }
+    setPendingSection('');
+    if (next === 'dashboard') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    } else {
+      window.requestAnimationFrame(() => {
+        document.getElementById('rm-content')?.scrollIntoView({ block: 'start' });
+      });
+    }
+  }
+
+  function handleCardSelect(key: ClientView) {
+    const next: ClientView = activeView === key ? 'dashboard' : key;
+    goToView(next);
+    setPendingSection('');
+    if (next === 'dashboard') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    } else {
+      window.requestAnimationFrame(() => {
+        document.getElementById('rm-content')?.scrollIntoView({ block: 'start' });
+      });
+    }
+  }
+
   const labels = overviewCopy[lang === 'fr' || lang === 'es' ? lang : 'en'];
   function showDetails(section: string) {
-    setWorkspace('account');
-    requestAnimationFrame(() => {
-      const item = document.getElementById('rm-' + section) as HTMLDetailsElement | null;
-      if (!item) return;
-      item.open = true;
-      item.querySelector('summary')?.focus({ preventScroll: true });
-      item.scrollIntoView({ block: 'center' });
-    });
+    goToView('account');
+    setPendingSection(section);
   }
   function showCurrentReceipt() {
     const id = refundPreviewData?.charge_id;
@@ -1508,6 +1646,19 @@ export default function AccountPage() {
 
   return (
     <div className="account-page rm-page">
+      <div className="rm-dashboard">
+        <div className={`rm-layout${sidebarCollapsed ? ' is-collapsed' : ''}`}>
+          <ClientSidebar
+            lang={lang}
+            activeView={activeView}
+            collapsed={sidebarCollapsed}
+            onToggleCollapse={() => setSidebarCollapsed((value) => !value)}
+            open={drawerOpen}
+            onOpen={() => setDrawerOpen(true)}
+            onClose={() => setDrawerOpen(false)}
+            onNavigate={handleSidebarNavigate}
+          />
+          <div className="rm-main">
       {journey.state === 'READY_TO_UPLOAD' ? (
         <section className="account-card journey-empty">
           <h2>Build your resume</h2>
@@ -1573,13 +1724,7 @@ export default function AccountPage() {
       <section className="rm" aria-labelledby="rm-title">
         <div className="rm-kicker">{labels[0]}</div>
         <h1 id="rm-title">
-          {labels[1]}
-          <em>
-            ,{' '}
-            {user.displayName ||
-              String(user.email || '').split('@')[0] ||
-              t(lang, 'account.guestName')}
-          </em>
+          {labels[1]}, <em>{firstName}</em>
         </h1>
         <div className="rm-info">
           <div className="rm-data">
@@ -1657,15 +1802,9 @@ export default function AccountPage() {
             <button
               key={item.key}
               type="button"
-              aria-pressed={workspace === item.key}
-              onClick={() => {
-                const next = workspace === item.key ? '' : item.key;
-                setWorkspace(next);
-                if (next)
-                  requestAnimationFrame(() =>
-                    document.getElementById('rm-content')?.scrollIntoView({ block: 'start' })
-                  );
-              }}
+              data-card={item.key}
+              aria-pressed={activeView === item.key}
+              onClick={() => handleCardSelect(item.key as ClientView)}
             >
               <svg
                 aria-hidden="true"
@@ -2781,6 +2920,9 @@ export default function AccountPage() {
           </button>
         </div>
       ) : null}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
