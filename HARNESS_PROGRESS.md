@@ -2,6 +2,15 @@
 
 Newest entries at the top. AI reads only the last 5 on session start.
 
+## 2027-01-01 - Client dashboard fix: footer removal, overview-only widgets, Career Coach validation
+
+- Signed-in client dashboard (`/account`, `/fr/account`, `/es/account`) no longer renders the public `SiteFooter` (path guard in `Layout.tsx`); public pages keep their footer.
+- Dashboard overview (heading + status strip + 2x2 widget grid) now renders only on the overview; `?view=resume|job|career|account|billing` show only their dedicated module — no more stacked Career Coach summary widget + full panel, and no duplicated lower panels.
+- Removed the redundant `Billing & Receipts` button from the Account & Billing widget (sidebar is the single canonical entry).
+- Career Coach: target-role validation before POST (localized EN/FR/ES inline prompt + focus + `aria-invalid`) replaces the leaked `Job analysis failed. Please try again.`; loading/success/error reactive states; activity persisted to `localStorage` and reflected in the widget progress without reload; target role pre-fills from saved activity/job analysis.
+- Verification: `npm run build` pass; emulator Playwright `tests/e2e-dashboard.spec.ts` 1 passed; live `/account`, `/fr/account`, `/es/account` HTTP 200; bundle `main-BkSDDQqP.js` contains the new validation/error strings.
+- Deployed via commit `fbf84cb` (Deploy to Production run `53163126181` success, 1h12m38s). No Stripe/webhooks/legal/AdSense/rules/secret changes.
+
 ## 2026-12-06 - "Tailor Your Résumé" Reel Published (EN) + Player Live + Search Workflow
 
 - Published the English "Tailor Your Résumé" Reel ONCE to Resumora Page 1029999840194518 (trilingual caption → https://resumora.net/reel/tailor-resume). Reel ID 1098157976587427 → https://www.facebook.com/reel/1098157976587427. Verified public (privacy EVERYONE, status ready, 51.7s) + audio present.
