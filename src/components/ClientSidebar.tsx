@@ -286,6 +286,11 @@ export default function ClientSidebar({
                 aria-current={isActive ? 'page' : undefined}
                 title={collapsed ? label : undefined}
                 onClick={() => {
+                  if (key === 'support') {
+                    window.dispatchEvent(new Event('resumora:open-support'));
+                    onClose();
+                    return;
+                  }
                   onNavigate(key);
                   onClose();
                 }}

@@ -128,10 +128,10 @@ test.describe('Resumora live client dashboard (isolated emulator account)', () =
     // Signed-in dashboard must not render the public footer.
     await expect(page.locator('.site-footer')).toHaveCount(0);
 
-    // Simplified authenticated header: brand + language switcher + plan pill + profile menu only.
+    // Simplified authenticated header: brand + language switcher + profile menu only (no plan pill).
     const header = page.locator('.site-header');
     await expect(header).toHaveClass(/site-header--auth/);
-    await expect(header.locator('.site-plan-pill')).toBeVisible();
+    await expect(header.locator('.site-plan-pill')).toHaveCount(0);
     await expect(header.locator('.lang-btn')).toHaveCount(3);
     await expect(header.locator('nav')).toHaveCount(0);
     await expect(header.locator('.header-actions')).toHaveCount(0);
@@ -160,18 +160,20 @@ test.describe('Resumora live client dashboard (isolated emulator account)', () =
       await expect(page.locator('.rm-widget', { hasText: title })).toBeVisible();
     }
     await expect(page.locator('.rm-widget__skeleton')).toHaveCount(0, { timeout: 20000 });
-    await expect(page.locator('[data-widget="resume"] .rm-widget__action')).toBeVisible();
-    await expect(page.locator('[data-widget="job"] .rm-widget__action')).toBeVisible();
-    await expect(page.locator('[data-widget="career"] .rm-widget__action')).toBeVisible();
-    // Billing & Receipts is owned solely by the sidebar (no duplicate widget button).
-    await expect(page.locator('[data-widget="account"] .rm-widget__action')).toHaveCount(0);
+    // Widgets are status-only: no inner CTA duplicating the sidebar, and the
+    // Account & Billing widget no longer repeats plan/payment status.
+    await expect(page.locator('.rm-widget__action')).toHaveCount(0);
+    await expect(page.locator('[data-widget="account"] .rm-widget__metrics')).toHaveCount(0);
+    await expect(page.locator('[data-widget="account"]')).toContainText(
+      'Manage billing and receipts.'
+    );
     await expect(
       page.locator('.rm-main').getByRole('button', { name: 'Billing & Receipts' })
     ).toHaveCount(0);
     await page.screenshot({ path: 'tests/artifacts/dashboard-en.png', fullPage: true });
 
-    // Widget action -> ?view=resume: dedicated module, no stacked overview widgets.
-    await page.locator('[data-widget="resume"] .rm-widget__action').click();
+    // Sidebar -> ?view=resume: dedicated module, no stacked overview widgets.
+    await page.locator('.rm-sidebar__item[data-view="resume"]').click();
     await expect(page).toHaveURL(/view=resume/);
     await expect(page.locator('.rm-sidebar__item[data-view="resume"]')).toHaveAttribute(
       'aria-current',
@@ -190,8 +192,8 @@ test.describe('Resumora live client dashboard (isolated emulator account)', () =
     await expect(page.locator('.rm-widgets')).toBeVisible();
     await expect(page.locator('.rm-status__item')).toHaveCount(4);
 
-    // Job widget -> dedicated workspace without widget/status stacking.
-    await page.locator('[data-widget="job"] .rm-widget__action').click();
+    // Sidebar -> dedicated workspace without widget/status stacking.
+    await page.locator('.rm-sidebar__item[data-view="job"]').click();
     await expect(page).toHaveURL(/view=job/);
     await expect(page.locator('.rm-sidebar__item[data-view="job"]')).toHaveAttribute(
       'aria-current',
@@ -299,10 +301,10 @@ test.describe('Resumora live client dashboard (isolated emulator account)', () =
     await expect(page.locator('.account-card h2')).toContainText('My Account');
     await expect(page.locator('#rm-payments')).toHaveAttribute('open', '');
 
-    // One floating Support/Help trigger; old harness bubble is gone.
+    // Support is a single canonical sidebar entry that opens the unified dialog; no floating FAB.
     await expect(page.locator('.client-harness-root')).toHaveCount(0);
-    await expect(page.locator('.client-chat__fab')).toHaveCount(1);
-    await page.locator('.client-chat__fab').click();
+    await expect(page.locator('.client-chat__fab')).toHaveCount(0);
+    await page.locator('.rm-sidebar__item[data-view="support"]').click();
     await expect(page.locator('#client-support-panel')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator('#client-support-panel')).toHaveCount(0);

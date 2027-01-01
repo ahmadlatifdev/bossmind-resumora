@@ -87,6 +87,11 @@ export default function ClientChat() {
   const langPrefix = langKey === 'en' ? '' : `/${langKey}`;
   const isAdminPath =
     typeof window !== 'undefined' && String(window.location.pathname || '').startsWith('/admin');
+  const isClientDashboard =
+    typeof window !== 'undefined' &&
+    /^\/(?:(?:fr|es)\/)?account\/?$/i.test(
+      String(window.location.pathname || '/').split(/[?#]/)[0] || '/'
+    );
 
   const userEmail = user?.email || 'guest';
 
@@ -133,6 +138,13 @@ export default function ClientChat() {
       setShowEmailCallback(false);
     }
   }, [user]);
+
+  // Sidebar Support opens this unified panel without a floating trigger.
+  useEffect(() => {
+    const onOpenSupport = () => setOpen(true);
+    window.addEventListener('resumora:open-support', onOpenSupport);
+    return () => window.removeEventListener('resumora:open-support', onOpenSupport);
+  }, []);
 
   if (loading || isAdminPath) return null;
 
@@ -364,22 +376,24 @@ export default function ClientChat() {
         </section>
       ) : null}
 
-      <button
-        type="button"
-        className="client-chat__fab"
-        onClick={() => (open ? closePanel() : setOpen(true))}
-        aria-label={open ? C.triggerAriaClose : C.triggerAria}
-        aria-expanded={open}
-        aria-controls="client-support-panel"
-        title={C.triggerAria}
-        ref={triggerRef}
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M4 5.5h16v10.5H9l-5 4V5.5z" />
-          <path d="M8 10h8M8 13h5" />
-        </svg>
-        <span className="client-chat__fab-label">{C.trigger}</span>
-      </button>
+      {isClientDashboard ? null : (
+        <button
+          type="button"
+          className="client-chat__fab"
+          onClick={() => (open ? closePanel() : setOpen(true))}
+          aria-label={open ? C.triggerAriaClose : C.triggerAria}
+          aria-expanded={open}
+          aria-controls="client-support-panel"
+          title={C.triggerAria}
+          ref={triggerRef}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 5.5h16v10.5H9l-5 4V5.5z" />
+            <path d="M8 10h8M8 13h5" />
+          </svg>
+          <span className="client-chat__fab-label">{C.trigger}</span>
+        </button>
+      )}
     </div>
   );
 }

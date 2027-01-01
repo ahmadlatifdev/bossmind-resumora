@@ -99,65 +99,6 @@
   color: #071329;
 }
 
-.site-plan-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 38px;
-  max-width: 240px;
-  padding: 7px 12px;
-  border-radius: 999px;
-  border: 1px solid rgba(225, 196, 136, 0.3);
-  background: linear-gradient(
-    135deg,
-    rgba(243, 214, 149, 0.13),
-    rgba(7, 23, 51, 0.55) 55%,
-    rgba(243, 214, 149, 0.06)
-  );
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.07),
-    0 8px 22px rgba(1, 6, 18, 0.2);
-  color: #f7e8c3;
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-}
-
-.site-plan-pill__dot {
-  width: 7px;
-  height: 7px;
-  flex: 0 0 7px;
-  border-radius: 50%;
-  background: #9aa9bf;
-  box-shadow: 0 0 0 3px rgba(154, 169, 191, 0.12);
-}
-
-.site-plan-pill[data-active='true'] .site-plan-pill__dot {
-  background: #83dfba;
-  box-shadow:
-    0 0 0 3px rgba(131, 223, 186, 0.14),
-    0 0 10px rgba(131, 223, 186, 0.55);
-}
-
-.site-plan-pill__name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 120px;
-}
-
-.site-plan-pill__state {
-  color: #b9c8dc;
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.site-plan-pill[data-active='true'] .site-plan-pill__state {
-  color: #a2e8ce;
-}
-
 .site-profile {
   flex-shrink: 0;
 }
@@ -1022,12 +963,6 @@
     padding: 4px 8px;
     font-size: 0.72rem;
   }
-  .site-plan-pill {
-    min-height: 34px;
-    padding: 5px 9px;
-    gap: 6px;
-    max-width: 150px;
-  }
 }
 
 @media (max-width: 900px) and (min-width: 561px) {
@@ -1057,9 +992,6 @@
   .site-header--auth .site-logo__text {
     display: none;
   }
-  .site-header--auth .site-plan-pill {
-    order: 2;
-  }
   .site-header--auth .site-profile {
     order: 3;
   }
@@ -1072,18 +1004,6 @@
   .site-header--auth .site-header__lang .lang-btn {
     padding: 5px 10px;
     font-size: 0.74rem;
-  }
-  .site-plan-pill {
-    min-height: 34px;
-    padding: 5px 9px;
-    gap: 6px;
-    max-width: 112px;
-  }
-  .site-plan-pill__name {
-    max-width: 72px;
-  }
-  .site-plan-pill__state {
-    display: none;
   }
   .site-profile__trigger {
     min-height: 36px;

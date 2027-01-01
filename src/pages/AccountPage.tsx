@@ -983,23 +983,6 @@ export default function AccountPage() {
     }
   }
 
-  function openWidgetView(view: ClientView) {
-    setDrawerOpen(false);
-    if (view === 'billing') {
-      goToView('billing');
-      setPendingSection('payments');
-    } else if (view === 'support') {
-      goToView('support');
-      setPendingSection('support');
-    } else {
-      goToView(view);
-      setPendingSection('');
-    }
-    window.requestAnimationFrame(() => {
-      document.getElementById('rm-content')?.scrollIntoView({ block: 'start' });
-    });
-  }
-
   function showDetails(section: string) {
     goToView('account');
     setPendingSection(section);
@@ -2379,18 +2362,6 @@ export default function AccountPage() {
                         </>
                       )}
                     </div>
-                    <footer className="rm-widget__foot">
-                      <button
-                        type="button"
-                        className="rm-widget__action"
-                        onClick={() => openWidgetView('resume')}
-                      >
-                        {resumeInfo.status === 'empty' ? D.resume.actionStart : D.resume.action}
-                        <svg viewBox="0 0 24 24" {...ICON_PROPS} aria-hidden="true">
-                          <path d="M5 12h14M13 6l6 6-6 6" />
-                        </svg>
-                      </button>
-                    </footer>
                   </article>
 
                   <article className="rm-widget" data-widget="job">
@@ -2454,18 +2425,6 @@ export default function AccountPage() {
                         </dl>
                       ) : null}
                     </div>
-                    <footer className="rm-widget__foot">
-                      <button
-                        type="button"
-                        className="rm-widget__action"
-                        onClick={() => openWidgetView('job')}
-                      >
-                        {activity.lastJob ? D.job.action : D.job.actionStart}
-                        <svg viewBox="0 0 24 24" {...ICON_PROPS} aria-hidden="true">
-                          <path d="M5 12h14M13 6l6 6-6 6" />
-                        </svg>
-                      </button>
-                    </footer>
                   </article>
 
                   <article className="rm-widget" data-widget="career">
@@ -2542,23 +2501,6 @@ export default function AccountPage() {
                         </p>
                       )}
                     </div>
-                    <footer className="rm-widget__foot">
-                      <button
-                        type="button"
-                        className="rm-widget__action"
-                        onClick={() => {
-                          setCareerTab('interview');
-                          openWidgetView('career');
-                        }}
-                      >
-                        {activity.interviewActions.length > 0
-                          ? D.career.action
-                          : D.career.actionStart}
-                        <svg viewBox="0 0 24 24" {...ICON_PROPS} aria-hidden="true">
-                          <path d="M5 12h14M13 6l6 6-6 6" />
-                        </svg>
-                      </button>
-                    </footer>
                   </article>
 
                   <article className="rm-widget" data-widget="account">
@@ -2583,30 +2525,10 @@ export default function AccountPage() {
                           {D.loadError}
                         </p>
                       ) : (
-                        <dl className="rm-widget__metrics">
-                          <div>
-                            <dt>{D.account.planLabel}</dt>
-                            <dd>
-                              {plan
-                                ? `${localize(plan.name, lang)} · ${
-                                    subscriptionActive
-                                      ? D.account.planActive
-                                      : D.account.planInactive
-                                  }`
-                                : D.noPlan}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt>{D.account.paymentLabel}</dt>
-                            <dd className={effectivePaymentStatus === 'paid' ? 'is-paid' : ''}>
-                              {paymentStatusText}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt>{D.account.nextLabel}</dt>
-                            <dd>{nextBillingStep}</dd>
-                          </div>
-                        </dl>
+                        <div className="rm-widget__primary">
+                          <small>{D.account.nextLabel}</small>
+                          <strong>{nextBillingStep}</strong>
+                        </div>
                       )}
                     </div>
                   </article>

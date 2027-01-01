@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import LanguageSwitcher from './LanguageSwitcher';
 import { t } from '../lib/i18n.js';
 import { useAuth } from '../auth/AuthContext';
-import { getPlanById, localize } from '../lib/plans.js';
 
 const HEADER_COPY = {
   en: {
@@ -67,7 +66,7 @@ export default function SiteHeader({
   const [open, setOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement | null>(null);
-  const { user, loading, signOut, subscriptionActive, planId } = useAuth();
+  const { user, loading, signOut } = useAuth();
   const langKey: 'en' | 'fr' | 'es' = lang === 'fr' || lang === 'es' ? lang : 'en';
   const C = HEADER_COPY[langKey];
   const langPrefix = lang && lang !== 'en' ? `/${lang}` : '';
@@ -82,9 +81,6 @@ export default function SiteHeader({
   ];
   const alwaysLinks = [{ href: `${langPrefix}/`, key: 'nav.home', match: ['/'] }];
 
-  const plan = isAuthed && planId ? getPlanById(planId) : null;
-  const planName = plan ? localize(plan.name, langKey) : C.noPlan;
-  const planState = subscriptionActive ? C.active : C.inactive;
   const rawDisplayName =
     String(user?.displayName || '').trim() || String(user?.email || '').split('@')[0] || '';
   const displayName = rawDisplayName || user?.email || '';
@@ -155,16 +151,6 @@ export default function SiteHeader({
               <LanguageSwitcher lang={lang} onChange={onLangChange} />
             </div>
           ) : null}
-
-          <span
-            className="site-plan-pill"
-            data-active={subscriptionActive ? 'true' : 'false'}
-            title={`${C.planLabel}: ${planName} (${planState})`}
-          >
-            <span className="site-plan-pill__dot" aria-hidden="true" />
-            <span className="site-plan-pill__name">{planName}</span>
-            <span className="site-plan-pill__state">{planState}</span>
-          </span>
 
           <div className="account-menu site-profile" ref={profileRef}>
             <button
