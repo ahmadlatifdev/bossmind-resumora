@@ -1342,11 +1342,16 @@
       "gitCommit": "fbf84cbb54cfda6c9c5087d56b002766c3527348",
       "deployMethod": "ci",
       "revision": "fbf84cbb54cfda6c9c5087d56b002766c3527348",
-      "services": ["hosting", "functions"],
+      "services": [
+        "hosting",
+        "functions"
+      ],
       "config": {},
       "verification": {
         "status": "Deployed",
-        "checks": ["post_deploy_health_check_pass"],
+        "checks": [
+          "post_deploy_health_check_pass"
+        ],
         "pending": []
       },
       "rollbackReference": "workflow run 53163126181",
@@ -1484,11 +1489,11 @@
     "redeploy instagramOauthCallback for config consistency"
   ],
   "reconciliation": {
-    "lastRun": "2027-01-01T11:19:50-05:00",
+    "lastRun": "2027-01-01T14:40:53-05:00",
     "state": "drift",
     "unmatchedDeployments": [
-      "instagramOauthLogin@instagramoauthlogin-00104-rav",
-      "instagramOauthCallback@instagramoauthcallback-00102-god"
+      "instagramOauthLogin@instagramoauthlogin-00105-tip",
+      "instagramOauthCallback@instagramoauthcallback-00103-dim"
     ],
     "blockedDeployments": [],
     "unresolvedErrors": [
