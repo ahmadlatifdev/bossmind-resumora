@@ -96,6 +96,9 @@ const DASHBOARD_COPY = {
       stepsDone: 'steps completed',
       working: 'Preparing your coaching guidance…',
       error: 'Your last career session needs attention.',
+      roleHint: 'Required to personalize your coaching output.',
+      targetRoleRequired: 'Enter your target role before running a Career Coach action.',
+      failed: 'Career Coach could not complete that request. Please try again.',
       action: 'Open coach',
       actionStart: 'Start interview prep',
     },
@@ -177,6 +180,10 @@ const DASHBOARD_COPY = {
       stepsDone: 'étapes terminées',
       working: 'Préparation de vos conseils carrière…',
       error: 'Votre dernière session carrière nécessite votre attention.',
+      roleHint: 'Requis pour personnaliser vos conseils.',
+      targetRoleRequired:
+        'Indiquez votre poste cible avant de lancer une action du Coach carrière.',
+      failed: 'Le Coach carrière n’a pas pu terminer cette demande. Veuillez réessayer.',
       action: 'Ouvrir le coach',
       actionStart: 'Préparer un entretien',
     },
@@ -258,6 +265,10 @@ const DASHBOARD_COPY = {
       stepsDone: 'pasos completados',
       working: 'Preparando sus consejos profesionales…',
       error: 'Su última sesión profesional necesita su atención.',
+      roleHint: 'Obligatorio para personalizar su orientación.',
+      targetRoleRequired:
+        'Indique su puesto objetivo antes de ejecutar una acción de Orientación profesional.',
+      failed: 'Orientación profesional no pudo completar esa solicitud. Inténtelo de nuevo.',
       action: 'Abrir orientador',
       actionStart: 'Preparar una entrevista',
     },
@@ -824,7 +835,11 @@ export default function AccountPage() {
     rawDisplayName.split(/[\s._-]+/).filter(Boolean)[0] || t(lang, 'account.guestName');
 
   useEffect(() => {
-    setActivity(readActivity(user?.uid));
+    const loaded = readActivity(user?.uid);
+    setActivity(loaded);
+    if (loaded.targetRole) {
+      setCareerRole((current) => current.trim() || loaded.targetRole);
+    }
   }, [user?.uid]);
 
   // Keep the active workspace in sync with ?view=... so sidebar links,
@@ -1753,6 +1768,7 @@ export default function AccountPage() {
           .map((line) => line.trim())
           .find(Boolean) || '';
       const jobLabel = roleLine.slice(0, 80) || D.job.title;
+      if (roleLine) setCareerRole((current) => (current.trim() ? current : roleLine.slice(0, 80)));
       updateActivity((prev) => ({
         ...prev,
         targetRole: roleLine ? roleLine.slice(0, 80) : prev.targetRole,
@@ -1770,10 +1786,26 @@ export default function AccountPage() {
     }
   }
 
+  function requireCareerRole(setError: (message: string) => void) {
+    const role = careerRole.trim();
+    if (!role) {
+      setError(D.career.targetRoleRequired);
+      window.requestAnimationFrame(() => {
+        const input = document.getElementById('rm-career-role') as HTMLInputElement | null;
+        input?.focus();
+      });
+      return '';
+    }
+    return role;
+  }
+
   async function onCareerAction(action: string) {
     if (careerBusy) return;
-    setCareerBusy(true);
     setCareerError('');
+    setInterviewError('');
+    const role = requireCareerRole(setCareerError);
+    if (!role) return;
+    setCareerBusy(true);
     setCareerResult(null);
     try {
       let token = '';
@@ -1789,7 +1821,7 @@ export default function AccountPage() {
           Accept: 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ action, inputs: { targetRole: careerRole }, lang }),
+        body: JSON.stringify({ action, inputs: { targetRole: role }, lang }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -1798,18 +1830,18 @@ export default function AccountPage() {
         else if (code === 'PRO_PLAN_REQUIRED')
           setCareerError(t(lang, 'account.interview.restricted'));
         else if (code === 'AUTH_REQUIRED') setCareerError(t(lang, 'account.sessionExpired'));
-        else setCareerError((data && data.error) || t(lang, 'account.job.failed'));
+        else setCareerError(D.career.failed);
         return;
       }
       setCareerResult(data);
       updateActivity((prev) => ({
         ...prev,
-        targetRole: careerRole.trim() ? careerRole.trim().slice(0, 80) : prev.targetRole,
+        targetRole: role.slice(0, 80),
         lastCareerAction: action,
         lastCareerAt: new Date().toISOString(),
       }));
-    } catch (err) {
-      setCareerError(err instanceof Error ? err.message : t(lang, 'account.job.failed'));
+    } catch {
+      setCareerError(D.career.failed);
     } finally {
       setCareerBusy(false);
     }
@@ -1817,8 +1849,11 @@ export default function AccountPage() {
 
   async function onInterviewAction(action: string) {
     if (careerBusy) return;
-    setCareerBusy(true);
     setInterviewError('');
+    setCareerError('');
+    const role = requireCareerRole(setInterviewError);
+    if (!role) return;
+    setCareerBusy(true);
     setInterviewResult(null);
     try {
       let token = '';
@@ -1834,7 +1869,7 @@ export default function AccountPage() {
           Accept: 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ action, inputs: { targetRole: careerRole }, lang }),
+        body: JSON.stringify({ action, inputs: { targetRole: role }, lang }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -1844,21 +1879,21 @@ export default function AccountPage() {
         else if (code === 'BUSINESS_PLAN_REQUIRED')
           setInterviewError(t(lang, 'account.career.restricted'));
         else if (code === 'AUTH_REQUIRED') setInterviewError(t(lang, 'account.sessionExpired'));
-        else setInterviewError((data && data.error) || t(lang, 'account.job.failed'));
+        else setInterviewError(D.career.failed);
         return;
       }
       setInterviewResult(data);
       updateActivity((prev) => ({
         ...prev,
-        targetRole: careerRole.trim() ? careerRole.trim().slice(0, 80) : prev.targetRole,
+        targetRole: role.slice(0, 80),
         interviewActions: prev.interviewActions.includes(action)
           ? prev.interviewActions
           : [...prev.interviewActions, action],
         lastInterviewAction: action,
         lastInterviewAt: new Date().toISOString(),
       }));
-    } catch (err) {
-      setInterviewError(err instanceof Error ? err.message : t(lang, 'account.job.failed'));
+    } catch {
+      setInterviewError(D.career.failed);
     } finally {
       setCareerBusy(false);
     }
@@ -2109,8 +2144,8 @@ export default function AccountPage() {
             onClose={() => setDrawerOpen(false)}
             onNavigate={handleSidebarNavigate}
           />
-          <div className="rm-main">
-            {journey.state === 'READY_TO_UPLOAD' ? (
+          <div className="rm-main" data-workspace={workspace || 'dashboard'}>
+            {workspace === '' && journey.state === 'READY_TO_UPLOAD' ? (
               <section className="account-card journey-empty">
                 <h2>Build your resume</h2>
                 <p className="muted">
@@ -2172,414 +2207,412 @@ export default function AccountPage() {
                 </button>
               </div>
             ) : null}
-            <section className="rm" aria-labelledby="rm-title">
-              <div className="rm-kicker">{D.kicker}</div>
-              <h1 id="rm-title">
-                {D.welcome}, <em>{firstName}</em>
-              </h1>
+            {workspace === '' ? (
+              <section className="rm" aria-labelledby="rm-title">
+                <div className="rm-kicker">{D.kicker}</div>
+                <h1 id="rm-title">
+                  {D.welcome}, <em>{firstName}</em>
+                </h1>
 
-              <section className="rm-status" aria-label={D.statusAria} aria-busy={countersLoading}>
-                {dashboardError && !countersLoading ? (
-                  <div className="rm-status__error" role="alert">
-                    <span>{D.loadError}</span>
-                    <button
-                      type="button"
-                      className="rm-status__retry"
-                      onClick={() => setDashboardRefreshKey((value) => value + 1)}
-                    >
-                      {D.retry}
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    <div className="rm-status__item">
-                      <small>{D.currentPlan}</small>
-                      {countersLoading ? (
-                        <span className="rm-skeleton rm-skeleton--value" aria-hidden="true" />
-                      ) : (
-                        <>
-                          <strong>
-                            {plan ? (
-                              <>
-                                {localize(plan.name, lang)}{' '}
-                                <span className="rm-status__meta">{plan.priceLabel}</span>
-                              </>
-                            ) : (
-                              D.noPlan
-                            )}
-                          </strong>
-                          <span className="rm-status__sub">
-                            {plan && subscriptionActive
-                              ? D.account.planActive
-                              : D.account.planInactive}
-                          </span>
-                        </>
-                      )}
+                <section
+                  className="rm-status"
+                  aria-label={D.statusAria}
+                  aria-busy={countersLoading}
+                >
+                  {dashboardError && !countersLoading ? (
+                    <div className="rm-status__error" role="alert">
+                      <span>{D.loadError}</span>
+                      <button
+                        type="button"
+                        className="rm-status__retry"
+                        onClick={() => setDashboardRefreshKey((value) => value + 1)}
+                      >
+                        {D.retry}
+                      </button>
                     </div>
-                    <div className="rm-status__item">
-                      <small>{D.payment}</small>
-                      {countersLoading ? (
-                        <span className="rm-skeleton rm-skeleton--value" aria-hidden="true" />
-                      ) : (
-                        <>
-                          <strong className={effectivePaymentStatus === 'paid' ? 'is-paid' : ''}>
-                            {paymentStatusText}
-                          </strong>
-                          <span className="rm-status__sub">
-                            {plan ? plan.priceLabel : D.noPlan}
-                          </span>
-                        </>
-                      )}
-                    </div>
-                    <div className="rm-status__item">
-                      <small>{D.freeEdits}</small>
-                      {countersLoading ? (
-                        <span className="rm-skeleton rm-skeleton--value" aria-hidden="true" />
-                      ) : (
-                        <>
-                          <strong>{freeEditsRemaining == null ? '—' : freeEditsRemaining}</strong>
-                          <span className="rm-status__sub">
-                            {freeEditsRemaining == null ? D.noPlan : D.remaining}
-                          </span>
-                        </>
-                      )}
-                    </div>
-                    <div className="rm-status__item">
-                      <small>{D.downloads}</small>
-                      {countersLoading ? (
-                        <span className="rm-skeleton rm-skeleton--value" aria-hidden="true" />
-                      ) : (
-                        <>
-                          <strong>
-                            {downloadsAvailable
-                              ? downloadsRemaining === Infinity
-                                ? D.unlimited
-                                : downloadsRemaining
-                              : '—'}
-                          </strong>
-                          <span className="rm-status__sub">
-                            {downloadsAvailable ? D.resume.downloadsLeft : D.noPlan}
-                          </span>
-                        </>
-                      )}
-                    </div>
-                  </>
-                )}
-              </section>
-
-              <h2>{D.workspaceTitle}</h2>
-              <section className="rm-widgets" aria-label={D.widgetsAria}>
-                <article className="rm-widget" data-widget="resume">
-                  <header className="rm-widget__head">
-                    <span className="rm-widget__icon" aria-hidden="true">
-                      {SERVICE_ICONS.document}
-                    </span>
-                    <div className="rm-widget__heading">
-                      <h3>{D.resume.title}</h3>
-                      <p>{D.resume.subtitle}</p>
-                    </div>
-                  </header>
-                  <div className="rm-widget__body" aria-live="polite">
-                    {downloadBusy ? (
-                      <p className="rm-widget__status is-busy" role="status">
-                        {D.resume.downloading}
-                      </p>
-                    ) : null}
-                    {resumeInfo.status === 'loading' || countersLoading ? (
-                      <div className="rm-widget__skeleton" aria-hidden="true">
-                        <span className="rm-skeleton rm-skeleton--line" />
-                        <span className="rm-skeleton rm-skeleton--progress" />
-                        <span className="rm-skeleton rm-skeleton--line rm-skeleton--short" />
+                  ) : (
+                    <>
+                      <div className="rm-status__item">
+                        <small>{D.currentPlan}</small>
+                        {countersLoading ? (
+                          <span className="rm-skeleton rm-skeleton--value" aria-hidden="true" />
+                        ) : (
+                          <>
+                            <strong>
+                              {plan ? (
+                                <>
+                                  {localize(plan.name, lang)}{' '}
+                                  <span className="rm-status__meta">{plan.priceLabel}</span>
+                                </>
+                              ) : (
+                                D.noPlan
+                              )}
+                            </strong>
+                            <span className="rm-status__sub">
+                              {plan && subscriptionActive
+                                ? D.account.planActive
+                                : D.account.planInactive}
+                            </span>
+                          </>
+                        )}
                       </div>
-                    ) : resumeInfo.status === 'error' ? (
-                      <p className="rm-widget__state is-error" role="status">
-                        {D.resume.error}
-                      </p>
-                    ) : resumeInfo.status === 'empty' ? (
-                      <p className="rm-widget__state">{D.resume.empty}</p>
-                    ) : (
-                      <>
-                        <div className="rm-widget__progress-row">
-                          <span>
-                            {resumeInfo.name ? `${resumeInfo.name} · ` : ''}
-                            {resumeInfo.completeness}% {D.resume.complete}
-                          </span>
-                          <strong>{resumeInfo.completeness}%</strong>
-                        </div>
-                        <div
-                          className="rm-progress"
-                          role="progressbar"
-                          aria-label={D.resume.title}
-                          aria-valuemin={0}
-                          aria-valuemax={100}
-                          aria-valuenow={resumeInfo.completeness}
-                        >
-                          <span style={{ width: `${resumeInfo.completeness}%` }} />
-                        </div>
-                        <dl className="rm-widget__metrics">
-                          <div>
-                            <dt>{D.resume.lastEdited}</dt>
-                            <dd>{lastEditedLabel}</dd>
-                          </div>
-                          <div>
-                            <dt>{D.downloads}</dt>
-                            <dd>
+                      <div className="rm-status__item">
+                        <small>{D.payment}</small>
+                        {countersLoading ? (
+                          <span className="rm-skeleton rm-skeleton--value" aria-hidden="true" />
+                        ) : (
+                          <>
+                            <strong className={effectivePaymentStatus === 'paid' ? 'is-paid' : ''}>
+                              {paymentStatusText}
+                            </strong>
+                            <span className="rm-status__sub">
+                              {plan ? plan.priceLabel : D.noPlan}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      <div className="rm-status__item">
+                        <small>{D.freeEdits}</small>
+                        {countersLoading ? (
+                          <span className="rm-skeleton rm-skeleton--value" aria-hidden="true" />
+                        ) : (
+                          <>
+                            <strong>{freeEditsRemaining == null ? '—' : freeEditsRemaining}</strong>
+                            <span className="rm-status__sub">
+                              {freeEditsRemaining == null ? D.noPlan : D.remaining}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      <div className="rm-status__item">
+                        <small>{D.downloads}</small>
+                        {countersLoading ? (
+                          <span className="rm-skeleton rm-skeleton--value" aria-hidden="true" />
+                        ) : (
+                          <>
+                            <strong>
                               {downloadsAvailable
                                 ? downloadsRemaining === Infinity
                                   ? D.unlimited
                                   : downloadsRemaining
                                 : '—'}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt>{D.freeEdits}</dt>
-                            <dd>{freeEditsRemaining == null ? '—' : freeEditsRemaining}</dd>
-                          </div>
-                        </dl>
-                      </>
-                    )}
-                  </div>
-                  <footer className="rm-widget__foot">
-                    <button
-                      type="button"
-                      className="rm-widget__action"
-                      onClick={() => openWidgetView('resume')}
-                    >
-                      {resumeInfo.status === 'empty' ? D.resume.actionStart : D.resume.action}
-                      <svg viewBox="0 0 24 24" {...ICON_PROPS} aria-hidden="true">
-                        <path d="M5 12h14M13 6l6 6-6 6" />
-                      </svg>
-                    </button>
-                  </footer>
-                </article>
+                            </strong>
+                            <span className="rm-status__sub">
+                              {downloadsAvailable ? D.resume.downloadsLeft : D.noPlan}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </section>
 
-                <article className="rm-widget" data-widget="job">
-                  <header className="rm-widget__head">
-                    <span className="rm-widget__icon" aria-hidden="true">
-                      {SERVICE_ICONS.briefcase}
-                    </span>
-                    <div className="rm-widget__heading">
-                      <h3>{D.job.title}</h3>
-                      <p>{D.job.subtitle}</p>
-                    </div>
-                  </header>
-                  <div className="rm-widget__body" aria-live="polite">
-                    {jobBusy ? (
-                      <p className="rm-widget__status is-busy" role="status">
-                        {D.job.analyzing}
-                      </p>
-                    ) : null}
-                    {jobError && !jobBusy ? (
-                      <p className="rm-widget__state is-error" role="status">
-                        {D.job.error}
-                      </p>
-                    ) : null}
-                    {activity.lastJob ? (
-                      <>
-                        <div className="rm-widget__primary">
-                          <small>{D.job.lastTailored}</small>
-                          <strong>{activity.lastJob.label}</strong>
-                          <span
-                            className={`rm-chip${
-                              customizeBusy
-                                ? ' is-busy'
-                                : activity.lastJob.state === 'applied'
-                                  ? ' is-success'
-                                  : ''
-                            }`}
-                          >
-                            {customizeBusy
-                              ? D.job.stateApplying
-                              : activity.lastJob.state === 'applied'
-                                ? D.job.stateApplied
-                                : D.job.stateAnalyzed}
-                          </span>
+                <h2>{D.workspaceTitle}</h2>
+                <section className="rm-widgets" aria-label={D.widgetsAria}>
+                  <article className="rm-widget" data-widget="resume">
+                    <header className="rm-widget__head">
+                      <span className="rm-widget__icon" aria-hidden="true">
+                        {SERVICE_ICONS.document}
+                      </span>
+                      <div className="rm-widget__heading">
+                        <h3>{D.resume.title}</h3>
+                        <p>{D.resume.subtitle}</p>
+                      </div>
+                    </header>
+                    <div className="rm-widget__body" aria-live="polite">
+                      {downloadBusy ? (
+                        <p className="rm-widget__status is-busy" role="status">
+                          {D.resume.downloading}
+                        </p>
+                      ) : null}
+                      {resumeInfo.status === 'loading' || countersLoading ? (
+                        <div className="rm-widget__skeleton" aria-hidden="true">
+                          <span className="rm-skeleton rm-skeleton--line" />
+                          <span className="rm-skeleton rm-skeleton--progress" />
+                          <span className="rm-skeleton rm-skeleton--line rm-skeleton--short" />
                         </div>
+                      ) : resumeInfo.status === 'error' ? (
+                        <p className="rm-widget__state is-error" role="status">
+                          {D.resume.error}
+                        </p>
+                      ) : resumeInfo.status === 'empty' ? (
+                        <p className="rm-widget__state">{D.resume.empty}</p>
+                      ) : (
+                        <>
+                          <div className="rm-widget__progress-row">
+                            <span>
+                              {resumeInfo.name ? `${resumeInfo.name} · ` : ''}
+                              {resumeInfo.completeness}% {D.resume.complete}
+                            </span>
+                            <strong>{resumeInfo.completeness}%</strong>
+                          </div>
+                          <div
+                            className="rm-progress"
+                            role="progressbar"
+                            aria-label={D.resume.title}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-valuenow={resumeInfo.completeness}
+                          >
+                            <span style={{ width: `${resumeInfo.completeness}%` }} />
+                          </div>
+                          <dl className="rm-widget__metrics">
+                            <div>
+                              <dt>{D.resume.lastEdited}</dt>
+                              <dd>{lastEditedLabel}</dd>
+                            </div>
+                            <div>
+                              <dt>{D.downloads}</dt>
+                              <dd>
+                                {downloadsAvailable
+                                  ? downloadsRemaining === Infinity
+                                    ? D.unlimited
+                                    : downloadsRemaining
+                                  : '—'}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt>{D.freeEdits}</dt>
+                              <dd>{freeEditsRemaining == null ? '—' : freeEditsRemaining}</dd>
+                            </div>
+                          </dl>
+                        </>
+                      )}
+                    </div>
+                    <footer className="rm-widget__foot">
+                      <button
+                        type="button"
+                        className="rm-widget__action"
+                        onClick={() => openWidgetView('resume')}
+                      >
+                        {resumeInfo.status === 'empty' ? D.resume.actionStart : D.resume.action}
+                        <svg viewBox="0 0 24 24" {...ICON_PROPS} aria-hidden="true">
+                          <path d="M5 12h14M13 6l6 6-6 6" />
+                        </svg>
+                      </button>
+                    </footer>
+                  </article>
+
+                  <article className="rm-widget" data-widget="job">
+                    <header className="rm-widget__head">
+                      <span className="rm-widget__icon" aria-hidden="true">
+                        {SERVICE_ICONS.briefcase}
+                      </span>
+                      <div className="rm-widget__heading">
+                        <h3>{D.job.title}</h3>
+                        <p>{D.job.subtitle}</p>
+                      </div>
+                    </header>
+                    <div className="rm-widget__body" aria-live="polite">
+                      {jobBusy ? (
+                        <p className="rm-widget__status is-busy" role="status">
+                          {D.job.analyzing}
+                        </p>
+                      ) : null}
+                      {jobError && !jobBusy ? (
+                        <p className="rm-widget__state is-error" role="status">
+                          {D.job.error}
+                        </p>
+                      ) : null}
+                      {activity.lastJob ? (
+                        <>
+                          <div className="rm-widget__primary">
+                            <small>{D.job.lastTailored}</small>
+                            <strong>{activity.lastJob.label}</strong>
+                            <span
+                              className={`rm-chip${
+                                customizeBusy
+                                  ? ' is-busy'
+                                  : activity.lastJob.state === 'applied'
+                                    ? ' is-success'
+                                    : ''
+                              }`}
+                            >
+                              {customizeBusy
+                                ? D.job.stateApplying
+                                : activity.lastJob.state === 'applied'
+                                  ? D.job.stateApplied
+                                  : D.job.stateAnalyzed}
+                            </span>
+                          </div>
+                          <dl className="rm-widget__metrics">
+                            <div>
+                              <dt>{D.job.targetRole}</dt>
+                              <dd>{activity.targetRole || D.job.noTargetRole}</dd>
+                            </div>
+                          </dl>
+                        </>
+                      ) : !jobBusy ? (
+                        <p className="rm-widget__state">{D.job.empty}</p>
+                      ) : null}
+                      {!activity.lastJob && activity.targetRole ? (
                         <dl className="rm-widget__metrics">
                           <div>
                             <dt>{D.job.targetRole}</dt>
-                            <dd>{activity.targetRole || D.job.noTargetRole}</dd>
+                            <dd>{activity.targetRole}</dd>
                           </div>
                         </dl>
-                      </>
-                    ) : !jobBusy ? (
-                      <p className="rm-widget__state">{D.job.empty}</p>
-                    ) : null}
-                    {!activity.lastJob && activity.targetRole ? (
-                      <dl className="rm-widget__metrics">
-                        <div>
-                          <dt>{D.job.targetRole}</dt>
-                          <dd>{activity.targetRole}</dd>
-                        </div>
-                      </dl>
-                    ) : null}
-                  </div>
-                  <footer className="rm-widget__foot">
-                    <button
-                      type="button"
-                      className="rm-widget__action"
-                      onClick={() => openWidgetView('job')}
-                    >
-                      {activity.lastJob ? D.job.action : D.job.actionStart}
-                      <svg viewBox="0 0 24 24" {...ICON_PROPS} aria-hidden="true">
-                        <path d="M5 12h14M13 6l6 6-6 6" />
-                      </svg>
-                    </button>
-                  </footer>
-                </article>
-
-                <article className="rm-widget" data-widget="career">
-                  <header className="rm-widget__head">
-                    <span className="rm-widget__icon" aria-hidden="true">
-                      {SERVICE_ICONS.compass}
-                    </span>
-                    <div className="rm-widget__heading">
-                      <h3>{D.career.title}</h3>
-                      <p>{D.career.subtitle}</p>
+                      ) : null}
                     </div>
-                  </header>
-                  <div className="rm-widget__body" aria-live="polite">
-                    {careerBusy ? (
-                      <p className="rm-widget__status is-busy" role="status">
-                        {D.career.working}
-                      </p>
-                    ) : null}
-                    {(careerError || interviewError) && !careerBusy ? (
-                      <p className="rm-widget__state is-error" role="status">
-                        {D.career.error}
-                      </p>
-                    ) : null}
-                    {interviewTotal > 0 ? (
-                      <>
-                        <div className="rm-widget__progress-row">
-                          <span>{D.career.progressLabel}</span>
-                          <strong>
-                            {interviewCompleted}/{interviewTotal}
-                          </strong>
+                    <footer className="rm-widget__foot">
+                      <button
+                        type="button"
+                        className="rm-widget__action"
+                        onClick={() => openWidgetView('job')}
+                      >
+                        {activity.lastJob ? D.job.action : D.job.actionStart}
+                        <svg viewBox="0 0 24 24" {...ICON_PROPS} aria-hidden="true">
+                          <path d="M5 12h14M13 6l6 6-6 6" />
+                        </svg>
+                      </button>
+                    </footer>
+                  </article>
+
+                  <article className="rm-widget" data-widget="career">
+                    <header className="rm-widget__head">
+                      <span className="rm-widget__icon" aria-hidden="true">
+                        {SERVICE_ICONS.compass}
+                      </span>
+                      <div className="rm-widget__heading">
+                        <h3>{D.career.title}</h3>
+                        <p>{D.career.subtitle}</p>
+                      </div>
+                    </header>
+                    <div className="rm-widget__body" aria-live="polite">
+                      {careerBusy ? (
+                        <p className="rm-widget__status is-busy" role="status">
+                          {D.career.working}
+                        </p>
+                      ) : null}
+                      {(careerError || interviewError) && !careerBusy ? (
+                        <p className="rm-widget__state is-error" role="status">
+                          {D.career.error}
+                        </p>
+                      ) : null}
+                      {interviewTotal > 0 ? (
+                        <>
+                          <div className="rm-widget__progress-row">
+                            <span>{D.career.progressLabel}</span>
+                            <strong>
+                              {interviewCompleted}/{interviewTotal}
+                            </strong>
+                          </div>
+                          <div
+                            className="rm-progress"
+                            role="progressbar"
+                            aria-label={D.career.progressLabel}
+                            aria-valuemin={0}
+                            aria-valuemax={interviewTotal}
+                            aria-valuenow={interviewCompleted}
+                          >
+                            <span
+                              style={{
+                                width: `${interviewTotal ? Math.round((interviewCompleted / interviewTotal) * 100) : 0}%`,
+                              }}
+                            />
+                          </div>
+                          <dl className="rm-widget__metrics">
+                            <div>
+                              <dt>{D.career.nextStep}</dt>
+                              <dd>
+                                {activity.targetRole
+                                  ? nextInterviewLabel
+                                  : `${D.career.nextTarget} — ${nextInterviewLabel}`}
+                              </dd>
+                            </div>
+                            {activity.targetRole ? (
+                              <div>
+                                <dt>{D.job.targetRole}</dt>
+                                <dd>{activity.targetRole}</dd>
+                              </div>
+                            ) : null}
+                            {lastCareerLabel ? (
+                              <div>
+                                <dt>{D.career.lastSession}</dt>
+                                <dd>{lastCareerLabel}</dd>
+                              </div>
+                            ) : null}
+                          </dl>
+                        </>
+                      ) : (
+                        <p className="rm-widget__state">
+                          {tFormat(lang, 'account.requiresPlan', {
+                            plan: t(lang, 'plans.pro.name'),
+                          })}
+                        </p>
+                      )}
+                    </div>
+                    <footer className="rm-widget__foot">
+                      <button
+                        type="button"
+                        className="rm-widget__action"
+                        onClick={() => {
+                          setCareerTab('interview');
+                          openWidgetView('career');
+                        }}
+                      >
+                        {activity.interviewActions.length > 0
+                          ? D.career.action
+                          : D.career.actionStart}
+                        <svg viewBox="0 0 24 24" {...ICON_PROPS} aria-hidden="true">
+                          <path d="M5 12h14M13 6l6 6-6 6" />
+                        </svg>
+                      </button>
+                    </footer>
+                  </article>
+
+                  <article className="rm-widget" data-widget="account">
+                    <header className="rm-widget__head">
+                      <span className="rm-widget__icon" aria-hidden="true">
+                        {SERVICE_ICONS.user}
+                      </span>
+                      <div className="rm-widget__heading">
+                        <h3>{D.account.title}</h3>
+                        <p>{D.account.subtitle}</p>
+                      </div>
+                    </header>
+                    <div className="rm-widget__body" aria-live="polite">
+                      {countersLoading ? (
+                        <div className="rm-widget__skeleton" aria-hidden="true">
+                          <span className="rm-skeleton rm-skeleton--line" />
+                          <span className="rm-skeleton rm-skeleton--line rm-skeleton--short" />
+                          <span className="rm-skeleton rm-skeleton--line" />
                         </div>
-                        <div
-                          className="rm-progress"
-                          role="progressbar"
-                          aria-label={D.career.progressLabel}
-                          aria-valuemin={0}
-                          aria-valuemax={interviewTotal}
-                          aria-valuenow={interviewCompleted}
-                        >
-                          <span
-                            style={{
-                              width: `${interviewTotal ? Math.round((interviewCompleted / interviewTotal) * 100) : 0}%`,
-                            }}
-                          />
-                        </div>
+                      ) : dashboardError ? (
+                        <p className="rm-widget__state is-error" role="status">
+                          {D.loadError}
+                        </p>
+                      ) : (
                         <dl className="rm-widget__metrics">
                           <div>
-                            <dt>{D.career.nextStep}</dt>
+                            <dt>{D.account.planLabel}</dt>
                             <dd>
-                              {activity.targetRole
-                                ? nextInterviewLabel
-                                : `${D.career.nextTarget} — ${nextInterviewLabel}`}
+                              {plan
+                                ? `${localize(plan.name, lang)} · ${
+                                    subscriptionActive
+                                      ? D.account.planActive
+                                      : D.account.planInactive
+                                  }`
+                                : D.noPlan}
                             </dd>
                           </div>
-                          {activity.targetRole ? (
-                            <div>
-                              <dt>{D.job.targetRole}</dt>
-                              <dd>{activity.targetRole}</dd>
-                            </div>
-                          ) : null}
-                          {lastCareerLabel ? (
-                            <div>
-                              <dt>{D.career.lastSession}</dt>
-                              <dd>{lastCareerLabel}</dd>
-                            </div>
-                          ) : null}
+                          <div>
+                            <dt>{D.account.paymentLabel}</dt>
+                            <dd className={effectivePaymentStatus === 'paid' ? 'is-paid' : ''}>
+                              {paymentStatusText}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt>{D.account.nextLabel}</dt>
+                            <dd>{nextBillingStep}</dd>
+                          </div>
                         </dl>
-                      </>
-                    ) : (
-                      <p className="rm-widget__state">
-                        {tFormat(lang, 'account.requiresPlan', { plan: t(lang, 'plans.pro.name') })}
-                      </p>
-                    )}
-                  </div>
-                  <footer className="rm-widget__foot">
-                    <button
-                      type="button"
-                      className="rm-widget__action"
-                      onClick={() => {
-                        setCareerTab('interview');
-                        openWidgetView('career');
-                      }}
-                    >
-                      {activity.interviewActions.length > 0
-                        ? D.career.action
-                        : D.career.actionStart}
-                      <svg viewBox="0 0 24 24" {...ICON_PROPS} aria-hidden="true">
-                        <path d="M5 12h14M13 6l6 6-6 6" />
-                      </svg>
-                    </button>
-                  </footer>
-                </article>
-
-                <article className="rm-widget" data-widget="account">
-                  <header className="rm-widget__head">
-                    <span className="rm-widget__icon" aria-hidden="true">
-                      {SERVICE_ICONS.user}
-                    </span>
-                    <div className="rm-widget__heading">
-                      <h3>{D.account.title}</h3>
-                      <p>{D.account.subtitle}</p>
+                      )}
                     </div>
-                  </header>
-                  <div className="rm-widget__body" aria-live="polite">
-                    {countersLoading ? (
-                      <div className="rm-widget__skeleton" aria-hidden="true">
-                        <span className="rm-skeleton rm-skeleton--line" />
-                        <span className="rm-skeleton rm-skeleton--line rm-skeleton--short" />
-                        <span className="rm-skeleton rm-skeleton--line" />
-                      </div>
-                    ) : dashboardError ? (
-                      <p className="rm-widget__state is-error" role="status">
-                        {D.loadError}
-                      </p>
-                    ) : (
-                      <dl className="rm-widget__metrics">
-                        <div>
-                          <dt>{D.account.planLabel}</dt>
-                          <dd>
-                            {plan
-                              ? `${localize(plan.name, lang)} · ${
-                                  subscriptionActive ? D.account.planActive : D.account.planInactive
-                                }`
-                              : D.noPlan}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt>{D.account.paymentLabel}</dt>
-                          <dd className={effectivePaymentStatus === 'paid' ? 'is-paid' : ''}>
-                            {paymentStatusText}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt>{D.account.nextLabel}</dt>
-                          <dd>{nextBillingStep}</dd>
-                        </div>
-                      </dl>
-                    )}
-                  </div>
-                  <footer className="rm-widget__foot">
-                    <button
-                      type="button"
-                      className="rm-widget__action"
-                      onClick={() => openWidgetView('billing')}
-                    >
-                      {D.account.action}
-                      <svg viewBox="0 0 24 24" {...ICON_PROPS} aria-hidden="true">
-                        <path d="M5 12h14M13 6l6 6-6 6" />
-                      </svg>
-                    </button>
-                  </footer>
-                </article>
+                  </article>
+                </section>
               </section>
-            </section>
+            ) : null}
             <div id="rm-content" style={{ scrollMarginTop: 100 }} />
 
             {workspace === 'resume' ? (
@@ -2967,23 +3000,60 @@ export default function AccountPage() {
                       role="tab"
                       aria-selected={careerTab === tab.key}
                       data-active={careerTab === tab.key}
-                      onClick={() => setCareerTab(tab.key)}
+                      onClick={() => {
+                        setCareerTab(tab.key);
+                        setInterviewError('');
+                        setCareerError('');
+                      }}
                     >
                       {tab.label}
                     </button>
                   ))}
                 </div>
 
+                {isProOrBusiness ? (
+                  <div style={{ marginBottom: 12 }}>
+                    <label
+                      htmlFor="rm-career-role"
+                      style={{ display: 'block', fontWeight: 600, marginBottom: 4 }}
+                    >
+                      {t(lang, 'account.luxury.targetRole')}
+                    </label>
+                    <input
+                      id="rm-career-role"
+                      value={careerRole}
+                      onChange={(e) => {
+                        setCareerRole(e.target.value);
+                        if (interviewError) setInterviewError('');
+                        if (careerError) setCareerError('');
+                      }}
+                      placeholder={t(lang, 'account.luxury.targetRole')}
+                      aria-invalid={Boolean(
+                        (interviewError === D.career.targetRoleRequired ||
+                          careerError === D.career.targetRoleRequired) &&
+                        !careerRole.trim()
+                      )}
+                      aria-describedby="rm-career-role-hint"
+                      style={{ width: '100%', maxWidth: 400, display: 'block' }}
+                    />
+                    <p
+                      id="rm-career-role-hint"
+                      className="muted small"
+                      style={{ margin: '4px 0 0' }}
+                    >
+                      {D.career.roleHint}
+                    </p>
+                  </div>
+                ) : null}
+
                 {careerTab === 'interview' ? (
                   isProOrBusiness ? (
                     <>
-                      <input
-                        value={careerRole}
-                        onChange={(e) => setCareerRole(e.target.value)}
-                        placeholder={t(lang, 'account.luxury.targetRole')}
-                        style={{ width: '100%', maxWidth: 400, marginBottom: 8, display: 'block' }}
-                      />
-                      {!interviewResult && !careerBusy ? (
+                      {careerBusy ? (
+                        <p className="muted small" role="status">
+                          {D.career.working}
+                        </p>
+                      ) : !interviewResult ? (
                         <p className="muted small">{t(lang, 'account.next.careerStart')}</p>
                       ) : null}
                       <div
@@ -3018,9 +3088,13 @@ export default function AccountPage() {
                           ) : null;
                         })}
                       </div>
-                      {interviewError ? <p className="error-text">{interviewError}</p> : null}
+                      {interviewError ? (
+                        <p className="error-text" role="alert">
+                          {interviewError}
+                        </p>
+                      ) : null}
                       {interviewResult && interviewResult.sections ? (
-                        <div className="job-match-results" role="status">
+                        <div className="job-match-results" role="status" aria-live="polite">
                           {interviewResult.sections.map((sec, i) => (
                             <div key={i} style={{ marginBottom: 10 }}>
                               <strong>{sec.title}</strong>
@@ -3046,12 +3120,11 @@ export default function AccountPage() {
                 {careerTab === 'plan' ? (
                   isBusiness ? (
                     <>
-                      <input
-                        value={careerRole}
-                        onChange={(e) => setCareerRole(e.target.value)}
-                        placeholder={t(lang, 'account.luxury.targetRole')}
-                        style={{ width: '100%', maxWidth: 400, marginBottom: 8, display: 'block' }}
-                      />
+                      {careerBusy ? (
+                        <p className="muted small" role="status">
+                          {D.career.working}
+                        </p>
+                      ) : null}
                       <div
                         className="luxury-pdf-list"
                         style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}
@@ -3096,9 +3169,13 @@ export default function AccountPage() {
                           </button>
                         </div>
                       ) : null}
-                      {careerError ? <p className="error-text">{careerError}</p> : null}
+                      {careerError ? (
+                        <p className="error-text" role="alert">
+                          {careerError}
+                        </p>
+                      ) : null}
                       {careerResult && careerResult.sections ? (
-                        <div className="job-match-results" role="status">
+                        <div className="job-match-results" role="status" aria-live="polite">
                           {careerResult.sections.map((sec, i) => (
                             <div key={i} style={{ marginBottom: 10 }}>
                               <strong>{sec.title}</strong>
@@ -3126,6 +3203,11 @@ export default function AccountPage() {
                 {careerTab === 'search' ? (
                   isBusiness ? (
                     <>
+                      {careerBusy ? (
+                        <p className="muted small" role="status">
+                          {D.career.working}
+                        </p>
+                      ) : null}
                       <div
                         className="luxury-pdf-list"
                         style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}
@@ -3158,9 +3240,13 @@ export default function AccountPage() {
                           </button>
                         ))}
                       </div>
-                      {careerError ? <p className="error-text">{careerError}</p> : null}
+                      {careerError ? (
+                        <p className="error-text" role="alert">
+                          {careerError}
+                        </p>
+                      ) : null}
                       {careerResult && careerResult.sections ? (
-                        <div className="job-match-results" role="status">
+                        <div className="job-match-results" role="status" aria-live="polite">
                           {careerResult.sections.map((sec, i) => (
                             <div key={i} style={{ marginBottom: 10 }}>
                               <strong>{sec.title}</strong>

@@ -29,6 +29,8 @@ function localizedPath(path: string, lang: string): string {
 
 function LayoutChrome({ currentPath, shell = 'v6', children }: ChromeProps) {
   const { lang, switchLang } = useLang();
+  const normalizedPath = String(currentPath || '/').split(/[?#]/)[0] || '/';
+  const isClientDashboard = /^\/(?:(?:fr|es)\/)?account\/?$/i.test(normalizedPath);
 
   function handleLangChange(next: string) {
     switchLang(next);
@@ -52,7 +54,7 @@ function LayoutChrome({ currentPath, shell = 'v6', children }: ChromeProps) {
         {children}
       </main>
       <ClientChat />
-      <SiteFooter lang={lang} />
+      {isClientDashboard ? null : <SiteFooter lang={lang} />}
       <CookieConsent />
     </div>
   );

@@ -5,14 +5,17 @@ import { test, expect } from '@playwright/test';
  * Requires: Auth + Firestore emulators on 9099/8089 and the frontend built
  * with VITE_USE_EMULATORS=1 (run via scripts/e2e-dashboard.mjs).
  *
- * Covers: simplified authenticated header, compact status strip, four live
- * widgets, ?view= URL sync + back/forward, single Support/Help trigger,
- * EN/FR/ES labels, mobile drawer focus trap, and profile-menu logout.
+ * Covers: signed-in dashboard chrome (no public footer), compact status strip,
+ * four live widgets on the dashboard overview only, dedicated workspace panels
+ * for ?view= without stacked widgets, Career Coach target-role validation plus
+ * loading/success/error states, single canonical actions, EN/FR/ES labels,
+ * mobile drawer focus trap, and profile-menu logout.
  */
 
 const AUTH_HOST = 'http://127.0.0.1:9099';
+const FIRESTORE_HOST = 'http://127.0.0.1:8089';
 
-async function signUpOnEmulator(email: string, password: string) {
+async function signUpOnEmulator(email: string, password: string): Promise<string> {
   const res = await fetch(
     `${AUTH_HOST}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=emulator`,
     {
@@ -25,13 +28,92 @@ async function signUpOnEmulator(email: string, password: string) {
   if (!res.ok && !(data.error && data.error.message === 'EMAIL_EXISTS')) {
     throw new Error(`signup failed: ${JSON.stringify(data)}`);
   }
+  if (!data.localId) throw new Error(`signup did not return a uid: ${JSON.stringify(data)}`);
+  return String(data.localId);
+}
+
+async function seedBusinessUser(uid: string) {
+  const body = JSON.stringify({
+    fields: {
+      planId: { stringValue: 'professional' },
+      paid: { booleanValue: true },
+      paymentStatus: { stringValue: 'paid' },
+      hasActiveSubscription: { booleanValue: true },
+    },
+  });
+  const projects = ['resumora-live', 'demo-resumora'];
+  let lastError = '';
+  for (const project of projects) {
+    const res = await fetch(
+      `${FIRESTORE_HOST}/v1/projects/${project}/databases/(default)/documents/users/${uid}`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer owner' },
+        body,
+      }
+    );
+    if (res.ok) return;
+    lastError = `${res.status} ${await res.text().catch(() => '')}`;
+  }
+  throw new Error(`failed to seed Firestore user doc: ${lastError}`);
 }
 
 test.describe('Resumora live client dashboard (isolated emulator account)', () => {
-  test('login -> live widgets -> views -> i18n -> mobile drawer -> logout', async ({ page }) => {
+  test('paid client dashboard: overview only -> workspaces -> career coach -> i18n -> mobile -> logout', async ({
+    page,
+  }) => {
     const email = `e2e_${Date.now()}@test.resumora`;
     const password = 'TestPass123!';
-    await signUpOnEmulator(email, password);
+    const uid = await signUpOnEmulator(email, password);
+    await seedBusinessUser(uid);
+
+    const careerCalls: Array<{
+      action?: string;
+      inputs?: { targetRole?: string };
+      lang?: string;
+    }> = [];
+    let careerMode: 'success' | 'error' = 'success';
+
+    await page.route('**/api/refund-preview**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ refund_cents: 0 }),
+      });
+    });
+    await page.route('**/api/refunds**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ refunds: [], payments: [] }),
+      });
+    });
+    await page.route('**/api/career-services', async (route) => {
+      const payload = route.request().postDataJSON() || {};
+      careerCalls.push(payload);
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      if (careerMode === 'error') {
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'Simulated career service failure' }),
+        });
+        return;
+      }
+      const action = String(payload.action || '');
+      const role = String(payload.inputs?.targetRole || '');
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ok: true,
+          code: 'OK',
+          source: 'fallback',
+          action,
+          sections: [{ title: `Prepared for ${role}`, lines: [`${action} ready`] }],
+        }),
+      });
+    });
 
     await page.goto('/login');
     await page.locator('input[type="email"], input[name="email"]').first().fill(email);
@@ -42,6 +124,9 @@ test.describe('Resumora live client dashboard (isolated emulator account)', () =
       .click();
 
     await expect(page.locator('.rm-dashboard')).toBeVisible({ timeout: 30000 });
+
+    // Signed-in dashboard must not render the public footer.
+    await expect(page.locator('.site-footer')).toHaveCount(0);
 
     // Simplified authenticated header: brand + language switcher + plan pill + profile menu only.
     const header = page.locator('.site-header');
@@ -57,14 +142,14 @@ test.describe('Resumora live client dashboard (isolated emulator account)', () =
     await expect(page.locator('.rm-grid')).toHaveCount(0);
     await expect(page.locator('.rm-actions')).toHaveCount(0);
 
-    // Compact status strip: four live data points.
+    // Dashboard overview only: status strip + four live widgets.
+    await expect(page.locator('.rm')).toHaveCount(1);
     await expect(page.locator('.rm-status__item')).toHaveCount(4);
     for (const label of ['Current Plan', 'Payment', 'Free Edits', 'Downloads Remaining']) {
       await expect(page.locator('.rm-status', { hasText: label })).toBeVisible();
     }
     await expect(page.locator('.rm-status .rm-skeleton')).toHaveCount(0, { timeout: 20000 });
 
-    // Four live widgets with real data/state and one contextual action each.
     await expect(page.locator('.rm-widget')).toHaveCount(4);
     for (const title of [
       'Resume & Downloads',
@@ -78,42 +163,139 @@ test.describe('Resumora live client dashboard (isolated emulator account)', () =
     await expect(page.locator('[data-widget="resume"] .rm-widget__action')).toBeVisible();
     await expect(page.locator('[data-widget="job"] .rm-widget__action')).toBeVisible();
     await expect(page.locator('[data-widget="career"] .rm-widget__action')).toBeVisible();
-    await expect(page.locator('[data-widget="account"] .rm-widget__action')).toBeVisible();
+    // Billing & Receipts is owned solely by the sidebar (no duplicate widget button).
+    await expect(page.locator('[data-widget="account"] .rm-widget__action')).toHaveCount(0);
+    await expect(
+      page.locator('.rm-main').getByRole('button', { name: 'Billing & Receipts' })
+    ).toHaveCount(0);
     await page.screenshot({ path: 'tests/artifacts/dashboard-en.png', fullPage: true });
 
-    // Widget action -> ?view= resume + active sidebar + workspace content.
+    // Widget action -> ?view=resume: dedicated module, no stacked overview widgets.
     await page.locator('[data-widget="resume"] .rm-widget__action').click();
     await expect(page).toHaveURL(/view=resume/);
     await expect(page.locator('.rm-sidebar__item[data-view="resume"]')).toHaveAttribute(
       'aria-current',
       'page'
     );
+    await expect(page.locator('.rm-widgets')).toHaveCount(0);
+    await expect(page.locator('.rm-status')).toHaveCount(0);
+    await expect(page.locator('.rm')).toHaveCount(0);
+    await expect(page.locator('.site-footer')).toHaveCount(0);
     await expect(page.locator('.account-card h2').filter({ hasText: 'My Resume' })).toBeVisible();
     await expect(page.locator('.account-card', { hasText: 'Edit My Resume' })).toBeVisible();
 
-    // Browser back returns to the dashboard (URL sync preserved).
+    // Browser back returns to the dashboard overview (URL sync preserved).
     await page.goBack();
     await expect(page).not.toHaveURL(/view=resume/);
     await expect(page.locator('.rm-widgets')).toBeVisible();
+    await expect(page.locator('.rm-status__item')).toHaveCount(4);
 
-    // Job widget -> workspace; sidebar -> Career Coach.
+    // Job widget -> dedicated workspace without widget/status stacking.
     await page.locator('[data-widget="job"] .rm-widget__action').click();
     await expect(page).toHaveURL(/view=job/);
     await expect(page.locator('.rm-sidebar__item[data-view="job"]')).toHaveAttribute(
       'aria-current',
       'page'
     );
+    await expect(page.locator('.rm-widgets')).toHaveCount(0);
+    await expect(page.locator('.rm-status')).toHaveCount(0);
+    await expect(page.locator('.site-footer')).toHaveCount(0);
     await expect(page.locator('.account-card h2')).toContainText('Job Application Assistant');
 
+    // Sidebar -> Career Coach: single dedicated panel only.
     await page.locator('.rm-sidebar__item[data-view="career"]').click();
     await expect(page).toHaveURL(/view=career/);
+    await expect(page.locator('.rm-widgets')).toHaveCount(0);
+    await expect(page.locator('.rm-status')).toHaveCount(0);
+    await expect(page.locator('.rm')).toHaveCount(0);
+    await expect(page.locator('.site-footer')).toHaveCount(0);
+    await expect(page.locator('.account-card h2')).toHaveCount(1);
     await expect(page.locator('.account-card h2')).toContainText('Career Coach');
+    await expect(page.getByRole('button', { name: 'Generate Interview Questions' })).toHaveCount(1);
+    for (const tab of ['Interview', 'Career Plan', 'Job Search']) {
+      await expect(page.locator('.mode-tabs [role="tab"]', { hasText: tab })).toBeVisible();
+    }
 
-    // Account & Billing widget -> canonical Billing & Receipts workspace section.
+    // Missing target role: inline validation, focus, no API call, no job-match error leak.
+    const roleInput = page.locator('#rm-career-role');
+    await expect(roleInput).toBeVisible();
+    await page.getByRole('button', { name: 'Generate Interview Questions' }).click();
+    await expect(page.getByRole('alert')).toContainText(
+      'Enter your target role before running a Career Coach action.'
+    );
+    await expect(roleInput).toBeFocused();
+    await expect(roleInput).toHaveAttribute('aria-invalid', 'true');
+    expect(careerCalls.length).toBe(0);
+    await expect(page.locator('body')).not.toContainText('Job analysis failed');
+
+    // Valid target role: loading -> success, reactive localStorage activity, no reload.
+    const targetRole = 'Senior Product Manager';
+    await roleInput.fill(targetRole);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Generate Interview Questions' }).click();
+    await expect(
+      page.locator('.account-card [role="status"]', {
+        hasText: 'Preparing your coaching guidance…',
+      })
+    ).toBeVisible();
+    await expect(page.locator('.job-match-results')).toContainText(`Prepared for ${targetRole}`);
+    await expect(page.locator('.job-match-results')).toContainText('interview_questions ready');
+    expect(careerCalls.length).toBe(1);
+    expect(careerCalls[0].action).toBe('interview_questions');
+    expect(careerCalls[0].inputs?.targetRole).toBe(targetRole);
+    const activity = await page.evaluate((key) => {
+      return JSON.parse(window.localStorage.getItem(key) || 'null');
+    }, `resumora_client_activity_v1:${uid}`);
+    expect(activity?.targetRole).toBe(targetRole);
+    expect(activity?.interviewActions).toContain('interview_questions');
+
+    // Error state: localized Career Coach error (never the job-analysis message).
+    careerMode = 'error';
+    await page.getByRole('button', { name: 'Generate Interview Answers' }).click();
+    await expect(
+      page.locator('.account-card [role="status"]', {
+        hasText: 'Preparing your coaching guidance…',
+      })
+    ).toBeVisible();
+    await expect(page.getByRole('alert')).toContainText(
+      'Career Coach could not complete that request. Please try again.'
+    );
+    await expect(page.locator('body')).not.toContainText('Job analysis failed');
+    expect(careerCalls.length).toBe(2);
+
+    // Tabs remain functional and share the single target-role field.
+    careerMode = 'success';
+    await page.locator('.mode-tabs [role="tab"]', { hasText: 'Career Plan' }).click();
+    await expect(
+      page.locator('.mode-tabs [role="tab"]', { hasText: 'Career Plan' })
+    ).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#rm-career-role')).toHaveValue(targetRole);
+    await page.getByRole('button', { name: 'Build My Career Strategy' }).click();
+    await expect(page.locator('.job-match-results')).toContainText('career_strategy ready');
+    expect(careerCalls[2].action).toBe('career_strategy');
+    expect(careerCalls[2].inputs?.targetRole).toBe(targetRole);
+
+    await page.locator('.mode-tabs [role="tab"]', { hasText: 'Job Search' }).click();
+    await expect(
+      page.locator('.mode-tabs [role="tab"]', { hasText: 'Job Search' })
+    ).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('button', { name: 'Optimize My LinkedIn Profile' }).click();
+    await expect(page.locator('.job-match-results')).toContainText('linkedin_optimization ready');
+    expect(careerCalls[3].action).toBe('linkedin_optimization');
+
+    // Dashboard reacts to saved activity without a reload.
     await page.locator('.rm-sidebar__item[data-view="dashboard"]').click();
     await expect(page.locator('.rm-widgets')).toBeVisible();
-    await page.locator('[data-widget="account"] .rm-widget__action').click();
+    const careerWidget = page.locator('[data-widget="career"]');
+    await expect(careerWidget).toContainText('1/4');
+    await expect(careerWidget).toContainText('Generate Interview Answers');
+    await expect(careerWidget).toContainText(targetRole);
+
+    // Canonical sidebar Billing & Receipts -> account workspace with payments open.
+    await page.locator('.rm-sidebar__item[data-view="billing"]').click();
     await expect(page).toHaveURL(/view=billing/);
+    await expect(page.locator('.rm-widgets')).toHaveCount(0);
+    await expect(page.locator('.site-footer')).toHaveCount(0);
     await expect(page.locator('.account-card h2')).toContainText('My Account');
     await expect(page.locator('#rm-payments')).toHaveAttribute('open', '');
 
@@ -125,7 +307,7 @@ test.describe('Resumora live client dashboard (isolated emulator account)', () =
     await page.keyboard.press('Escape');
     await expect(page.locator('#client-support-panel')).toHaveCount(0);
 
-    // Language switching via the header keeps the account dashboard mounted.
+    // Language switching via the header keeps the account dashboard mounted, footer stays hidden.
     await page.locator('.rm-sidebar__item[data-view="dashboard"]').click();
     await expect(page.locator('.rm-widgets')).toBeVisible();
 
@@ -134,6 +316,7 @@ test.describe('Resumora live client dashboard (isolated emulator account)', () =
     await expect(page.locator('.rm-widget', { hasText: 'CV et téléchargements' })).toBeVisible({
       timeout: 30000,
     });
+    await expect(page.locator('.site-footer')).toHaveCount(0);
     await expect(page.locator('.rm-sidebar__item[data-view="resume"]')).toContainText('Mon CV');
     await page.screenshot({ path: 'tests/artifacts/dashboard-fr.png', fullPage: true });
 
@@ -142,6 +325,7 @@ test.describe('Resumora live client dashboard (isolated emulator account)', () =
     await expect(page.locator('.rm-widget', { hasText: 'Currículum y descargas' })).toBeVisible({
       timeout: 30000,
     });
+    await expect(page.locator('.site-footer')).toHaveCount(0);
     await expect(page.locator('.rm-sidebar__item[data-view="resume"]')).toContainText(
       'Mi currículum'
     );
@@ -172,6 +356,7 @@ test.describe('Resumora live client dashboard (isolated emulator account)', () =
     await page.keyboard.press('Escape');
     await expect(page.locator('#rm-sidebar')).not.toHaveClass(/is-open/);
     await expect(page.locator('.rm-mobile-menu')).toBeFocused();
+    await expect(page.locator('.site-footer')).toHaveCount(0);
     await page.screenshot({ path: 'tests/artifacts/dashboard-mobile.png', fullPage: true });
     await page.setViewportSize({ width: 1280, height: 720 });
 
@@ -180,5 +365,10 @@ test.describe('Resumora live client dashboard (isolated emulator account)', () =
     await expect(page.locator('#site-profile-menu')).toBeVisible();
     await page.locator('#site-profile-menu button[role="menuitem"]').click();
     await expect(page.locator('.site-header a.nav-login')).toBeVisible({ timeout: 20000 });
+
+    // Public pages still own the global footer (not removed globally).
+    await page.goto('/');
+    await expect(page.locator('.site-footer')).toHaveCount(1);
+    await expect(page.locator('.site-footer')).toBeVisible();
   });
 });
