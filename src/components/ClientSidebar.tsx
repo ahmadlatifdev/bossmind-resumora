@@ -152,11 +152,46 @@ export default function ClientSidebar({
 }: ClientSidebarProps) {
   const L = COPY[lang === 'fr' || lang === 'es' ? lang : 'en'];
   const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const sidebarRef = useRef<HTMLElement | null>(null);
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return undefined;
+    const getFocusable = () => {
+      const root = sidebarRef.current;
+      if (!root) return [] as HTMLElement[];
+      return Array.from(
+        root.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => el.offsetParent !== null);
+    };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+        menuBtnRef.current?.focus();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = getFocusable();
+      if (!focusable.length) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      const inside = !!active && !!sidebarRef.current?.contains(active);
+      if (event.shiftKey) {
+        if (!inside || active === first) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (!inside || active === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener('keydown', onKey);
     const timer = window.setTimeout(() => closeBtnRef.current?.focus(), 80);
@@ -176,6 +211,7 @@ export default function ClientSidebar({
           aria-expanded={open}
           aria-controls="rm-sidebar"
           aria-label={L.menu}
+          ref={menuBtnRef}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 7h16M4 12h16M4 17h16" />
@@ -199,6 +235,9 @@ export default function ClientSidebar({
         id="rm-sidebar"
         className={`rm-sidebar${open ? ' is-open' : ''}`}
         aria-label={L.navAria}
+        role={open ? 'dialog' : undefined}
+        aria-modal={open ? 'true' : undefined}
+        ref={sidebarRef}
       >
         <div className="rm-sidebar__head">
           <a

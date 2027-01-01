@@ -17,7 +17,7 @@ import {
   reportClientIssue,
   requestRecoveryGrant,
 } from '../lib/resumeApi.js';
-import { refundButtonState, selectCurrentReceipt } from '../lib/refundState.mjs';
+import { refundButtonState } from '../lib/refundState.mjs';
 import ResumeViewer from '../components/ResumeViewer';
 import ClientSidebar, { type ClientView } from '../components/ClientSidebar';
 import { getPlanById, localize, getTierLimits } from '../lib/plans.js';
@@ -33,76 +33,324 @@ import { doc, getDoc } from 'firebase/firestore';
 import { useUserJourney } from '../lib/useUserJourney';
 import './account.css';
 import './resumora-overview.css';
-const overviewCopy = {
-  en: [
-    'Client dashboard',
-    'Welcome back',
-    'Current plan',
-    'Payment',
-    'Paid',
-    'Free edits',
-    'remaining',
-    'View receipt',
-    'Request refund',
-    'Plan benefits',
-    'Your workspace',
-    'My Resume',
-    'Job Application Assistant',
-    'Career Coach',
-    'My Account',
-    'Edit, preview & download',
-    'Tailor your application',
-    'Prepare for interviews',
-    'Payments, support & settings',
-    'Check status',
-    'Receipt unavailable for this purchase.',
-  ],
-  fr: [
-    'Tableau de bord',
-    'Bon retour',
-    'Forfait actuel',
-    'Paiement',
-    'Payé',
-    'Modifications gratuites',
-    'disponibles',
-    'Voir le reçu',
-    'Demander un remboursement',
-    'Avantages',
-    'Votre espace',
-    'Mon CV',
-    'Assistant de candidature',
-    'Coach de carrière',
-    'Mon compte',
-    'Modifier, consulter et télécharger',
-    'Adapter votre candidature',
-    'Préparer vos entretiens',
-    'Paiements, aide et paramètres',
-    'Vérifier',
-    'Reçu indisponible pour cet achat.',
-  ],
-  es: [
-    'Panel de cliente',
-    'Hola',
-    'Plan actual',
-    'Pago',
-    'Pagado',
-    'Ediciones gratuitas',
-    'disponibles',
-    'Ver recibo',
-    'Solicitar reembolso',
-    'Ventajas del plan',
-    'Tu espacio',
-    'Mi currículum',
-    'Asistente de solicitudes',
-    'Orientación profesional',
-    'Mi cuenta',
-    'Editar, revisar y descargar',
-    'Adapta tu candidatura',
-    'Prepara tus entrevistas',
-    'Pagos, ayuda y ajustes',
-    'Verificar',
-    'Recibo no disponible para esta compra.',
-  ],
+const DASHBOARD_COPY = {
+  en: {
+    kicker: 'Client dashboard',
+    welcome: 'Welcome back',
+    statusAria: 'Account status overview',
+    currentPlan: 'Current Plan',
+    payment: 'Payment',
+    paid: 'Paid',
+    freeEdits: 'Free Edits',
+    remaining: 'remaining',
+    downloads: 'Downloads Remaining',
+    unlimited: 'Unlimited',
+    noPlan: 'No plan',
+    pendingPayment: 'Pending',
+    refunded: 'Refunded',
+    loading: 'Loading your live dashboard…',
+    loadError: 'We could not load your live account details.',
+    retry: 'Try again',
+    workspaceTitle: 'Live overview',
+    widgetsAria: 'Live dashboard widgets',
+    resume: {
+      title: 'Resume & Downloads',
+      subtitle: 'Resume readiness and plan allowances',
+      loading: 'Checking your resume…',
+      empty: 'No resume saved yet. Upload or build yours to get started.',
+      error: 'Resume status is unavailable right now.',
+      complete: 'complete',
+      lastEdited: 'Last edited',
+      notEdited: 'Not edited yet',
+      downloadsLeft: 'downloads left',
+      editsLeft: 'free edits left',
+      downloading: 'Preparing your download…',
+      action: 'Continue',
+      actionStart: 'Start resume',
+    },
+    job: {
+      title: 'Job Application Assistant',
+      subtitle: 'Your latest tailoring session',
+      analyzing: 'Analyzing your latest job match…',
+      empty: 'No job analyzed yet. Paste a job description to tailor your resume.',
+      lastTailored: 'Last tailored job',
+      stateAnalyzed: 'Analyzed',
+      stateApplied: 'Tailored resume applied',
+      stateApplying: 'Applying tailoring…',
+      targetRole: 'Recent target role',
+      noTargetRole: 'No target role yet',
+      error: 'The last job analysis needs attention.',
+      action: 'Open assistant',
+      actionStart: 'Tailor a job',
+      matchScore: '{score}% match',
+    },
+    career: {
+      title: 'Career Coach',
+      subtitle: 'Interview prep and career strategy',
+      progressLabel: 'Interview prep progress',
+      nextStep: 'Next step',
+      nextStart: 'Start interview prep',
+      nextAllDone: 'Review your interview answers',
+      nextTarget: 'Set your target role',
+      lastSession: 'Last session',
+      stepsDone: 'steps completed',
+      working: 'Preparing your coaching guidance…',
+      error: 'Your last career session needs attention.',
+      action: 'Open coach',
+      actionStart: 'Start interview prep',
+    },
+    account: {
+      title: 'Account & Billing',
+      subtitle: 'Plan status and billing next steps',
+      planActive: 'Active',
+      planInactive: 'Inactive',
+      planLabel: 'Plan status',
+      paymentLabel: 'Payment status',
+      nextLabel: 'Next action',
+      nextChoose: 'Choose the plan that fits your goals.',
+      nextManage: 'Manage billing and receipts.',
+      nextRefunded: 'Review your billing history and refund status.',
+      nextPending: 'Check your payment status or contact support.',
+      action: 'Billing & Receipts',
+      loading: 'Loading plan and billing status…',
+    },
+  },
+  fr: {
+    kicker: 'Tableau de bord client',
+    welcome: 'Bon retour',
+    statusAria: 'Vue d’ensemble du statut du compte',
+    currentPlan: 'Forfait actuel',
+    payment: 'Paiement',
+    paid: 'Payé',
+    freeEdits: 'Modifications gratuites',
+    remaining: 'restantes',
+    downloads: 'Téléchargements restants',
+    unlimited: 'Illimité',
+    noPlan: 'Aucun forfait',
+    pendingPayment: 'En attente',
+    refunded: 'Remboursé',
+    loading: 'Chargement de votre tableau de bord en direct…',
+    loadError: 'Impossible de charger les détails de votre compte.',
+    retry: 'Réessayer',
+    workspaceTitle: 'Vue en direct',
+    widgetsAria: 'Widgets en direct du tableau de bord',
+    resume: {
+      title: 'CV et téléchargements',
+      subtitle: 'État de votre CV et allocations du forfait',
+      loading: 'Vérification de votre CV…',
+      empty: 'Aucun CV enregistré. Importez ou créez le vôtre pour commencer.',
+      error: 'L’état du CV est indisponible pour le moment.',
+      complete: 'terminé',
+      lastEdited: 'Dernière modification',
+      notEdited: 'Pas encore modifié',
+      downloadsLeft: 'téléchargements restants',
+      editsLeft: 'modifications gratuites restantes',
+      downloading: 'Préparation de votre téléchargement…',
+      action: 'Continuer',
+      actionStart: 'Créer mon CV',
+    },
+    job: {
+      title: 'Assistant de candidature',
+      subtitle: 'Votre dernière session d’adaptation',
+      analyzing: 'Analyse de votre dernière correspondance d’emploi…',
+      empty: 'Aucune offre analysée. Collez une description de poste pour adapter votre CV.',
+      lastTailored: 'Dernier poste adapté',
+      stateAnalyzed: 'Analysé',
+      stateApplied: 'CV adapté appliqué',
+      stateApplying: 'Application de l’adaptation…',
+      targetRole: 'Poste cible récent',
+      noTargetRole: 'Aucun poste cible pour le moment',
+      error: 'La dernière analyse d’emploi nécessite votre attention.',
+      action: 'Ouvrir l’assistant',
+      actionStart: 'Adapter une offre',
+      matchScore: '{score} % de correspondance',
+    },
+    career: {
+      title: 'Coach de carrière',
+      subtitle: 'Préparation d’entretien et stratégie de carrière',
+      progressLabel: 'Progression de préparation d’entretien',
+      nextStep: 'Prochaine étape',
+      nextStart: 'Commencer la préparation d’entretien',
+      nextAllDone: 'Relisez vos réponses d’entretien',
+      nextTarget: 'Définissez votre poste cible',
+      lastSession: 'Dernière session',
+      stepsDone: 'étapes terminées',
+      working: 'Préparation de vos conseils carrière…',
+      error: 'Votre dernière session carrière nécessite votre attention.',
+      action: 'Ouvrir le coach',
+      actionStart: 'Préparer un entretien',
+    },
+    account: {
+      title: 'Compte et facturation',
+      subtitle: 'Statut du forfait et prochaines étapes de facturation',
+      planActive: 'Actif',
+      planInactive: 'Inactif',
+      planLabel: 'Statut du forfait',
+      paymentLabel: 'Statut du paiement',
+      nextLabel: 'Prochaine action',
+      nextChoose: 'Choisissez le forfait adapté à vos objectifs.',
+      nextManage: 'Gérer la facturation et les reçus.',
+      nextRefunded: 'Consultez votre historique de facturation et le statut du remboursement.',
+      nextPending: 'Vérifiez votre paiement ou contactez le support.',
+      action: 'Facturation et reçus',
+      loading: 'Chargement du forfait et de la facturation…',
+    },
+  },
+  es: {
+    kicker: 'Panel de cliente',
+    welcome: 'Hola',
+    statusAria: 'Resumen del estado de la cuenta',
+    currentPlan: 'Plan actual',
+    payment: 'Pago',
+    paid: 'Pagado',
+    freeEdits: 'Ediciones gratuitas',
+    remaining: 'restantes',
+    downloads: 'Descargas restantes',
+    unlimited: 'Ilimitadas',
+    noPlan: 'Sin plan',
+    pendingPayment: 'Pendiente',
+    refunded: 'Reembolsado',
+    loading: 'Cargando su panel en directo…',
+    loadError: 'No pudimos cargar los detalles de su cuenta.',
+    retry: 'Reintentar',
+    workspaceTitle: 'Vista en directo',
+    widgetsAria: 'Widgets en directo del panel',
+    resume: {
+      title: 'Currículum y descargas',
+      subtitle: 'Estado de su currículum y límites del plan',
+      loading: 'Comprobando su currículum…',
+      empty: 'Aún no hay currículum guardado. Suba o cree el suyo para empezar.',
+      error: 'El estado del currículum no está disponible ahora.',
+      complete: 'completado',
+      lastEdited: 'Última edición',
+      notEdited: 'Aún sin editar',
+      downloadsLeft: 'descargas restantes',
+      editsLeft: 'ediciones gratuitas restantes',
+      downloading: 'Preparando su descarga…',
+      action: 'Continuar',
+      actionStart: 'Crear currículum',
+    },
+    job: {
+      title: 'Asistente de solicitudes',
+      subtitle: 'Su última sesión de adaptación',
+      analyzing: 'Analizando su última coincidencia de empleo…',
+      empty: 'Aún no hay ofertas analizadas. Pegue una descripción para adaptar su currículum.',
+      lastTailored: 'Último puesto adaptado',
+      stateAnalyzed: 'Analizado',
+      stateApplied: 'Currículum adaptado aplicado',
+      stateApplying: 'Aplicando la adaptación…',
+      targetRole: 'Puesto objetivo reciente',
+      noTargetRole: 'Aún sin puesto objetivo',
+      error: 'El último análisis de empleo necesita su atención.',
+      action: 'Abrir asistente',
+      actionStart: 'Adaptar una oferta',
+      matchScore: '{score}% de coincidencia',
+    },
+    career: {
+      title: 'Orientación profesional',
+      subtitle: 'Preparación de entrevistas y estrategia profesional',
+      progressLabel: 'Progreso de preparación de entrevistas',
+      nextStep: 'Siguiente paso',
+      nextStart: 'Comenzar preparación de entrevistas',
+      nextAllDone: 'Revise sus respuestas de entrevista',
+      nextTarget: 'Defina su puesto objetivo',
+      lastSession: 'Última sesión',
+      stepsDone: 'pasos completados',
+      working: 'Preparando sus consejos profesionales…',
+      error: 'Su última sesión profesional necesita su atención.',
+      action: 'Abrir orientador',
+      actionStart: 'Preparar una entrevista',
+    },
+    account: {
+      title: 'Cuenta y facturación',
+      subtitle: 'Estado del plan y próximos pasos de facturación',
+      planActive: 'Activo',
+      planInactive: 'Inactivo',
+      planLabel: 'Estado del plan',
+      paymentLabel: 'Estado del pago',
+      nextLabel: 'Próxima acción',
+      nextChoose: 'Elija el plan que mejor se adapte a sus objetivos.',
+      nextManage: 'Gestionar facturación y recibos.',
+      nextRefunded: 'Revise su historial de facturación y el estado del reembolso.',
+      nextPending: 'Compruebe su pago o contacte con soporte.',
+      action: 'Facturación y recibos',
+      loading: 'Cargando el plan y la facturación…',
+    },
+  },
+};
+
+type DashboardCopy = (typeof DASHBOARD_COPY)['en'];
+
+type ClientActivity = {
+  targetRole: string;
+  lastJob: {
+    label: string;
+    score: number;
+    state: 'analyzed' | 'applied';
+    updatedAt: string;
+  } | null;
+  interviewActions: string[];
+  lastInterviewAction: string;
+  lastInterviewAt: string;
+  lastCareerAction: string;
+  lastCareerAt: string;
+};
+
+function emptyActivity(): ClientActivity {
+  return {
+    targetRole: '',
+    lastJob: null,
+    interviewActions: [],
+    lastInterviewAction: '',
+    lastInterviewAt: '',
+    lastCareerAction: '',
+    lastCareerAt: '',
+  };
+}
+
+function activityStorageKey(uid: string) {
+  return `resumora_client_activity_v1:${uid}`;
+}
+
+function readActivity(uid: string | undefined): ClientActivity {
+  if (!uid) return emptyActivity();
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(activityStorageKey(uid)) || 'null');
+    if (!parsed || typeof parsed !== 'object') return emptyActivity();
+    return {
+      ...emptyActivity(),
+      ...parsed,
+      interviewActions: Array.isArray(parsed.interviewActions) ? parsed.interviewActions : [],
+    };
+  } catch {
+    return emptyActivity();
+  }
+}
+
+function computeResumeCompleteness(draft: Record<string, any> | null | undefined) {
+  if (!draft) return 0;
+  const hasItems = (value: any) =>
+    Array.isArray(value) ? value.length > 0 : String(value || '').trim().length > 0;
+  const checks = [
+    String(draft.name || '').trim().length > 0,
+    String(draft.email || draft.phone || '').trim().length > 0,
+    String(draft.summary || '').trim().length > 0,
+    hasItems(draft.skills),
+    hasItems(draft.experience),
+    hasItems(draft.education),
+  ];
+  return Math.round((checks.filter(Boolean).length / checks.length) * 100);
+}
+
+const RESUME_DOWNLOAD_LIMITS: Record<string, number> = {
+  basic: 3,
+  balanced: 5,
+  professional: Infinity,
+  advanced: 5,
+  starter: 3,
+  pro: 5,
+  business: Infinity,
+  enterprise: 5,
 };
 
 const CLIENT_VIEWS: ClientView[] = [
@@ -422,13 +670,25 @@ export default function AccountPage() {
   const [emailVerified, setEmailVerified] = useState(user?.emailVerified ?? true);
   const [counters, setCounters] = useState<{
     editsUsed: number;
+    downloadsUsed: number;
     lastEditAt: string | null;
     recentEdits: number;
   }>({
     editsUsed: 0,
+    downloadsUsed: 0,
     lastEditAt: null,
     recentEdits: 0,
   });
+  const [countersLoading, setCountersLoading] = useState(true);
+  const [dashboardError, setDashboardError] = useState(false);
+  const [dashboardRefreshKey, setDashboardRefreshKey] = useState(0);
+  const [resumeInfo, setResumeInfo] = useState<{
+    status: 'loading' | 'ready' | 'empty' | 'error';
+    completeness: number;
+    updatedAt: string;
+    name: string;
+  }>({ status: 'loading', completeness: 0, updatedAt: '', name: '' });
+  const [activity, setActivity] = useState<ClientActivity>(() => emptyActivity());
   const [payStatus, setPayStatus] = useState<string>('');
   const [refundEligible, setRefundEligible] = useState<boolean | null>(null);
   const [refundPreviewData, setRefundPreviewData] = useState<any>(null);
@@ -477,6 +737,84 @@ export default function AccountPage() {
 
   const tierLimits = getTierLimits(planId);
   const hasLuxuryPdfs = subscriptionActive && tierLimits.hasLuxuryPdfs;
+  const langKey: 'en' | 'fr' | 'es' = lang === 'fr' || lang === 'es' ? lang : 'en';
+  const D: DashboardCopy = DASHBOARD_COPY[langKey];
+
+  const downloadLimit =
+    hasActivePaidPlan && planId ? (RESUME_DOWNLOAD_LIMITS[String(planId)] ?? 0) : 0;
+  const downloadsRemaining =
+    downloadLimit === Infinity ? Infinity : Math.max(0, downloadLimit - counters.downloadsUsed);
+  const downloadsAvailable = hasActivePaidPlan && downloadLimit !== 0;
+  const freeEditsRemaining = subscriptionActive
+    ? Math.max(0, tierLimits.editsLimit - counters.editsUsed)
+    : null;
+  const effectivePaymentStatus = payStatus || (subscriptionActive ? 'paid' : '') || '';
+  const paymentStatusText =
+    effectivePaymentStatus === 'paid'
+      ? D.paid
+      : effectivePaymentStatus === 'refunded'
+        ? D.refunded
+        : effectivePaymentStatus === 'pending'
+          ? D.pendingPayment
+          : '—';
+
+  const interviewActionKeys = isBusiness
+    ? ['interview_questions', 'interview_answers', 'difficult_questions', 'introduction_pitch']
+    : isProOrBusiness
+      ? ['interview_questions']
+      : [];
+  const interviewCompleted = interviewActionKeys.filter((key) =>
+    activity.interviewActions.includes(key)
+  ).length;
+  const interviewTotal = interviewActionKeys.length;
+  const nextInterviewAction = interviewActionKeys.find(
+    (key) => !activity.interviewActions.includes(key)
+  );
+  const nextInterviewLabel = nextInterviewAction
+    ? t(lang, `account.career.actions.${nextInterviewAction}`)
+    : interviewCompleted > 0
+      ? D.career.nextAllDone
+      : D.career.nextStart;
+  const nextBillingStep =
+    effectivePaymentStatus === 'paid'
+      ? D.account.nextManage
+      : effectivePaymentStatus === 'refunded'
+        ? D.account.nextRefunded
+        : effectivePaymentStatus === 'pending'
+          ? D.account.nextPending
+          : D.account.nextChoose;
+  const lastEditedRaw = resumeInfo.updatedAt || counters.lastEditAt || '';
+  const lastEditedDate = lastEditedRaw ? new Date(lastEditedRaw) : null;
+  const lastEditedLabel =
+    lastEditedDate && !Number.isNaN(lastEditedDate.getTime())
+      ? lastEditedDate.toLocaleDateString(
+          langKey === 'fr' ? 'fr-CA' : langKey === 'es' ? 'es' : 'en',
+          { month: 'short', day: 'numeric', year: 'numeric' }
+        )
+      : D.resume.notEdited;
+  const lastCareerLabel = activity.lastCareerAction
+    ? t(lang, `account.career.actions.${activity.lastCareerAction}`) !==
+      `account.career.actions.${activity.lastCareerAction}`
+      ? t(lang, `account.career.actions.${activity.lastCareerAction}`)
+      : activity.lastCareerAction
+    : '';
+
+  const updateActivity = useCallback(
+    (updater: (prev: ClientActivity) => ClientActivity) => {
+      setActivity((prev) => {
+        const next = updater(prev);
+        try {
+          if (user?.uid) {
+            window.localStorage.setItem(activityStorageKey(user.uid), JSON.stringify(next));
+          }
+        } catch {
+          /* storage unavailable */
+        }
+        return next;
+      });
+    },
+    [user?.uid]
+  );
 
   const rawDisplayName =
     String(user?.displayName || '').trim() ||
@@ -484,6 +822,10 @@ export default function AccountPage() {
     t(lang, 'account.guestName');
   const firstName =
     rawDisplayName.split(/[\s._-]+/).filter(Boolean)[0] || t(lang, 'account.guestName');
+
+  useEffect(() => {
+    setActivity(readActivity(user?.uid));
+  }, [user?.uid]);
 
   // Keep the active workspace in sync with ?view=... so sidebar links,
   // workspace cards and browser back/forward stay connected.
@@ -626,33 +968,26 @@ export default function AccountPage() {
     }
   }
 
-  function handleCardSelect(key: ClientView) {
-    const next: ClientView = activeView === key ? 'dashboard' : key;
-    goToView(next);
-    setPendingSection('');
-    if (next === 'dashboard') {
-      window.scrollTo({ top: 0, behavior: 'auto' });
+  function openWidgetView(view: ClientView) {
+    setDrawerOpen(false);
+    if (view === 'billing') {
+      goToView('billing');
+      setPendingSection('payments');
+    } else if (view === 'support') {
+      goToView('support');
+      setPendingSection('support');
     } else {
-      window.requestAnimationFrame(() => {
-        document.getElementById('rm-content')?.scrollIntoView({ block: 'start' });
-      });
+      goToView(view);
+      setPendingSection('');
     }
+    window.requestAnimationFrame(() => {
+      document.getElementById('rm-content')?.scrollIntoView({ block: 'start' });
+    });
   }
 
-  const labels = overviewCopy[lang === 'fr' || lang === 'es' ? lang : 'en'];
   function showDetails(section: string) {
     goToView('account');
     setPendingSection(section);
-  }
-  function showCurrentReceipt() {
-    const id = refundPreviewData?.charge_id;
-    const link = selectCurrentReceipt(payments, id)?.receipt_url;
-    if (typeof link === 'string' && link.startsWith('https://pay.stripe.com/receipts/')) {
-      window.open(link, '_blank', 'noopener,noreferrer');
-      return;
-    }
-    showDetails('payments');
-    setToast({ type: 'error', text: labels[20] });
   }
   async function showRefundOptions() {
     if (refundBusy || checkingNow) return;
@@ -673,33 +1008,78 @@ export default function AccountPage() {
     return unsubscribe;
   }, []);
 
-  // Read the lifetime plan counters (display only — enforcement stays server-side).
+  // Read the lifetime plan counters (display only - enforcement stays server-side).
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
+    setCountersLoading(true);
+    setDashboardError(false);
     (async () => {
       try {
         const snap = await getDoc(doc(db, 'users', user.uid));
-        if (cancelled || !snap.exists()) return;
-        const data = snap.data() || {};
-        setCounters({
-          editsUsed: Number(data.editsUsed || 0),
-          lastEditAt: String(data.lastEditAt || ''),
-          recentEdits: Array.isArray(data.recentEditRequestIds)
-            ? data.recentEditRequestIds.length
-            : 0,
-        });
-        setPayStatus(
-          String(data.paymentStatus || (data.refundedAt ? 'refunded' : data.paid ? 'paid' : ''))
-        );
+        if (cancelled) return;
+        if (snap.exists()) {
+          const data = snap.data() || {};
+          setCounters({
+            editsUsed: Number(data.editsUsed || 0),
+            downloadsUsed: Number(data.downloadsUsed || 0),
+            lastEditAt: String(data.lastEditAt || ''),
+            recentEdits: Array.isArray(data.recentEditRequestIds)
+              ? data.recentEditRequestIds.length
+              : 0,
+          });
+          setPayStatus(
+            String(data.paymentStatus || (data.refundedAt ? 'refunded' : data.paid ? 'paid' : ''))
+          );
+        } else {
+          setCounters({
+            editsUsed: 0,
+            downloadsUsed: 0,
+            lastEditAt: null,
+            recentEdits: 0,
+          });
+          setPayStatus('');
+        }
       } catch {
-        /* keep zeros */
+        if (!cancelled) setDashboardError(true);
+      } finally {
+        if (!cancelled) setCountersLoading(false);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, dashboardRefreshKey]);
+
+  // Live resume summary for the dashboard widget (server draft is authoritative).
+  useEffect(() => {
+    if (!user || activeView !== 'dashboard') return undefined;
+    let cancelled = false;
+    setResumeInfo((prev) => ({ ...prev, status: 'loading' }));
+    (async () => {
+      try {
+        const data = await getResumeDraft();
+        if (cancelled) return;
+        if (data && data.found && data.draft) {
+          setResumeInfo({
+            status: 'ready',
+            completeness: computeResumeCompleteness(data.draft),
+            updatedAt: String(data.savedAt || data.draft.updatedAt || ''),
+            name: String(data.draft.name || ''),
+          });
+        } else {
+          setResumeInfo({ status: 'empty', completeness: 0, updatedAt: '', name: '' });
+        }
+      } catch {
+        if (!cancelled) {
+          setResumeInfo({ status: 'error', completeness: 0, updatedAt: '', name: '' });
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user, activeView, dashboardRefreshKey]);
 
   // Payment history: verified charges + receipts for the signed-in user.
   useEffect(() => {
@@ -1058,6 +1438,7 @@ export default function AccountPage() {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
+      setCounters((prev) => ({ ...prev, downloadsUsed: prev.downloadsUsed + 1 }));
       setToast({ type: 'success', text: t(lang, 'studio.downloadDraft') });
     } catch {
       setDownloadError(t(lang, 'account.downloadError'));
@@ -1075,8 +1456,15 @@ export default function AccountPage() {
       if (data && data.found && data.draft) {
         setViewerDraft(data.draft);
         setDraftLoadStatus('ready');
+        setResumeInfo({
+          status: 'ready',
+          completeness: computeResumeCompleteness(data.draft),
+          updatedAt: String(data.savedAt || data.draft.updatedAt || ''),
+          name: String(data.draft.name || ''),
+        });
       } else {
         setDraftLoadStatus('empty');
+        setResumeInfo({ status: 'empty', completeness: 0, updatedAt: '', name: '' });
       }
     } catch {
       setDraftLoadStatus('error');
@@ -1359,6 +1747,22 @@ export default function AccountPage() {
       }
       setJobResult(data);
       applyRequestIdRef.current = ''; // a new preview is a new operation
+      const roleLine =
+        jobDesc
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .find(Boolean) || '';
+      const jobLabel = roleLine.slice(0, 80) || D.job.title;
+      updateActivity((prev) => ({
+        ...prev,
+        targetRole: roleLine ? roleLine.slice(0, 80) : prev.targetRole,
+        lastJob: {
+          label: jobLabel,
+          score: Math.max(0, Math.min(100, Number(data?.match?.alignmentScore || 0))),
+          state: 'analyzed',
+          updatedAt: new Date().toISOString(),
+        },
+      }));
     } catch (err) {
       setJobError(err instanceof Error ? err.message : t(lang, 'account.job.failed'));
     } finally {
@@ -1398,6 +1802,12 @@ export default function AccountPage() {
         return;
       }
       setCareerResult(data);
+      updateActivity((prev) => ({
+        ...prev,
+        targetRole: careerRole.trim() ? careerRole.trim().slice(0, 80) : prev.targetRole,
+        lastCareerAction: action,
+        lastCareerAt: new Date().toISOString(),
+      }));
     } catch (err) {
       setCareerError(err instanceof Error ? err.message : t(lang, 'account.job.failed'));
     } finally {
@@ -1438,18 +1848,19 @@ export default function AccountPage() {
         return;
       }
       setInterviewResult(data);
+      updateActivity((prev) => ({
+        ...prev,
+        targetRole: careerRole.trim() ? careerRole.trim().slice(0, 80) : prev.targetRole,
+        interviewActions: prev.interviewActions.includes(action)
+          ? prev.interviewActions
+          : [...prev.interviewActions, action],
+        lastInterviewAction: action,
+        lastInterviewAt: new Date().toISOString(),
+      }));
     } catch (err) {
       setInterviewError(err instanceof Error ? err.message : t(lang, 'account.job.failed'));
     } finally {
       setCareerBusy(false);
-    }
-  }
-
-  async function handleLogout() {
-    try {
-      await auth.signOut();
-    } catch {
-      /* remain signed in on failure */
     }
   }
 
@@ -1494,6 +1905,13 @@ export default function AccountPage() {
     if (customizeBusy || !jobDesc.trim() || !jobResult || !jobResult.customizedResume) return;
     setCustomizeBusy(true);
     setJobError('');
+    const previousJob = activity.lastJob;
+    // Optimistic: the tailored state flips immediately, restored if applying fails.
+    updateActivity((prev) => ({
+      ...prev,
+      lastJob: prev.lastJob ? { ...prev.lastJob, state: 'applied' } : prev.lastJob,
+    }));
+    const restoreJob = () => updateActivity((prev) => ({ ...prev, lastJob: previousJob }));
     try {
       let token = '';
       try {
@@ -1524,6 +1942,7 @@ export default function AccountPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        restoreJob();
         const code = data && data.code;
         if (code === 'EDIT_LIMIT_REACHED') {
           setJobError(
@@ -1542,8 +1961,20 @@ export default function AccountPage() {
         return;
       }
       applyRequestIdRef.current = ''; // operation completed; next apply is a new operation
+      updateActivity((prev) => ({
+        ...prev,
+        lastJob: prev.lastJob
+          ? { ...prev.lastJob, state: 'applied', updatedAt: new Date().toISOString() }
+          : prev.lastJob,
+      }));
+      setCounters((prev) => ({
+        ...prev,
+        editsUsed: prev.editsUsed + 1,
+        lastEditAt: new Date().toISOString(),
+      }));
       setToast({ type: 'success', text: t(lang, 'account.job.applied') });
     } catch (err) {
+      restoreJob();
       setJobError(err instanceof Error ? err.message : t(lang, 'account.job.applyError'));
     } finally {
       setCustomizeBusy(false);
@@ -1627,8 +2058,28 @@ export default function AccountPage() {
 
   if (authLoading) {
     return (
-      <div className="account-page">
-        <p className="muted">{t(lang, 'account.loading')}</p>
+      <div className="account-page rm-page">
+        <div className="rm-dashboard">
+          <div className="rm-auth-skeleton" role="status" aria-live="polite">
+            <span className="sr-only">{D.loading}</span>
+            <div className="rm-skeleton rm-skeleton--kicker" aria-hidden="true" />
+            <div className="rm-skeleton rm-skeleton--title" aria-hidden="true" />
+            <div className="rm-auth-skeleton__strip" aria-hidden="true">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="rm-skeleton rm-skeleton--strip" />
+              ))}
+            </div>
+            <div className="rm-widgets" aria-hidden="true">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="rm-widget rm-widget--skeleton">
+                  <div className="rm-skeleton rm-skeleton--line" />
+                  <div className="rm-skeleton rm-skeleton--line rm-skeleton--short" />
+                  <div className="rm-skeleton rm-skeleton--line" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
@@ -1659,1267 +2110,1608 @@ export default function AccountPage() {
             onNavigate={handleSidebarNavigate}
           />
           <div className="rm-main">
-      {journey.state === 'READY_TO_UPLOAD' ? (
-        <section className="account-card journey-empty">
-          <h2>Build your resume</h2>
-          <p className="muted">
-            Upload your existing resume and let our AI structure it into a polished draft.
-          </p>
-          <a
-            className="btn-primary"
-            href={journey.nextAction.route}
-            style={{ display: 'inline-block' }}
-          >
-            {journey.nextAction.label}
-          </a>
-        </section>
-      ) : null}
-      {!emailVerified ? (
-        <div
-          role="status"
-          style={{
-            background: 'rgba(212, 175, 55, 0.14)',
-            border: '1px solid var(--color-gold)',
-            borderRadius: 12,
-            color: 'var(--color-gold)',
-            marginBottom: 20,
-            padding: '12px 16px',
-          }}
-        >
-          Your email is not yet verified. Check your inbox for the verification link.{' '}
-          <button
-            type="button"
-            onClick={resendVerification}
-            disabled={verificationBusy}
-            style={{
-              background: 'transparent',
-              border: 0,
-              color: 'inherit',
-              cursor: verificationBusy ? 'wait' : 'pointer',
-              fontWeight: 700,
-              padding: 0,
-              textDecoration: 'underline',
-            }}
-          >
-            {verificationBusy ? 'Sending…' : 'Resend verification email'}
-          </button>
-          <button
-            type="button"
-            onClick={refreshVerificationStatus}
-            disabled={verificationBusy}
-            style={{
-              background: 'transparent',
-              border: 0,
-              color: 'inherit',
-              cursor: verificationBusy ? 'wait' : 'pointer',
-              marginLeft: 12,
-              padding: 0,
-              textDecoration: 'underline',
-            }}
-          >
-            Refresh status
-          </button>
-        </div>
-      ) : null}
-      <section className="rm" aria-labelledby="rm-title">
-        <div className="rm-kicker">{labels[0]}</div>
-        <h1 id="rm-title">
-          {labels[1]}, <em>{firstName}</em>
-        </h1>
-        <div className="rm-info">
-          <div className="rm-data">
-            <div>
-              <small>{labels[2]}</small>
-              <strong>
-                {plan ? (
-                  <>
-                    {localize(plan.name, lang)} · {plan.priceLabel}
-                  </>
-                ) : (
-                  t(lang, 'account.noPlan')
-                )}
-              </strong>
-            </div>
-            <div>
-              <small>{labels[3]}</small>
-              <strong className={payStatus === 'paid' ? 'is-paid' : ''}>
-                {payStatus === 'paid'
-                  ? labels[4]
-                  : payStatus === 'refunded'
-                    ? t(lang, 'payments.statusRefunded')
-                    : '—'}
-              </strong>
-            </div>
-            <div>
-              <small>{labels[5]}</small>
-              <strong>
-                {subscriptionActive
-                  ? Math.max(0, tierLimits.editsLimit - counters.editsUsed) + ' ' + labels[6]
-                  : '—'}
-              </strong>
-            </div>
-          </div>
-          <div className="rm-actions">
-            <button type="button" data-go="receipt" onClick={showCurrentReceipt}>
-              <svg aria-hidden="true" viewBox="0 0 24 24" {...ICON_PROPS}>
-                <path d="M5 2h14v20l-3.5-2-3.5 2-3.5-2L5 22zM9 7h6M9 11h6M9 15h3" />
-              </svg>
-              {labels[7]}
-            </button>
-            <button
-              type="button"
-              data-go="refund"
-              disabled={refundBusy || checkingNow}
-              onClick={showRefundOptions}
-            >
-              <svg aria-hidden="true" viewBox="0 0 24 24" {...ICON_PROPS}>
-                <path d="M4 4v6h6M4 10a9 9 0 1 1 2 9M12 7v5l3 2" />
-              </svg>
-              {checkingNow
-                ? t(lang, 'refund.working')
-                : refundPending || refundControl.state === 'processing'
-                  ? t(lang, 'refund.state.track')
-                  : payStatus === 'refunded'
-                    ? t(lang, 'refund.state.viewDetails')
-                    : labels[8]}
-            </button>
-            <button type="button" data-go="benefits" onClick={() => showDetails('plan')}>
-              <svg aria-hidden="true" viewBox="0 0 24 24" {...ICON_PROPS}>
-                <path d="M2 8l5-5h10l5 5-10 13zM2 8h20M12 21L8 8l4-5 4 5z" />
-              </svg>
-              {labels[9]}
-            </button>
-          </div>
-        </div>
-        <h2>{labels[10]}</h2>
-        <div className="rm-grid">
-          {[
-            { key: 'resume', icon: SERVICE_ICONS.document },
-            { key: 'job', icon: SERVICE_ICONS.briefcase },
-            { key: 'career', icon: SERVICE_ICONS.compass },
-            { key: 'account', icon: SERVICE_ICONS.user },
-          ].map((item, i) => (
-            <button
-              key={item.key}
-              type="button"
-              data-card={item.key}
-              aria-pressed={activeView === item.key}
-              onClick={() => handleCardSelect(item.key as ClientView)}
-            >
-              <svg
-                aria-hidden="true"
-                className="rm-wave"
-                viewBox="0 0 360 140"
-                preserveAspectRatio="none"
-              >
-                {Array.from({ length: 23 }, (_, n) => (
-                  <path
-                    key={n}
-                    d={`M-10 ${80 + 4 * n} C115 ${180 + 3 * n} 190 ${-85 + 5 * n} 380 ${24 + 5 * n}`}
-                  />
-                ))}
-              </svg>
-              <span className="rm-icon" aria-hidden="true">
-                {item.icon}
-              </span>
-              <span className="rm-label">
-                <b>{labels[11 + i]}</b>
-                <span>{labels[15 + i]}</span>
-              </span>
-              <span className="rm-arrow" aria-hidden="true">
-                <svg viewBox="0 0 24 24" {...ICON_PROPS}>
-                  <path d="M5 19L19 5M6 5h13v13" />
-                </svg>
-              </span>
-            </button>
-          ))}
-        </div>
-      </section>
-      <div id="rm-content" style={{ scrollMarginTop: 100 }} />
-
-      {workspace === 'resume' ? (
-        <section className="account-card">
-          <h2>{t(lang, 'service.resume')}</h2>
-          {draftLoadStatus === 'loading' ? (
-            <p className="muted" role="status">
-              {t(lang, 'account.resumeLoading')}
-            </p>
-          ) : null}
-          {draftLoadStatus === 'empty' ? (
-            <p className="muted" role="status">
-              {t(lang, 'account.noResume')}
-            </p>
-          ) : null}
-          {draftLoadStatus === 'error' ? (
-            <p className="error-text" role="alert">
-              {t(lang, 'account.resumeLoadError')}{' '}
-              <button type="button" className="ghost" onClick={loadSavedResume}>
-                {t(lang, 'account.resumeRetry')}
-              </button>{' '}
-              <button type="button" className="ghost" onClick={openRecover}>
-                {t(lang, 'account.recoverResume')}
-              </button>
-            </p>
-          ) : null}
-          {downloadError ? <p className="error-text">{downloadError}</p> : null}
-
-          {viewerDraft && (viewerDraft.name || viewerDraft.summary) ? (
-            <button
-              type="button"
-              onClick={openViewer}
-              style={{
-                display: 'block',
-                width: '100%',
-                textAlign: 'left',
-                border: '1px solid var(--color-gold)',
-                borderRadius: 12,
-                background: '#fff',
-                color: 'var(--color-navy)',
-                padding: 14,
-                marginBottom: 12,
-                cursor: 'pointer',
-              }}
-              aria-label={t(lang, 'account.viewResume')}
-            >
-              <strong style={{ fontSize: '1.05rem' }}>{String(viewerDraft.name || '')}</strong>
-              <span className="muted">
-                {' '}
-                {[viewerDraft.email, viewerDraft.phone].filter(Boolean).join(' · ')}
-              </span>
-              <p className="muted" style={{ margin: '6px 0 0' }}>
-                {String(viewerDraft.summary || '').slice(0, 160)}
-              </p>
-            </button>
-          ) : null}
-
-          <div className="luxury-pdf-list" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            <a
-              href="/resume-studio?action=edit"
-              className="primary"
-              style={{ display: 'inline-block', padding: '10px 18px', borderRadius: 999 }}
-            >
-              {t(lang, 'account.freeEditsEdit')}
-            </a>
-            <button
-              type="button"
-              onClick={downloadUpdatedResume}
-              disabled={downloadBusy}
-              style={{
-                display: 'inline-block',
-                padding: '10px 18px',
-                borderRadius: 999,
-                border: '1px solid var(--color-gold)',
-                background: 'transparent',
-                color: 'var(--color-navy)',
-                cursor: 'pointer',
-              }}
-            >
-              {downloadBusy ? t(lang, 'studio.downloading') : t(lang, 'account.freeEditsDownload')}
-            </button>
-            <details style={{ display: 'inline-block', position: 'relative' }}>
-              <summary
-                style={{
-                  display: 'inline-block',
-                  padding: '10px 18px',
-                  borderRadius: 999,
-                  border: '1px solid var(--color-gold)',
-                  color: 'var(--color-navy)',
-                  cursor: 'pointer',
-                  listStyle: 'none',
-                }}
-              >
-                {t(lang, 'account.moreOptions')} ⋯
-              </summary>
+            {journey.state === 'READY_TO_UPLOAD' ? (
+              <section className="account-card journey-empty">
+                <h2>Build your resume</h2>
+                <p className="muted">
+                  Upload your existing resume and let our AI structure it into a polished draft.
+                </p>
+                <a
+                  className="btn-primary"
+                  href={journey.nextAction.route}
+                  style={{ display: 'inline-block' }}
+                >
+                  {journey.nextAction.label}
+                </a>
+              </section>
+            ) : null}
+            {!emailVerified ? (
               <div
+                role="status"
                 style={{
-                  position: 'absolute',
-                  zIndex: 5,
-                  background: '#fff',
+                  background: 'rgba(212, 175, 55, 0.14)',
                   border: '1px solid var(--color-gold)',
-                  borderRadius: 10,
-                  padding: 6,
-                  minWidth: 220,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 2,
+                  borderRadius: 12,
+                  color: 'var(--color-gold)',
+                  marginBottom: 20,
+                  padding: '12px 16px',
                 }}
               >
-                <a href="/resume-studio">{t(lang, 'account.moreUploadReplace')}</a>
-                <a href="/resume-studio">{t(lang, 'account.moreCreateNew')}</a>
+                Your email is not yet verified. Check your inbox for the verification link.{' '}
                 <button
                   type="button"
-                  className="ghost"
-                  onClick={openRecover}
-                  disabled={recoverBusy}
+                  onClick={resendVerification}
+                  disabled={verificationBusy}
+                  style={{
+                    background: 'transparent',
+                    border: 0,
+                    color: 'inherit',
+                    cursor: verificationBusy ? 'wait' : 'pointer',
+                    fontWeight: 700,
+                    padding: 0,
+                    textDecoration: 'underline',
+                  }}
                 >
-                  {t(lang, 'account.recoverResume')}
+                  {verificationBusy ? 'Sending…' : 'Resend verification email'}
                 </button>
-                <button type="button" className="ghost" onClick={openViewer} disabled={viewerBusy}>
-                  {t(lang, 'account.viewResume')}
+                <button
+                  type="button"
+                  onClick={refreshVerificationStatus}
+                  disabled={verificationBusy}
+                  style={{
+                    background: 'transparent',
+                    border: 0,
+                    color: 'inherit',
+                    cursor: verificationBusy ? 'wait' : 'pointer',
+                    marginLeft: 12,
+                    padding: 0,
+                    textDecoration: 'underline',
+                  }}
+                >
+                  Refresh status
                 </button>
-                <a href="/resume-studio?action=preview">{t(lang, 'account.freeEditsPreview')}</a>
-                <a href="/resume-studio?action=approve">{t(lang, 'account.freeEditsSave')}</a>
-                <a href="/resume-studio">{t(lang, 'account.moreAtsImprove')}</a>
-                {hasLuxuryPdfs ? (
-                  <button
-                    type="button"
-                    className="ghost"
-                    onClick={() =>
-                      onGenerateLuxury('resume', {}, t(lang, 'account.luxuryAsset.resumeTemplates'))
-                    }
-                    disabled={pdfBusy}
-                  >
-                    {t(lang, 'account.luxuryAsset.resumeTemplates')}
-                  </button>
-                ) : null}
               </div>
-            </details>
-          </div>
+            ) : null}
+            <section className="rm" aria-labelledby="rm-title">
+              <div className="rm-kicker">{D.kicker}</div>
+              <h1 id="rm-title">
+                {D.welcome}, <em>{firstName}</em>
+              </h1>
 
-          <p className="muted small" style={{ marginTop: 10 }}>
-            {tFormat(lang, 'account.editConsumptionNote', {
-              remaining: Math.max(0, tierLimits.editsLimit - counters.editsUsed),
-            })}
-          </p>
-        </section>
-      ) : null}
-
-      {workspace === 'job' ? (
-        <section className="account-card">
-          <h2>{t(lang, 'service.jobAssistant')}</h2>
-          {isProOrBusiness ? (
-            <>
-              <textarea
-                rows={6}
-                value={jobDesc}
-                onChange={(e) => setJobDesc(e.target.value)}
-                placeholder={t(lang, 'account.job.placeholder')}
-                style={{ width: '100%', maxWidth: 640, display: 'block', marginBottom: 10 }}
-              />
-              {!jobResult && !jobBusy ? (
-                <p className="muted small">{t(lang, 'account.next.jobStart')}</p>
-              ) : null}
-              <button
-                type="button"
-                className="primary"
-                onClick={() => {
-                  setJobView(null);
-                  void onAnalyzeJob();
-                }}
-                disabled={jobBusy || !jobDesc.trim()}
-              >
-                {jobBusy ? t(lang, 'account.job.analyzing') : t(lang, 'account.job.analyzeThis')}
-              </button>
-              {jobError ? <p className="error-text">{jobError}</p> : null}
-              {jobResult ? (
-                <div className="job-match-results" role="status">
-                  {jobView !== 'gaps' ? (
-                    <>
-                      <p className="muted">
-                        {tFormat(lang, 'account.job.alignment', {
-                          score: jobResult.match && jobResult.match.alignmentScore,
-                        })}
-                      </p>
-                      <p className="muted">
-                        <strong>{t(lang, 'account.job.matched')}:</strong>{' '}
-                        {(jobResult.match && jobResult.match.matchedSkills.join(', ')) || '—'}
-                      </p>
-                      {jobResult.transferableSkills && jobResult.transferableSkills.length ? (
-                        <p className="muted">
-                          <strong>{t(lang, 'account.job.transferable')}:</strong>{' '}
-                          {jobResult.transferableSkills.join(', ')}
-                        </p>
-                      ) : null}
-                      {jobResult.tailoredSummary ? (
-                        <p className="muted">
-                          <strong>{t(lang, 'account.job.tailoredSummary')}:</strong>{' '}
-                          {jobResult.tailoredSummary}
-                        </p>
-                      ) : null}
-                    </>
-                  ) : null}
-                  {jobView !== 'compare' ? (
-                    <>
-                      <p className="muted">
-                        <strong>{t(lang, 'account.job.missing')}:</strong>{' '}
-                        {(jobResult.match && jobResult.match.missingSkills.join(', ')) || '—'}
-                      </p>
-                      {jobResult.customizationSuggestions &&
-                      jobResult.customizationSuggestions.length ? (
-                        <p className="muted">
-                          <strong>{t(lang, 'account.job.suggestions')}:</strong>{' '}
-                          {jobResult.customizationSuggestions.join('; ')}
-                        </p>
-                      ) : null}
-                      {jobResult.achievementSuggestions &&
-                      jobResult.achievementSuggestions.length ? (
-                        <p className="muted">
-                          <strong>{t(lang, 'account.job.achievements')}:</strong>{' '}
-                          {jobResult.achievementSuggestions.join('; ')}
-                        </p>
-                      ) : null}
-                    </>
-                  ) : null}
-                  {jobView !== 'gaps' && jobResult.customizedResume ? (
-                    <div
-                      className="muted"
-                      style={{
-                        border: '1px solid var(--color-gold)',
-                        borderRadius: 8,
-                        padding: 10,
-                        marginTop: 8,
-                      }}
-                    >
-                      <strong>{t(lang, 'account.job.preview')}</strong>
-                      <p>
-                        {t(lang, 'studio.summary')}: {jobResult.customizedResume.summary || '—'}
-                      </p>
-                      <p>
-                        {t(lang, 'studio.skills')}:{' '}
-                        {(jobResult.customizedResume.skills || []).join(', ') || '—'}
-                      </p>
-                      <button
-                        type="button"
-                        className="primary"
-                        onClick={onApplyCustomization}
-                        disabled={customizeBusy}
-                      >
-                        {customizeBusy
-                          ? t(lang, 'account.job.applying')
-                          : t(lang, 'account.job.applySave')}
-                      </button>
-                    </div>
-                  ) : null}
-                  {jobView === null && jobResult.job && jobResult.job.responsibilities.length ? (
-                    <p className="muted">
-                      <strong>{t(lang, 'account.job.responsibilities')}:</strong>{' '}
-                      {jobResult.job.responsibilities.slice(0, 5).join('; ')}
-                    </p>
-                  ) : null}
-                  {jobView === null && jobResult.job && jobResult.job.requirements.length ? (
-                    <p className="muted">
-                      <strong>{t(lang, 'account.job.requirements')}:</strong>{' '}
-                      {jobResult.job.requirements.slice(0, 5).join('; ')}
-                    </p>
-                  ) : null}
-                </div>
-              ) : null}
-
-              {isProOrBusiness ? (
-                <details style={{ marginTop: 12 }}>
-                  <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
-                    {t(lang, 'service.coverLetter')}
-                  </summary>
-                  <label className="account-field">
-                    {t(lang, 'account.luxury.jobTitle')}
-                    <input
-                      value={luxForm.jobTitle}
-                      onChange={(e) => setLuxForm({ ...luxForm, jobTitle: e.target.value })}
-                      placeholder={t(lang, 'account.luxury.jobTitlePlaceholder')}
-                      style={{ width: '100%', maxWidth: 420, display: 'block', marginBottom: 10 }}
-                    />
-                  </label>
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+              <section className="rm-status" aria-label={D.statusAria} aria-busy={countersLoading}>
+                {dashboardError && !countersLoading ? (
+                  <div className="rm-status__error" role="alert">
+                    <span>{D.loadError}</span>
                     <button
                       type="button"
-                      className="primary"
-                      onClick={generateCoverPreview}
-                      disabled={coverPreviewBusy || pdfBusy}
-                      style={{ borderRadius: 999 }}
+                      className="rm-status__retry"
+                      onClick={() => setDashboardRefreshKey((value) => value + 1)}
                     >
-                      {coverPreviewBusy
-                        ? t(lang, 'studio.syncSyncing')
-                        : t(lang, 'account.coverGeneratePreview')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={downloadCoverLetter}
-                      disabled={pdfBusy || !coverText.trim()}
-                      style={{
-                        borderRadius: 999,
-                        border: '1px solid var(--color-gold)',
-                        background: 'transparent',
-                        color: 'var(--color-navy)',
-                        fontWeight: 600,
-                        padding: '8px 14px',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {pdfBusy
-                        ? t(lang, 'studio.downloading')
-                        : t(lang, 'account.coverDownloadPdf')}
+                      {D.retry}
                     </button>
                   </div>
-                  {coverPreviewError ? <p className="error-text">{coverPreviewError}</p> : null}
-                  <label className="account-field">
-                    {t(lang, 'account.coverEditLabel')}
-                    <textarea
-                      rows={12}
-                      value={coverText}
-                      onChange={(e) => setCoverText(e.target.value)}
-                      placeholder={t(lang, 'account.coverEditPlaceholder')}
-                      style={{ width: '100%', maxWidth: 620, display: 'block', marginTop: 4 }}
-                    />
-                  </label>
-                </details>
-              ) : null}
-            </>
-          ) : (
-            <p className="muted">
-              {t(lang, 'account.job.restricted')}{' '}
-              <a href="/pricing" className="primary">
-                {t(lang, 'account.exploreBenefits')}
-              </a>
-            </p>
-          )}
-        </section>
-      ) : null}
+                ) : (
+                  <>
+                    <div className="rm-status__item">
+                      <small>{D.currentPlan}</small>
+                      {countersLoading ? (
+                        <span className="rm-skeleton rm-skeleton--value" aria-hidden="true" />
+                      ) : (
+                        <>
+                          <strong>
+                            {plan ? (
+                              <>
+                                {localize(plan.name, lang)}{' '}
+                                <span className="rm-status__meta">{plan.priceLabel}</span>
+                              </>
+                            ) : (
+                              D.noPlan
+                            )}
+                          </strong>
+                          <span className="rm-status__sub">
+                            {plan && subscriptionActive
+                              ? D.account.planActive
+                              : D.account.planInactive}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                    <div className="rm-status__item">
+                      <small>{D.payment}</small>
+                      {countersLoading ? (
+                        <span className="rm-skeleton rm-skeleton--value" aria-hidden="true" />
+                      ) : (
+                        <>
+                          <strong className={effectivePaymentStatus === 'paid' ? 'is-paid' : ''}>
+                            {paymentStatusText}
+                          </strong>
+                          <span className="rm-status__sub">
+                            {plan ? plan.priceLabel : D.noPlan}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                    <div className="rm-status__item">
+                      <small>{D.freeEdits}</small>
+                      {countersLoading ? (
+                        <span className="rm-skeleton rm-skeleton--value" aria-hidden="true" />
+                      ) : (
+                        <>
+                          <strong>{freeEditsRemaining == null ? '—' : freeEditsRemaining}</strong>
+                          <span className="rm-status__sub">
+                            {freeEditsRemaining == null ? D.noPlan : D.remaining}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                    <div className="rm-status__item">
+                      <small>{D.downloads}</small>
+                      {countersLoading ? (
+                        <span className="rm-skeleton rm-skeleton--value" aria-hidden="true" />
+                      ) : (
+                        <>
+                          <strong>
+                            {downloadsAvailable
+                              ? downloadsRemaining === Infinity
+                                ? D.unlimited
+                                : downloadsRemaining
+                              : '—'}
+                          </strong>
+                          <span className="rm-status__sub">
+                            {downloadsAvailable ? D.resume.downloadsLeft : D.noPlan}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </>
+                )}
+              </section>
 
-      {workspace === 'career' ? (
-        <section className="account-card">
-          <h2>{t(lang, 'service.careerCoach')}</h2>
-          <div className="mode-tabs" role="tablist" style={{ marginBottom: 12 }}>
-            {[
-              { key: 'interview', label: t(lang, 'account.careerTabInterview') },
-              { key: 'plan', label: t(lang, 'account.careerTabPlan') },
-              { key: 'search', label: t(lang, 'account.careerTabSearch') },
-            ].map((tab) => (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={careerTab === tab.key}
-                data-active={careerTab === tab.key}
-                onClick={() => setCareerTab(tab.key)}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+              <h2>{D.workspaceTitle}</h2>
+              <section className="rm-widgets" aria-label={D.widgetsAria}>
+                <article className="rm-widget" data-widget="resume">
+                  <header className="rm-widget__head">
+                    <span className="rm-widget__icon" aria-hidden="true">
+                      {SERVICE_ICONS.document}
+                    </span>
+                    <div className="rm-widget__heading">
+                      <h3>{D.resume.title}</h3>
+                      <p>{D.resume.subtitle}</p>
+                    </div>
+                  </header>
+                  <div className="rm-widget__body" aria-live="polite">
+                    {downloadBusy ? (
+                      <p className="rm-widget__status is-busy" role="status">
+                        {D.resume.downloading}
+                      </p>
+                    ) : null}
+                    {resumeInfo.status === 'loading' || countersLoading ? (
+                      <div className="rm-widget__skeleton" aria-hidden="true">
+                        <span className="rm-skeleton rm-skeleton--line" />
+                        <span className="rm-skeleton rm-skeleton--progress" />
+                        <span className="rm-skeleton rm-skeleton--line rm-skeleton--short" />
+                      </div>
+                    ) : resumeInfo.status === 'error' ? (
+                      <p className="rm-widget__state is-error" role="status">
+                        {D.resume.error}
+                      </p>
+                    ) : resumeInfo.status === 'empty' ? (
+                      <p className="rm-widget__state">{D.resume.empty}</p>
+                    ) : (
+                      <>
+                        <div className="rm-widget__progress-row">
+                          <span>
+                            {resumeInfo.name ? `${resumeInfo.name} · ` : ''}
+                            {resumeInfo.completeness}% {D.resume.complete}
+                          </span>
+                          <strong>{resumeInfo.completeness}%</strong>
+                        </div>
+                        <div
+                          className="rm-progress"
+                          role="progressbar"
+                          aria-label={D.resume.title}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={resumeInfo.completeness}
+                        >
+                          <span style={{ width: `${resumeInfo.completeness}%` }} />
+                        </div>
+                        <dl className="rm-widget__metrics">
+                          <div>
+                            <dt>{D.resume.lastEdited}</dt>
+                            <dd>{lastEditedLabel}</dd>
+                          </div>
+                          <div>
+                            <dt>{D.downloads}</dt>
+                            <dd>
+                              {downloadsAvailable
+                                ? downloadsRemaining === Infinity
+                                  ? D.unlimited
+                                  : downloadsRemaining
+                                : '—'}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt>{D.freeEdits}</dt>
+                            <dd>{freeEditsRemaining == null ? '—' : freeEditsRemaining}</dd>
+                          </div>
+                        </dl>
+                      </>
+                    )}
+                  </div>
+                  <footer className="rm-widget__foot">
+                    <button
+                      type="button"
+                      className="rm-widget__action"
+                      onClick={() => openWidgetView('resume')}
+                    >
+                      {resumeInfo.status === 'empty' ? D.resume.actionStart : D.resume.action}
+                      <svg viewBox="0 0 24 24" {...ICON_PROPS} aria-hidden="true">
+                        <path d="M5 12h14M13 6l6 6-6 6" />
+                      </svg>
+                    </button>
+                  </footer>
+                </article>
 
-          {careerTab === 'interview' ? (
-            isProOrBusiness ? (
-              <>
-                <input
-                  value={careerRole}
-                  onChange={(e) => setCareerRole(e.target.value)}
-                  placeholder={t(lang, 'account.luxury.targetRole')}
-                  style={{ width: '100%', maxWidth: 400, marginBottom: 8, display: 'block' }}
-                />
-                {!interviewResult && !careerBusy ? (
-                  <p className="muted small">{t(lang, 'account.next.careerStart')}</p>
+                <article className="rm-widget" data-widget="job">
+                  <header className="rm-widget__head">
+                    <span className="rm-widget__icon" aria-hidden="true">
+                      {SERVICE_ICONS.briefcase}
+                    </span>
+                    <div className="rm-widget__heading">
+                      <h3>{D.job.title}</h3>
+                      <p>{D.job.subtitle}</p>
+                    </div>
+                  </header>
+                  <div className="rm-widget__body" aria-live="polite">
+                    {jobBusy ? (
+                      <p className="rm-widget__status is-busy" role="status">
+                        {D.job.analyzing}
+                      </p>
+                    ) : null}
+                    {jobError && !jobBusy ? (
+                      <p className="rm-widget__state is-error" role="status">
+                        {D.job.error}
+                      </p>
+                    ) : null}
+                    {activity.lastJob ? (
+                      <>
+                        <div className="rm-widget__primary">
+                          <small>{D.job.lastTailored}</small>
+                          <strong>{activity.lastJob.label}</strong>
+                          <span
+                            className={`rm-chip${
+                              customizeBusy
+                                ? ' is-busy'
+                                : activity.lastJob.state === 'applied'
+                                  ? ' is-success'
+                                  : ''
+                            }`}
+                          >
+                            {customizeBusy
+                              ? D.job.stateApplying
+                              : activity.lastJob.state === 'applied'
+                                ? D.job.stateApplied
+                                : D.job.stateAnalyzed}
+                          </span>
+                        </div>
+                        <dl className="rm-widget__metrics">
+                          <div>
+                            <dt>{D.job.targetRole}</dt>
+                            <dd>{activity.targetRole || D.job.noTargetRole}</dd>
+                          </div>
+                        </dl>
+                      </>
+                    ) : !jobBusy ? (
+                      <p className="rm-widget__state">{D.job.empty}</p>
+                    ) : null}
+                    {!activity.lastJob && activity.targetRole ? (
+                      <dl className="rm-widget__metrics">
+                        <div>
+                          <dt>{D.job.targetRole}</dt>
+                          <dd>{activity.targetRole}</dd>
+                        </div>
+                      </dl>
+                    ) : null}
+                  </div>
+                  <footer className="rm-widget__foot">
+                    <button
+                      type="button"
+                      className="rm-widget__action"
+                      onClick={() => openWidgetView('job')}
+                    >
+                      {activity.lastJob ? D.job.action : D.job.actionStart}
+                      <svg viewBox="0 0 24 24" {...ICON_PROPS} aria-hidden="true">
+                        <path d="M5 12h14M13 6l6 6-6 6" />
+                      </svg>
+                    </button>
+                  </footer>
+                </article>
+
+                <article className="rm-widget" data-widget="career">
+                  <header className="rm-widget__head">
+                    <span className="rm-widget__icon" aria-hidden="true">
+                      {SERVICE_ICONS.compass}
+                    </span>
+                    <div className="rm-widget__heading">
+                      <h3>{D.career.title}</h3>
+                      <p>{D.career.subtitle}</p>
+                    </div>
+                  </header>
+                  <div className="rm-widget__body" aria-live="polite">
+                    {careerBusy ? (
+                      <p className="rm-widget__status is-busy" role="status">
+                        {D.career.working}
+                      </p>
+                    ) : null}
+                    {(careerError || interviewError) && !careerBusy ? (
+                      <p className="rm-widget__state is-error" role="status">
+                        {D.career.error}
+                      </p>
+                    ) : null}
+                    {interviewTotal > 0 ? (
+                      <>
+                        <div className="rm-widget__progress-row">
+                          <span>{D.career.progressLabel}</span>
+                          <strong>
+                            {interviewCompleted}/{interviewTotal}
+                          </strong>
+                        </div>
+                        <div
+                          className="rm-progress"
+                          role="progressbar"
+                          aria-label={D.career.progressLabel}
+                          aria-valuemin={0}
+                          aria-valuemax={interviewTotal}
+                          aria-valuenow={interviewCompleted}
+                        >
+                          <span
+                            style={{
+                              width: `${interviewTotal ? Math.round((interviewCompleted / interviewTotal) * 100) : 0}%`,
+                            }}
+                          />
+                        </div>
+                        <dl className="rm-widget__metrics">
+                          <div>
+                            <dt>{D.career.nextStep}</dt>
+                            <dd>
+                              {activity.targetRole
+                                ? nextInterviewLabel
+                                : `${D.career.nextTarget} — ${nextInterviewLabel}`}
+                            </dd>
+                          </div>
+                          {activity.targetRole ? (
+                            <div>
+                              <dt>{D.job.targetRole}</dt>
+                              <dd>{activity.targetRole}</dd>
+                            </div>
+                          ) : null}
+                          {lastCareerLabel ? (
+                            <div>
+                              <dt>{D.career.lastSession}</dt>
+                              <dd>{lastCareerLabel}</dd>
+                            </div>
+                          ) : null}
+                        </dl>
+                      </>
+                    ) : (
+                      <p className="rm-widget__state">
+                        {tFormat(lang, 'account.requiresPlan', { plan: t(lang, 'plans.pro.name') })}
+                      </p>
+                    )}
+                  </div>
+                  <footer className="rm-widget__foot">
+                    <button
+                      type="button"
+                      className="rm-widget__action"
+                      onClick={() => {
+                        setCareerTab('interview');
+                        openWidgetView('career');
+                      }}
+                    >
+                      {activity.interviewActions.length > 0
+                        ? D.career.action
+                        : D.career.actionStart}
+                      <svg viewBox="0 0 24 24" {...ICON_PROPS} aria-hidden="true">
+                        <path d="M5 12h14M13 6l6 6-6 6" />
+                      </svg>
+                    </button>
+                  </footer>
+                </article>
+
+                <article className="rm-widget" data-widget="account">
+                  <header className="rm-widget__head">
+                    <span className="rm-widget__icon" aria-hidden="true">
+                      {SERVICE_ICONS.user}
+                    </span>
+                    <div className="rm-widget__heading">
+                      <h3>{D.account.title}</h3>
+                      <p>{D.account.subtitle}</p>
+                    </div>
+                  </header>
+                  <div className="rm-widget__body" aria-live="polite">
+                    {countersLoading ? (
+                      <div className="rm-widget__skeleton" aria-hidden="true">
+                        <span className="rm-skeleton rm-skeleton--line" />
+                        <span className="rm-skeleton rm-skeleton--line rm-skeleton--short" />
+                        <span className="rm-skeleton rm-skeleton--line" />
+                      </div>
+                    ) : dashboardError ? (
+                      <p className="rm-widget__state is-error" role="status">
+                        {D.loadError}
+                      </p>
+                    ) : (
+                      <dl className="rm-widget__metrics">
+                        <div>
+                          <dt>{D.account.planLabel}</dt>
+                          <dd>
+                            {plan
+                              ? `${localize(plan.name, lang)} · ${
+                                  subscriptionActive ? D.account.planActive : D.account.planInactive
+                                }`
+                              : D.noPlan}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>{D.account.paymentLabel}</dt>
+                          <dd className={effectivePaymentStatus === 'paid' ? 'is-paid' : ''}>
+                            {paymentStatusText}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>{D.account.nextLabel}</dt>
+                          <dd>{nextBillingStep}</dd>
+                        </div>
+                      </dl>
+                    )}
+                  </div>
+                  <footer className="rm-widget__foot">
+                    <button
+                      type="button"
+                      className="rm-widget__action"
+                      onClick={() => openWidgetView('billing')}
+                    >
+                      {D.account.action}
+                      <svg viewBox="0 0 24 24" {...ICON_PROPS} aria-hidden="true">
+                        <path d="M5 12h14M13 6l6 6-6 6" />
+                      </svg>
+                    </button>
+                  </footer>
+                </article>
+              </section>
+            </section>
+            <div id="rm-content" style={{ scrollMarginTop: 100 }} />
+
+            {workspace === 'resume' ? (
+              <section className="account-card">
+                <h2>{t(lang, 'service.resume')}</h2>
+                {draftLoadStatus === 'loading' ? (
+                  <p className="muted" role="status">
+                    {t(lang, 'account.resumeLoading')}
+                  </p>
                 ) : null}
+                {draftLoadStatus === 'empty' ? (
+                  <p className="muted" role="status">
+                    {t(lang, 'account.noResume')}
+                  </p>
+                ) : null}
+                {draftLoadStatus === 'error' ? (
+                  <p className="error-text" role="alert">
+                    {t(lang, 'account.resumeLoadError')}{' '}
+                    <button type="button" className="ghost" onClick={loadSavedResume}>
+                      {t(lang, 'account.resumeRetry')}
+                    </button>{' '}
+                    <button type="button" className="ghost" onClick={openRecover}>
+                      {t(lang, 'account.recoverResume')}
+                    </button>
+                  </p>
+                ) : null}
+                {downloadError ? <p className="error-text">{downloadError}</p> : null}
+
+                {viewerDraft && (viewerDraft.name || viewerDraft.summary) ? (
+                  <button
+                    type="button"
+                    onClick={openViewer}
+                    style={{
+                      display: 'block',
+                      width: '100%',
+                      textAlign: 'left',
+                      border: '1px solid var(--color-gold)',
+                      borderRadius: 12,
+                      background: '#fff',
+                      color: 'var(--color-navy)',
+                      padding: 14,
+                      marginBottom: 12,
+                      cursor: 'pointer',
+                    }}
+                    aria-label={t(lang, 'account.viewResume')}
+                  >
+                    <strong style={{ fontSize: '1.05rem' }}>
+                      {String(viewerDraft.name || '')}
+                    </strong>
+                    <span className="muted">
+                      {' '}
+                      {[viewerDraft.email, viewerDraft.phone].filter(Boolean).join(' · ')}
+                    </span>
+                    <p className="muted" style={{ margin: '6px 0 0' }}>
+                      {String(viewerDraft.summary || '').slice(0, 160)}
+                    </p>
+                  </button>
+                ) : null}
+
                 <div
                   className="luxury-pdf-list"
                   style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}
                 >
-                  {[
-                    { action: 'interview_questions', tier: 'pro' },
-                    { action: 'interview_answers', tier: 'business' },
-                    { action: 'difficult_questions', tier: 'business' },
-                    { action: 'introduction_pitch', tier: 'business' },
-                  ].map(({ action, tier }) => {
-                    const allowed = tier === 'pro' ? isProOrBusiness : isBusiness;
-                    return allowed ? (
-                      <button
-                        key={action}
-                        type="button"
-                        onClick={() => onInterviewAction(action)}
-                        disabled={careerBusy}
-                        style={{
-                          border: '1px solid var(--color-gold)',
-                          borderRadius: 999,
-                          background: 'transparent',
-                          color: 'var(--color-navy)',
-                          cursor: careerBusy ? 'wait' : 'pointer',
-                          fontWeight: 600,
-                          padding: '8px 14px',
-                        }}
-                      >
-                        {t(lang, `account.career.actions.${action}`)}
-                      </button>
-                    ) : null;
-                  })}
-                </div>
-                {interviewError ? <p className="error-text">{interviewError}</p> : null}
-                {interviewResult && interviewResult.sections ? (
-                  <div className="job-match-results" role="status">
-                    {interviewResult.sections.map((sec, i) => (
-                      <div key={i} style={{ marginBottom: 10 }}>
-                        <strong>{sec.title}</strong>
-                        <ul>
-                          {(sec.lines || []).map((l: string, j: number) =>
-                            l ? <li key={j}>{l}</li> : <li key={j}>&nbsp;</li>
-                          )}
-                        </ul>
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
-              </>
-            ) : (
-              <p className="muted">
-                🔒 {tFormat(lang, 'account.requiresPlan', { plan: t(lang, 'plans.pro.name') })} ·{' '}
-                <a href="/pricing">{t(lang, 'account.exploreBenefits')}</a>
-              </p>
-            )
-          ) : null}
-
-          {careerTab === 'plan' ? (
-            isBusiness ? (
-              <>
-                <input
-                  value={careerRole}
-                  onChange={(e) => setCareerRole(e.target.value)}
-                  placeholder={t(lang, 'account.luxury.targetRole')}
-                  style={{ width: '100%', maxWidth: 400, marginBottom: 8, display: 'block' }}
-                />
-                <div
-                  className="luxury-pdf-list"
-                  style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}
-                >
-                  {[
-                    'background_analysis',
-                    'career_strategy',
-                    'occupation_matching',
-                    'alternative_careers',
-                    'salary_negotiation',
-                  ].map((action) => (
-                    <button
-                      key={action}
-                      type="button"
-                      onClick={() => onCareerAction(action)}
-                      disabled={careerBusy}
-                      style={{
-                        border: '1px solid var(--color-gold)',
-                        borderRadius: 999,
-                        background: 'transparent',
-                        color: 'var(--color-navy)',
-                        cursor: careerBusy ? 'wait' : 'pointer',
-                        fontWeight: 600,
-                        padding: '8px 14px',
-                      }}
-                    >
-                      {t(lang, `account.career.actions.${action}`) !==
-                      `account.career.actions.${action}`
-                        ? t(lang, `account.career.actions.${action}`)
-                        : action}
-                    </button>
-                  ))}
-                </div>
-                {hasLuxuryPdfs ? (
-                  <div style={{ marginBottom: 10 }}>
-                    <button
-                      type="button"
-                      onClick={() => openLuxModal('career_guide')}
-                      disabled={pdfBusy}
-                    >
-                      {t(lang, 'account.luxuryAsset.careerGuide')}
-                    </button>
-                  </div>
-                ) : null}
-                {careerError ? <p className="error-text">{careerError}</p> : null}
-                {careerResult && careerResult.sections ? (
-                  <div className="job-match-results" role="status">
-                    {careerResult.sections.map((sec, i) => (
-                      <div key={i} style={{ marginBottom: 10 }}>
-                        <strong>{sec.title}</strong>
-                        <ul>
-                          {(sec.lines || []).map((l: string, j: number) =>
-                            l ? <li key={j}>{l}</li> : <li key={j}>&nbsp;</li>
-                          )}
-                        </ul>
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
-              </>
-            ) : (
-              <p className="muted">
-                🔒 {tFormat(lang, 'account.requiresPlan', { plan: t(lang, 'plans.business.name') })}{' '}
-                · <a href="/pricing">{t(lang, 'account.exploreBenefits')}</a>
-              </p>
-            )
-          ) : null}
-
-          {careerTab === 'search' ? (
-            isBusiness ? (
-              <>
-                <div
-                  className="luxury-pdf-list"
-                  style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}
-                >
-                  {[
-                    'linkedin_optimization',
-                    'follow_up_email',
-                    'thank_you_email',
-                    'introduction_pitch',
-                  ].map((action) => (
-                    <button
-                      key={action}
-                      type="button"
-                      onClick={() => onCareerAction(action)}
-                      disabled={careerBusy}
-                      style={{
-                        border: '1px solid var(--color-gold)',
-                        borderRadius: 999,
-                        background: 'transparent',
-                        color: 'var(--color-navy)',
-                        cursor: careerBusy ? 'wait' : 'pointer',
-                        fontWeight: 600,
-                        padding: '8px 14px',
-                      }}
-                    >
-                      {t(lang, `account.career.actions.${action}`) !==
-                      `account.career.actions.${action}`
-                        ? t(lang, `account.career.actions.${action}`)
-                        : action}
-                    </button>
-                  ))}
-                </div>
-                {careerError ? <p className="error-text">{careerError}</p> : null}
-                {careerResult && careerResult.sections ? (
-                  <div className="job-match-results" role="status">
-                    {careerResult.sections.map((sec, i) => (
-                      <div key={i} style={{ marginBottom: 10 }}>
-                        <strong>{sec.title}</strong>
-                        <ul>
-                          {(sec.lines || []).map((l: string, j: number) =>
-                            l ? <li key={j}>{l}</li> : <li key={j}>&nbsp;</li>
-                          )}
-                        </ul>
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
-              </>
-            ) : (
-              <p className="muted">
-                🔒 {tFormat(lang, 'account.requiresPlan', { plan: t(lang, 'plans.business.name') })}{' '}
-                · <a href="/pricing">{t(lang, 'account.exploreBenefits')}</a>
-              </p>
-            )
-          ) : null}
-        </section>
-      ) : null}
-
-      {workspace === 'account' ? (
-        <section className="account-card">
-          <h2>{t(lang, 'service.myAccount')}</h2>
-
-          <details open>
-            <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
-              {t(lang, 'account.sectionPersonal')}
-            </summary>
-            <p className="muted" style={{ marginTop: 6 }}>
-              {String(user.email || '')} ·{' '}
-              {emailVerified
-                ? t(lang, 'account.emailVerified')
-                : t(lang, 'account.emailUnverified')}
-            </p>
-            {!emailVerified ? (
-              <button
-                type="button"
-                className="ghost"
-                onClick={resendVerification}
-                disabled={verificationBusy}
-              >
-                {verificationBusy ? '…' : t(lang, 'account.resendVerification')}
-              </button>
-            ) : null}
-          </details>
-
-          <details id="rm-plan" open>
-            <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
-              {t(lang, 'account.sectionPlan')}
-            </summary>
-            <p className="muted" style={{ marginTop: 6 }}>
-              {plan ? (
-                <>
-                  <strong>{localize(plan.name, lang)}</strong> · {plan.priceLabel}
-                </>
-              ) : (
-                t(lang, 'account.noPlan')
-              )}
-              {subscriptionActive
-                ? ` · ${tFormat(lang, 'account.remainingEdits', {
-                    n: Math.max(0, tierLimits.editsLimit - counters.editsUsed),
-                  })}`
-                : ''}
-            </p>
-            {!subscriptionActive ? (
-              <p className="muted">
-                <a href="/pricing">{t(lang, 'account.exploreBenefits')}</a>
-              </p>
-            ) : null}
-          </details>
-
-          <details>
-            <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
-              {t(lang, 'account.sectionEditHistory')}
-            </summary>
-            <p className="muted" style={{ marginTop: 6 }}>
-              {counters.recentEdits > 0
-                ? tFormat(lang, 'account.freeEditsHistory', { n: counters.recentEdits })
-                : counters.editsUsed > 0
-                  ? t(lang, 'account.freeEditsHistorical')
-                  : t(lang, 'account.freeEditsNoHistory')}
-              {counters.lastEditAt
-                ? ` · ${tFormat(lang, 'account.freeEditsLastEdit', {
-                    date: new Date(counters.lastEditAt).toLocaleString(
-                      lang === 'fr' ? 'fr-CA' : lang === 'es' ? 'es' : 'en'
-                    ),
-                  })}`
-                : ''}
-            </p>
-          </details>
-
-          <details id="rm-payments">
-            <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
-              {t(lang, 'account.sectionPayments')}
-            </summary>
-            <div style={{ marginTop: 6 }}>
-              {paymentsLoading ? (
-                <p className="muted">{t(lang, 'payments.loading')}</p>
-              ) : paymentsError ? (
-                <p className="error-text">
-                  {paymentsError} <a href="/login">{t(lang, 'account.signInRecovery')}</a>
-                </p>
-              ) : payments.length === 0 ? (
-                <p className="muted">{t(lang, 'payments.noHistory')}</p>
-              ) : (
-                <div className="refund-list">
-                  {payments.map((p, i) => (
-                    <div key={p.id || i} className="refund-row">
-                      <span className="muted">{p.masked_reference}</span>
-                      <span>
-                        {tFormat(lang, 'payments.amount', {
-                          amount: `$${(Number(p.amount) / 100).toFixed(2)}`,
-                          currency: (p.currency || 'usd').toUpperCase(),
-                        })}
-                      </span>
-                      <span>
-                        {p.status === 'refunded'
-                          ? t(lang, 'payments.statusRefunded')
-                          : p.status === 'partial_refund'
-                            ? t(lang, 'payments.statusPartial')
-                            : t(lang, 'payments.statusSucceeded')}
-                      </span>
-                      <span className="muted">
-                        {p.created ? new Date(p.created).toLocaleDateString() : ''}
-                      </span>
-                      {p.receipt_url ? (
-                        <a href={p.receipt_url} target="_blank" rel="noreferrer">
-                          {t(lang, 'payments.receipt')}
-                        </a>
-                      ) : null}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </details>
-
-          <details id="rm-refunds">
-            <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
-              {t(lang, 'account.sectionRefunds')}
-            </summary>
-            <div style={{ marginTop: 6 }}>
-              {refunds.length === 0 ? (
-                <p className="muted">{t(lang, 'refund.noHistory')}</p>
-              ) : (
-                <ul className="refund-list">
-                  {refunds.map((r) => (
-                    <li key={r.id || r.refund_id} className="refund-row">
-                      <div>
-                        <strong>
-                          {typeof r.amount === 'number'
-                            ? `$${(r.amount / 100).toFixed(2)}`
-                            : r.amount}
-                        </strong>
-                        <span className="muted">
-                          {' '}
-                          —{' '}
-                          {String(r.reason || '') === 'prorated_client_refund' ||
-                          String(r.reason || '') === 'client_refund'
-                            ? t(lang, 'refund.partialRefund')
-                            : r.reason || '—'}
-                        </span>
-                      </div>
-                      <div className="refund-row__meta">
-                        <StatusBadge status={r.status} lang={lang} />
-                        <time>{r.timestamp ? new Date(r.timestamp).toLocaleString() : '—'}</time>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {hasActivePaidPlan && refundEligible === true ? (
-                <button
-                  type="button"
-                  className="btn-cancel-plan"
-                  onClick={openRefundModal}
-                  disabled={refundPending}
-                  style={{ borderRadius: 999, marginTop: 8 }}
-                >
-                  {refundPending
-                    ? t(lang, 'refund.pendingButton')
-                    : t(lang, 'refund.requestButton')}
-                </button>
-              ) : null}
-            </div>
-          </details>
-
-          <details id="rm-support">
-            <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
-              {t(lang, 'account.sectionSupport')}
-            </summary>
-            <div style={{ marginTop: 6 }}>
-              {supportOutcome && supportOutcome.reference ? (
-                <div className="banner ok" role="status">
-                  {tFormat(lang, 'account.support.confirmation', { ref: supportOutcome.reference })}
-                </div>
-              ) : null}
-              {supportOutcome && supportOutcome.error ? (
-                <p className="error-text">{supportOutcome.error}</p>
-              ) : null}
-              <label className="account-field">
-                {t(lang, 'account.support.subject')}
-                <input
-                  value={supportSubject}
-                  onChange={(e) => setSupportSubject(e.target.value)}
-                  maxLength={120}
-                  style={{ width: '100%', maxWidth: 520, display: 'block', marginBottom: 8 }}
-                />
-              </label>
-              <label className="account-field">
-                {t(lang, 'account.support.message')}
-                <textarea
-                  rows={4}
-                  value={supportMessage}
-                  onChange={(e) => setSupportMessage(e.target.value)}
-                  maxLength={4000}
-                  style={{ width: '100%', maxWidth: 520, display: 'block', marginBottom: 8 }}
-                />
-              </label>
-              <button
-                type="button"
-                className="primary"
-                onClick={onSubmitSupport}
-                disabled={supportBusy || !supportSubject.trim() || !supportMessage.trim()}
-              >
-                {supportBusy
-                  ? t(lang, 'account.support.sending')
-                  : t(lang, 'account.support.submit')}
-              </button>
-            </div>
-          </details>
-
-          <details>
-            <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
-              {t(lang, 'account.sectionSecurity')}
-            </summary>
-            <p className="muted" style={{ marginTop: 6 }}>
-              <a href="/reset-password">{t(lang, 'account.resetPassword')}</a> ·{' '}
-              <a href="/faq">{t(lang, 'account.support.faq')}</a>
-            </p>
-          </details>
-
-          <button
-            type="button"
-            className="btn-cancel-plan"
-            onClick={handleLogout}
-            style={{ borderRadius: 999, marginTop: 12 }}
-          >
-            {t(lang, 'account.logout')}
-          </button>
-        </section>
-      ) : null}
-
-      <CancelModal
-        open={modalOpen}
-        onClose={() => !busy && setModalOpen(false)}
-        preview={preview}
-        loading={busy}
-        error={previewError}
-        onConfirm={confirmCancel}
-        lang={lang}
-      />
-
-      <RefundModal
-        onRetry={showRefundOptions}
-        open={refundModalOpen}
-        onClose={() => !refundBusy && setRefundModalOpen(false)}
-        loading={refundBusy || checkingNow}
-        error={refundError}
-        onConfirm={requestRefund}
-        lang={lang}
-        disabled={
-          !refundPreview?.charge_id ||
-          !refundPreview?.currency ||
-          !(Number(refundPreview.refund_cents) > 0) ||
-          !!refundPreview.verification_unavailable
-        }
-        amountText={refundPreview ? refundPreview.refund_formatted : null}
-        preview={refundPreview}
-        onSupport={() => {
-          setRefundModalOpen(false);
-          showDetails('support');
-        }}
-      />
-
-      <ResumeViewer
-        open={viewerOpen}
-        draft={viewerDraft}
-        busy={viewerBusy}
-        error={viewerError}
-        onClose={() => setViewerOpen(false)}
-        onDownload={downloadUpdatedResume}
-        downloadBusy={downloadBusy}
-      />
-
-      {recoverOpen ? (
-        <div
-          className="cancel-modal-backdrop"
-          role="presentation"
-          onClick={() => setRecoverOpen(false)}
-        >
-          <div
-            className="cancel-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="recover-title"
-            onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: 640, width: '94vw' }}
-          >
-            <h2 id="recover-title">{t(lang, 'account.recoverResume')}</h2>
-            <p className="muted">{recoverStatus || t(lang, 'account.recoverScanning')}</p>
-            {recoverBusy ? (
-              <p className="muted">{t(lang, 'account.recoverScanning')}</p>
-            ) : recoverCandidates.length ? (
-              <ul style={{ listStyle: 'none', padding: 0 }}>
-                {recoverCandidates.map((c) => (
-                  <li
-                    key={c.id}
+                  <a
+                    href="/resume-studio?action=edit"
+                    className="primary"
+                    style={{ display: 'inline-block', padding: '10px 18px', borderRadius: 999 }}
+                  >
+                    {t(lang, 'account.freeEditsEdit')}
+                  </a>
+                  <button
+                    type="button"
+                    onClick={downloadUpdatedResume}
+                    disabled={downloadBusy}
                     style={{
-                      marginBottom: 8,
-                      display: 'flex',
-                      gap: 10,
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
+                      display: 'inline-block',
+                      padding: '10px 18px',
+                      borderRadius: 999,
+                      border: '1px solid var(--color-gold)',
+                      background: 'transparent',
+                      color: 'var(--color-navy)',
+                      cursor: 'pointer',
                     }}
                   >
-                    <span>{c.label}</span>
+                    {downloadBusy
+                      ? t(lang, 'studio.downloading')
+                      : t(lang, 'account.freeEditsDownload')}
+                  </button>
+                  <details style={{ display: 'inline-block', position: 'relative' }}>
+                    <summary
+                      style={{
+                        display: 'inline-block',
+                        padding: '10px 18px',
+                        borderRadius: 999,
+                        border: '1px solid var(--color-gold)',
+                        color: 'var(--color-navy)',
+                        cursor: 'pointer',
+                        listStyle: 'none',
+                      }}
+                    >
+                      {t(lang, 'account.moreOptions')} ⋯
+                    </summary>
+                    <div
+                      style={{
+                        position: 'absolute',
+                        zIndex: 5,
+                        background: '#fff',
+                        border: '1px solid var(--color-gold)',
+                        borderRadius: 10,
+                        padding: 6,
+                        minWidth: 220,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 2,
+                      }}
+                    >
+                      <a href="/resume-studio">{t(lang, 'account.moreUploadReplace')}</a>
+                      <a href="/resume-studio">{t(lang, 'account.moreCreateNew')}</a>
+                      <button
+                        type="button"
+                        className="ghost"
+                        onClick={openRecover}
+                        disabled={recoverBusy}
+                      >
+                        {t(lang, 'account.recoverResume')}
+                      </button>
+                      <button
+                        type="button"
+                        className="ghost"
+                        onClick={openViewer}
+                        disabled={viewerBusy}
+                      >
+                        {t(lang, 'account.viewResume')}
+                      </button>
+                      <a href="/resume-studio?action=preview">
+                        {t(lang, 'account.freeEditsPreview')}
+                      </a>
+                      <a href="/resume-studio?action=approve">{t(lang, 'account.freeEditsSave')}</a>
+                      <a href="/resume-studio">{t(lang, 'account.moreAtsImprove')}</a>
+                      {hasLuxuryPdfs ? (
+                        <button
+                          type="button"
+                          className="ghost"
+                          onClick={() =>
+                            onGenerateLuxury(
+                              'resume',
+                              {},
+                              t(lang, 'account.luxuryAsset.resumeTemplates')
+                            )
+                          }
+                          disabled={pdfBusy}
+                        >
+                          {t(lang, 'account.luxuryAsset.resumeTemplates')}
+                        </button>
+                      ) : null}
+                    </div>
+                  </details>
+                </div>
+
+                <p className="muted small" style={{ marginTop: 10 }}>
+                  {tFormat(lang, 'account.editConsumptionNote', {
+                    remaining: Math.max(0, tierLimits.editsLimit - counters.editsUsed),
+                  })}
+                </p>
+              </section>
+            ) : null}
+
+            {workspace === 'job' ? (
+              <section className="account-card">
+                <h2>{t(lang, 'service.jobAssistant')}</h2>
+                {isProOrBusiness ? (
+                  <>
+                    <textarea
+                      rows={6}
+                      value={jobDesc}
+                      onChange={(e) => setJobDesc(e.target.value)}
+                      placeholder={t(lang, 'account.job.placeholder')}
+                      style={{ width: '100%', maxWidth: 640, display: 'block', marginBottom: 10 }}
+                    />
+                    {!jobResult && !jobBusy ? (
+                      <p className="muted small">{t(lang, 'account.next.jobStart')}</p>
+                    ) : null}
                     <button
                       type="button"
-                      className={
-                        recoverSelected && recoverSelected.id === c.id ? 'primary' : 'ghost'
-                      }
+                      className="primary"
                       onClick={() => {
-                        setRecoverSelected(c);
-                        // Ownership confirmation is per-document: switching
-                        // candidates always requires re-confirmation.
-                        setRecoverOwnershipConfirmed(false);
+                        setJobView(null);
+                        void onAnalyzeJob();
                       }}
-                      style={{ padding: '6px 12px', borderRadius: 999 }}
+                      disabled={jobBusy || !jobDesc.trim()}
                     >
-                      {t(lang, 'account.recoverSelect')}
+                      {jobBusy
+                        ? t(lang, 'account.job.analyzing')
+                        : t(lang, 'account.job.analyzeThis')}
                     </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="muted">{t(lang, 'account.recoverNone')}</p>
-            )}
-            {recoverSelected ? (
-              <div
-                style={{
-                  border: '1px solid var(--color-gold)',
-                  borderRadius: 8,
-                  padding: 12,
-                  marginTop: 10,
-                }}
-              >
-                <strong>{t(lang, 'account.recoverPreviewTitle')}</strong>
-                {recoverSelected.source === 'local' && !recoverOwnershipConfirmed ? (
-                  <p className="muted">
-                    {t(lang, 'account.recoverMaskedNote')}
-                    <br />
-                    {t(lang, 'account.recoverMaskedSource')}: {recoverSelected.label}
-                    <br />
-                    {t(lang, 'account.recoverMaskedSize')}:{' '}
-                    {String(JSON.stringify(recoverSelected.draft || {}).length)}{' '}
-                    {t(lang, 'account.recoverMaskedChars')}
-                  </p>
-                ) : (
-                  <>
-                    <p>
-                      <strong>{String(recoverSelected.draft?.name || '')}</strong>
-                      <span className="muted">
-                        {' '}
-                        {[recoverSelected.draft?.email, recoverSelected.draft?.phone]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </span>
-                    </p>
-                    {recoverSelected.draft?.summary ? (
-                      <p>{String(recoverSelected.draft.summary).slice(0, 240)}</p>
+                    {jobError ? <p className="error-text">{jobError}</p> : null}
+                    {jobResult ? (
+                      <div className="job-match-results" role="status">
+                        {jobView !== 'gaps' ? (
+                          <>
+                            <p className="muted">
+                              {tFormat(lang, 'account.job.alignment', {
+                                score: jobResult.match && jobResult.match.alignmentScore,
+                              })}
+                            </p>
+                            <p className="muted">
+                              <strong>{t(lang, 'account.job.matched')}:</strong>{' '}
+                              {(jobResult.match && jobResult.match.matchedSkills.join(', ')) || '—'}
+                            </p>
+                            {jobResult.transferableSkills && jobResult.transferableSkills.length ? (
+                              <p className="muted">
+                                <strong>{t(lang, 'account.job.transferable')}:</strong>{' '}
+                                {jobResult.transferableSkills.join(', ')}
+                              </p>
+                            ) : null}
+                            {jobResult.tailoredSummary ? (
+                              <p className="muted">
+                                <strong>{t(lang, 'account.job.tailoredSummary')}:</strong>{' '}
+                                {jobResult.tailoredSummary}
+                              </p>
+                            ) : null}
+                          </>
+                        ) : null}
+                        {jobView !== 'compare' ? (
+                          <>
+                            <p className="muted">
+                              <strong>{t(lang, 'account.job.missing')}:</strong>{' '}
+                              {(jobResult.match && jobResult.match.missingSkills.join(', ')) || '—'}
+                            </p>
+                            {jobResult.customizationSuggestions &&
+                            jobResult.customizationSuggestions.length ? (
+                              <p className="muted">
+                                <strong>{t(lang, 'account.job.suggestions')}:</strong>{' '}
+                                {jobResult.customizationSuggestions.join('; ')}
+                              </p>
+                            ) : null}
+                            {jobResult.achievementSuggestions &&
+                            jobResult.achievementSuggestions.length ? (
+                              <p className="muted">
+                                <strong>{t(lang, 'account.job.achievements')}:</strong>{' '}
+                                {jobResult.achievementSuggestions.join('; ')}
+                              </p>
+                            ) : null}
+                          </>
+                        ) : null}
+                        {jobView !== 'gaps' && jobResult.customizedResume ? (
+                          <div
+                            className="muted"
+                            style={{
+                              border: '1px solid var(--color-gold)',
+                              borderRadius: 8,
+                              padding: 10,
+                              marginTop: 8,
+                            }}
+                          >
+                            <strong>{t(lang, 'account.job.preview')}</strong>
+                            <p>
+                              {t(lang, 'studio.summary')}:{' '}
+                              {jobResult.customizedResume.summary || '—'}
+                            </p>
+                            <p>
+                              {t(lang, 'studio.skills')}:{' '}
+                              {(jobResult.customizedResume.skills || []).join(', ') || '—'}
+                            </p>
+                            <button
+                              type="button"
+                              className="primary"
+                              onClick={onApplyCustomization}
+                              disabled={customizeBusy}
+                            >
+                              {customizeBusy
+                                ? t(lang, 'account.job.applying')
+                                : t(lang, 'account.job.applySave')}
+                            </button>
+                          </div>
+                        ) : null}
+                        {jobView === null &&
+                        jobResult.job &&
+                        jobResult.job.responsibilities.length ? (
+                          <p className="muted">
+                            <strong>{t(lang, 'account.job.responsibilities')}:</strong>{' '}
+                            {jobResult.job.responsibilities.slice(0, 5).join('; ')}
+                          </p>
+                        ) : null}
+                        {jobView === null && jobResult.job && jobResult.job.requirements.length ? (
+                          <p className="muted">
+                            <strong>{t(lang, 'account.job.requirements')}:</strong>{' '}
+                            {jobResult.job.requirements.slice(0, 5).join('; ')}
+                          </p>
+                        ) : null}
+                      </div>
                     ) : null}
-                    {recoverSelected.draft?.skills ? (
-                      <p className="muted">
-                        {t(lang, 'studio.skills')}:{' '}
-                        {Array.isArray(recoverSelected.draft.skills)
-                          ? recoverSelected.draft.skills.join(', ').slice(0, 160)
-                          : String(recoverSelected.draft.skills).slice(0, 160)}
-                      </p>
+
+                    {isProOrBusiness ? (
+                      <details style={{ marginTop: 12 }}>
+                        <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
+                          {t(lang, 'service.coverLetter')}
+                        </summary>
+                        <label className="account-field">
+                          {t(lang, 'account.luxury.jobTitle')}
+                          <input
+                            value={luxForm.jobTitle}
+                            onChange={(e) => setLuxForm({ ...luxForm, jobTitle: e.target.value })}
+                            placeholder={t(lang, 'account.luxury.jobTitlePlaceholder')}
+                            style={{
+                              width: '100%',
+                              maxWidth: 420,
+                              display: 'block',
+                              marginBottom: 10,
+                            }}
+                          />
+                        </label>
+                        <div
+                          style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}
+                        >
+                          <button
+                            type="button"
+                            className="primary"
+                            onClick={generateCoverPreview}
+                            disabled={coverPreviewBusy || pdfBusy}
+                            style={{ borderRadius: 999 }}
+                          >
+                            {coverPreviewBusy
+                              ? t(lang, 'studio.syncSyncing')
+                              : t(lang, 'account.coverGeneratePreview')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={downloadCoverLetter}
+                            disabled={pdfBusy || !coverText.trim()}
+                            style={{
+                              borderRadius: 999,
+                              border: '1px solid var(--color-gold)',
+                              background: 'transparent',
+                              color: 'var(--color-navy)',
+                              fontWeight: 600,
+                              padding: '8px 14px',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {pdfBusy
+                              ? t(lang, 'studio.downloading')
+                              : t(lang, 'account.coverDownloadPdf')}
+                          </button>
+                        </div>
+                        {coverPreviewError ? (
+                          <p className="error-text">{coverPreviewError}</p>
+                        ) : null}
+                        <label className="account-field">
+                          {t(lang, 'account.coverEditLabel')}
+                          <textarea
+                            rows={12}
+                            value={coverText}
+                            onChange={(e) => setCoverText(e.target.value)}
+                            placeholder={t(lang, 'account.coverEditPlaceholder')}
+                            style={{ width: '100%', maxWidth: 620, display: 'block', marginTop: 4 }}
+                          />
+                        </label>
+                      </details>
                     ) : null}
                   </>
+                ) : (
+                  <p className="muted">
+                    {t(lang, 'account.job.restricted')}{' '}
+                    <a href="/pricing" className="primary">
+                      {t(lang, 'account.exploreBenefits')}
+                    </a>
+                  </p>
                 )}
-                <p className="muted small">{t(lang, 'account.recoverConfirmNote')}</p>
-                {recoverSelected.source === 'local' ? (
-                  <label className="flex items-start gap-2 text-xs" style={{ marginBottom: 8 }}>
-                    <input
-                      type="checkbox"
-                      checked={recoverOwnershipConfirmed}
-                      onChange={(e) => setRecoverOwnershipConfirmed(e.target.checked)}
-                    />
-                    <span>{t(lang, 'account.recoverOwnershipConfirm')}</span>
-                  </label>
+              </section>
+            ) : null}
+
+            {workspace === 'career' ? (
+              <section className="account-card">
+                <h2>{t(lang, 'service.careerCoach')}</h2>
+                <div className="mode-tabs" role="tablist" style={{ marginBottom: 12 }}>
+                  {[
+                    { key: 'interview', label: t(lang, 'account.careerTabInterview') },
+                    { key: 'plan', label: t(lang, 'account.careerTabPlan') },
+                    { key: 'search', label: t(lang, 'account.careerTabSearch') },
+                  ].map((tab) => (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={careerTab === tab.key}
+                      data-active={careerTab === tab.key}
+                      onClick={() => setCareerTab(tab.key)}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                {careerTab === 'interview' ? (
+                  isProOrBusiness ? (
+                    <>
+                      <input
+                        value={careerRole}
+                        onChange={(e) => setCareerRole(e.target.value)}
+                        placeholder={t(lang, 'account.luxury.targetRole')}
+                        style={{ width: '100%', maxWidth: 400, marginBottom: 8, display: 'block' }}
+                      />
+                      {!interviewResult && !careerBusy ? (
+                        <p className="muted small">{t(lang, 'account.next.careerStart')}</p>
+                      ) : null}
+                      <div
+                        className="luxury-pdf-list"
+                        style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}
+                      >
+                        {[
+                          { action: 'interview_questions', tier: 'pro' },
+                          { action: 'interview_answers', tier: 'business' },
+                          { action: 'difficult_questions', tier: 'business' },
+                          { action: 'introduction_pitch', tier: 'business' },
+                        ].map(({ action, tier }) => {
+                          const allowed = tier === 'pro' ? isProOrBusiness : isBusiness;
+                          return allowed ? (
+                            <button
+                              key={action}
+                              type="button"
+                              onClick={() => onInterviewAction(action)}
+                              disabled={careerBusy}
+                              style={{
+                                border: '1px solid var(--color-gold)',
+                                borderRadius: 999,
+                                background: 'transparent',
+                                color: 'var(--color-navy)',
+                                cursor: careerBusy ? 'wait' : 'pointer',
+                                fontWeight: 600,
+                                padding: '8px 14px',
+                              }}
+                            >
+                              {t(lang, `account.career.actions.${action}`)}
+                            </button>
+                          ) : null;
+                        })}
+                      </div>
+                      {interviewError ? <p className="error-text">{interviewError}</p> : null}
+                      {interviewResult && interviewResult.sections ? (
+                        <div className="job-match-results" role="status">
+                          {interviewResult.sections.map((sec, i) => (
+                            <div key={i} style={{ marginBottom: 10 }}>
+                              <strong>{sec.title}</strong>
+                              <ul>
+                                {(sec.lines || []).map((l: string, j: number) =>
+                                  l ? <li key={j}>{l}</li> : <li key={j}>&nbsp;</li>
+                                )}
+                              </ul>
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
+                    </>
+                  ) : (
+                    <p className="muted">
+                      🔒{' '}
+                      {tFormat(lang, 'account.requiresPlan', { plan: t(lang, 'plans.pro.name') })} ·{' '}
+                      <a href="/pricing">{t(lang, 'account.exploreBenefits')}</a>
+                    </p>
+                  )
                 ) : null}
+
+                {careerTab === 'plan' ? (
+                  isBusiness ? (
+                    <>
+                      <input
+                        value={careerRole}
+                        onChange={(e) => setCareerRole(e.target.value)}
+                        placeholder={t(lang, 'account.luxury.targetRole')}
+                        style={{ width: '100%', maxWidth: 400, marginBottom: 8, display: 'block' }}
+                      />
+                      <div
+                        className="luxury-pdf-list"
+                        style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}
+                      >
+                        {[
+                          'background_analysis',
+                          'career_strategy',
+                          'occupation_matching',
+                          'alternative_careers',
+                          'salary_negotiation',
+                        ].map((action) => (
+                          <button
+                            key={action}
+                            type="button"
+                            onClick={() => onCareerAction(action)}
+                            disabled={careerBusy}
+                            style={{
+                              border: '1px solid var(--color-gold)',
+                              borderRadius: 999,
+                              background: 'transparent',
+                              color: 'var(--color-navy)',
+                              cursor: careerBusy ? 'wait' : 'pointer',
+                              fontWeight: 600,
+                              padding: '8px 14px',
+                            }}
+                          >
+                            {t(lang, `account.career.actions.${action}`) !==
+                            `account.career.actions.${action}`
+                              ? t(lang, `account.career.actions.${action}`)
+                              : action}
+                          </button>
+                        ))}
+                      </div>
+                      {hasLuxuryPdfs ? (
+                        <div style={{ marginBottom: 10 }}>
+                          <button
+                            type="button"
+                            onClick={() => openLuxModal('career_guide')}
+                            disabled={pdfBusy}
+                          >
+                            {t(lang, 'account.luxuryAsset.careerGuide')}
+                          </button>
+                        </div>
+                      ) : null}
+                      {careerError ? <p className="error-text">{careerError}</p> : null}
+                      {careerResult && careerResult.sections ? (
+                        <div className="job-match-results" role="status">
+                          {careerResult.sections.map((sec, i) => (
+                            <div key={i} style={{ marginBottom: 10 }}>
+                              <strong>{sec.title}</strong>
+                              <ul>
+                                {(sec.lines || []).map((l: string, j: number) =>
+                                  l ? <li key={j}>{l}</li> : <li key={j}>&nbsp;</li>
+                                )}
+                              </ul>
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
+                    </>
+                  ) : (
+                    <p className="muted">
+                      🔒{' '}
+                      {tFormat(lang, 'account.requiresPlan', {
+                        plan: t(lang, 'plans.business.name'),
+                      })}{' '}
+                      · <a href="/pricing">{t(lang, 'account.exploreBenefits')}</a>
+                    </p>
+                  )
+                ) : null}
+
+                {careerTab === 'search' ? (
+                  isBusiness ? (
+                    <>
+                      <div
+                        className="luxury-pdf-list"
+                        style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}
+                      >
+                        {[
+                          'linkedin_optimization',
+                          'follow_up_email',
+                          'thank_you_email',
+                          'introduction_pitch',
+                        ].map((action) => (
+                          <button
+                            key={action}
+                            type="button"
+                            onClick={() => onCareerAction(action)}
+                            disabled={careerBusy}
+                            style={{
+                              border: '1px solid var(--color-gold)',
+                              borderRadius: 999,
+                              background: 'transparent',
+                              color: 'var(--color-navy)',
+                              cursor: careerBusy ? 'wait' : 'pointer',
+                              fontWeight: 600,
+                              padding: '8px 14px',
+                            }}
+                          >
+                            {t(lang, `account.career.actions.${action}`) !==
+                            `account.career.actions.${action}`
+                              ? t(lang, `account.career.actions.${action}`)
+                              : action}
+                          </button>
+                        ))}
+                      </div>
+                      {careerError ? <p className="error-text">{careerError}</p> : null}
+                      {careerResult && careerResult.sections ? (
+                        <div className="job-match-results" role="status">
+                          {careerResult.sections.map((sec, i) => (
+                            <div key={i} style={{ marginBottom: 10 }}>
+                              <strong>{sec.title}</strong>
+                              <ul>
+                                {(sec.lines || []).map((l: string, j: number) =>
+                                  l ? <li key={j}>{l}</li> : <li key={j}>&nbsp;</li>
+                                )}
+                              </ul>
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
+                    </>
+                  ) : (
+                    <p className="muted">
+                      🔒{' '}
+                      {tFormat(lang, 'account.requiresPlan', {
+                        plan: t(lang, 'plans.business.name'),
+                      })}{' '}
+                      · <a href="/pricing">{t(lang, 'account.exploreBenefits')}</a>
+                    </p>
+                  )
+                ) : null}
+              </section>
+            ) : null}
+
+            {workspace === 'account' ? (
+              <section className="account-card">
+                <h2>{t(lang, 'service.myAccount')}</h2>
+
+                <details open>
+                  <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
+                    {t(lang, 'account.sectionPersonal')}
+                  </summary>
+                  <p className="muted" style={{ marginTop: 6 }}>
+                    {String(user.email || '')} ·{' '}
+                    {emailVerified
+                      ? t(lang, 'account.emailVerified')
+                      : t(lang, 'account.emailUnverified')}
+                  </p>
+                  {!emailVerified ? (
+                    <button
+                      type="button"
+                      className="ghost"
+                      onClick={resendVerification}
+                      disabled={verificationBusy}
+                    >
+                      {verificationBusy ? '…' : t(lang, 'account.resendVerification')}
+                    </button>
+                  ) : null}
+                </details>
+
+                <details id="rm-plan" open>
+                  <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
+                    {t(lang, 'account.sectionPlan')}
+                  </summary>
+                  <p className="muted" style={{ marginTop: 6 }}>
+                    {plan ? (
+                      <>
+                        <strong>{localize(plan.name, lang)}</strong> · {plan.priceLabel}
+                      </>
+                    ) : (
+                      t(lang, 'account.noPlan')
+                    )}
+                    {subscriptionActive
+                      ? ` · ${tFormat(lang, 'account.remainingEdits', {
+                          n: Math.max(0, tierLimits.editsLimit - counters.editsUsed),
+                        })}`
+                      : ''}
+                  </p>
+                  {!subscriptionActive ? (
+                    <p className="muted">
+                      <a href="/pricing">{t(lang, 'account.exploreBenefits')}</a>
+                    </p>
+                  ) : null}
+                </details>
+
+                <details>
+                  <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
+                    {t(lang, 'account.sectionEditHistory')}
+                  </summary>
+                  <p className="muted" style={{ marginTop: 6 }}>
+                    {counters.recentEdits > 0
+                      ? tFormat(lang, 'account.freeEditsHistory', { n: counters.recentEdits })
+                      : counters.editsUsed > 0
+                        ? t(lang, 'account.freeEditsHistorical')
+                        : t(lang, 'account.freeEditsNoHistory')}
+                    {counters.lastEditAt
+                      ? ` · ${tFormat(lang, 'account.freeEditsLastEdit', {
+                          date: new Date(counters.lastEditAt).toLocaleString(
+                            lang === 'fr' ? 'fr-CA' : lang === 'es' ? 'es' : 'en'
+                          ),
+                        })}`
+                      : ''}
+                  </p>
+                </details>
+
+                <details id="rm-payments">
+                  <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
+                    {t(lang, 'account.sectionPayments')}
+                  </summary>
+                  <div style={{ marginTop: 6 }}>
+                    {paymentsLoading ? (
+                      <p className="muted">{t(lang, 'payments.loading')}</p>
+                    ) : paymentsError ? (
+                      <p className="error-text">
+                        {paymentsError} <a href="/login">{t(lang, 'account.signInRecovery')}</a>
+                      </p>
+                    ) : payments.length === 0 ? (
+                      <p className="muted">{t(lang, 'payments.noHistory')}</p>
+                    ) : (
+                      <div className="refund-list">
+                        {payments.map((p, i) => (
+                          <div key={p.id || i} className="refund-row">
+                            <span className="muted">{p.masked_reference}</span>
+                            <span>
+                              {tFormat(lang, 'payments.amount', {
+                                amount: `$${(Number(p.amount) / 100).toFixed(2)}`,
+                                currency: (p.currency || 'usd').toUpperCase(),
+                              })}
+                            </span>
+                            <span>
+                              {p.status === 'refunded'
+                                ? t(lang, 'payments.statusRefunded')
+                                : p.status === 'partial_refund'
+                                  ? t(lang, 'payments.statusPartial')
+                                  : t(lang, 'payments.statusSucceeded')}
+                            </span>
+                            <span className="muted">
+                              {p.created ? new Date(p.created).toLocaleDateString() : ''}
+                            </span>
+                            {p.receipt_url ? (
+                              <a href={p.receipt_url} target="_blank" rel="noreferrer">
+                                {t(lang, 'payments.receipt')}
+                              </a>
+                            ) : null}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </details>
+
+                <details id="rm-refunds">
+                  <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
+                    {t(lang, 'account.sectionRefunds')}
+                  </summary>
+                  <div style={{ marginTop: 6 }}>
+                    {refunds.length === 0 ? (
+                      <p className="muted">{t(lang, 'refund.noHistory')}</p>
+                    ) : (
+                      <ul className="refund-list">
+                        {refunds.map((r) => (
+                          <li key={r.id || r.refund_id} className="refund-row">
+                            <div>
+                              <strong>
+                                {typeof r.amount === 'number'
+                                  ? `$${(r.amount / 100).toFixed(2)}`
+                                  : r.amount}
+                              </strong>
+                              <span className="muted">
+                                {' '}
+                                —{' '}
+                                {String(r.reason || '') === 'prorated_client_refund' ||
+                                String(r.reason || '') === 'client_refund'
+                                  ? t(lang, 'refund.partialRefund')
+                                  : r.reason || '—'}
+                              </span>
+                            </div>
+                            <div className="refund-row__meta">
+                              <StatusBadge status={r.status} lang={lang} />
+                              <time>
+                                {r.timestamp ? new Date(r.timestamp).toLocaleString() : '—'}
+                              </time>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {hasActivePaidPlan && refundEligible === true ? (
+                      <button
+                        type="button"
+                        className="btn-cancel-plan"
+                        onClick={openRefundModal}
+                        disabled={refundPending}
+                        style={{ borderRadius: 999, marginTop: 8 }}
+                      >
+                        {refundPending
+                          ? t(lang, 'refund.pendingButton')
+                          : t(lang, 'refund.requestButton')}
+                      </button>
+                    ) : null}
+                  </div>
+                </details>
+
+                <details id="rm-support">
+                  <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
+                    {t(lang, 'account.sectionSupport')}
+                  </summary>
+                  <div style={{ marginTop: 6 }}>
+                    {supportOutcome && supportOutcome.reference ? (
+                      <div className="banner ok" role="status">
+                        {tFormat(lang, 'account.support.confirmation', {
+                          ref: supportOutcome.reference,
+                        })}
+                      </div>
+                    ) : null}
+                    {supportOutcome && supportOutcome.error ? (
+                      <p className="error-text">{supportOutcome.error}</p>
+                    ) : null}
+                    <label className="account-field">
+                      {t(lang, 'account.support.subject')}
+                      <input
+                        value={supportSubject}
+                        onChange={(e) => setSupportSubject(e.target.value)}
+                        maxLength={120}
+                        style={{ width: '100%', maxWidth: 520, display: 'block', marginBottom: 8 }}
+                      />
+                    </label>
+                    <label className="account-field">
+                      {t(lang, 'account.support.message')}
+                      <textarea
+                        rows={4}
+                        value={supportMessage}
+                        onChange={(e) => setSupportMessage(e.target.value)}
+                        maxLength={4000}
+                        style={{ width: '100%', maxWidth: 520, display: 'block', marginBottom: 8 }}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="primary"
+                      onClick={onSubmitSupport}
+                      disabled={supportBusy || !supportSubject.trim() || !supportMessage.trim()}
+                    >
+                      {supportBusy
+                        ? t(lang, 'account.support.sending')
+                        : t(lang, 'account.support.submit')}
+                    </button>
+                  </div>
+                </details>
+
+                <details>
+                  <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
+                    {t(lang, 'account.sectionSecurity')}
+                  </summary>
+                  <p className="muted" style={{ marginTop: 6 }}>
+                    <a href="/reset-password">{t(lang, 'account.resetPassword')}</a> ·{' '}
+                    <a href="/faq">{t(lang, 'account.support.faq')}</a>
+                  </p>
+                </details>
+              </section>
+            ) : null}
+
+            <CancelModal
+              open={modalOpen}
+              onClose={() => !busy && setModalOpen(false)}
+              preview={preview}
+              loading={busy}
+              error={previewError}
+              onConfirm={confirmCancel}
+              lang={lang}
+            />
+
+            <RefundModal
+              onRetry={showRefundOptions}
+              open={refundModalOpen}
+              onClose={() => !refundBusy && setRefundModalOpen(false)}
+              loading={refundBusy || checkingNow}
+              error={refundError}
+              onConfirm={requestRefund}
+              lang={lang}
+              disabled={
+                !refundPreview?.charge_id ||
+                !refundPreview?.currency ||
+                !(Number(refundPreview.refund_cents) > 0) ||
+                !!refundPreview.verification_unavailable
+              }
+              amountText={refundPreview ? refundPreview.refund_formatted : null}
+              preview={refundPreview}
+              onSupport={() => {
+                setRefundModalOpen(false);
+                showDetails('support');
+              }}
+            />
+
+            <ResumeViewer
+              open={viewerOpen}
+              draft={viewerDraft}
+              busy={viewerBusy}
+              error={viewerError}
+              onClose={() => setViewerOpen(false)}
+              onDownload={downloadUpdatedResume}
+              downloadBusy={downloadBusy}
+            />
+
+            {recoverOpen ? (
+              <div
+                className="cancel-modal-backdrop"
+                role="presentation"
+                onClick={() => setRecoverOpen(false)}
+              >
+                <div
+                  className="cancel-modal"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="recover-title"
+                  onClick={(e) => e.stopPropagation()}
+                  style={{ maxWidth: 640, width: '94vw' }}
+                >
+                  <h2 id="recover-title">{t(lang, 'account.recoverResume')}</h2>
+                  <p className="muted">{recoverStatus || t(lang, 'account.recoverScanning')}</p>
+                  {recoverBusy ? (
+                    <p className="muted">{t(lang, 'account.recoverScanning')}</p>
+                  ) : recoverCandidates.length ? (
+                    <ul style={{ listStyle: 'none', padding: 0 }}>
+                      {recoverCandidates.map((c) => (
+                        <li
+                          key={c.id}
+                          style={{
+                            marginBottom: 8,
+                            display: 'flex',
+                            gap: 10,
+                            alignItems: 'center',
+                            flexWrap: 'wrap',
+                          }}
+                        >
+                          <span>{c.label}</span>
+                          <button
+                            type="button"
+                            className={
+                              recoverSelected && recoverSelected.id === c.id ? 'primary' : 'ghost'
+                            }
+                            onClick={() => {
+                              setRecoverSelected(c);
+                              // Ownership confirmation is per-document: switching
+                              // candidates always requires re-confirmation.
+                              setRecoverOwnershipConfirmed(false);
+                            }}
+                            style={{ padding: '6px 12px', borderRadius: 999 }}
+                          >
+                            {t(lang, 'account.recoverSelect')}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="muted">{t(lang, 'account.recoverNone')}</p>
+                  )}
+                  {recoverSelected ? (
+                    <div
+                      style={{
+                        border: '1px solid var(--color-gold)',
+                        borderRadius: 8,
+                        padding: 12,
+                        marginTop: 10,
+                      }}
+                    >
+                      <strong>{t(lang, 'account.recoverPreviewTitle')}</strong>
+                      {recoverSelected.source === 'local' && !recoverOwnershipConfirmed ? (
+                        <p className="muted">
+                          {t(lang, 'account.recoverMaskedNote')}
+                          <br />
+                          {t(lang, 'account.recoverMaskedSource')}: {recoverSelected.label}
+                          <br />
+                          {t(lang, 'account.recoverMaskedSize')}:{' '}
+                          {String(JSON.stringify(recoverSelected.draft || {}).length)}{' '}
+                          {t(lang, 'account.recoverMaskedChars')}
+                        </p>
+                      ) : (
+                        <>
+                          <p>
+                            <strong>{String(recoverSelected.draft?.name || '')}</strong>
+                            <span className="muted">
+                              {' '}
+                              {[recoverSelected.draft?.email, recoverSelected.draft?.phone]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </span>
+                          </p>
+                          {recoverSelected.draft?.summary ? (
+                            <p>{String(recoverSelected.draft.summary).slice(0, 240)}</p>
+                          ) : null}
+                          {recoverSelected.draft?.skills ? (
+                            <p className="muted">
+                              {t(lang, 'studio.skills')}:{' '}
+                              {Array.isArray(recoverSelected.draft.skills)
+                                ? recoverSelected.draft.skills.join(', ').slice(0, 160)
+                                : String(recoverSelected.draft.skills).slice(0, 160)}
+                            </p>
+                          ) : null}
+                        </>
+                      )}
+                      <p className="muted small">{t(lang, 'account.recoverConfirmNote')}</p>
+                      {recoverSelected.source === 'local' ? (
+                        <label
+                          className="flex items-start gap-2 text-xs"
+                          style={{ marginBottom: 8 }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={recoverOwnershipConfirmed}
+                            onChange={(e) => setRecoverOwnershipConfirmed(e.target.checked)}
+                          />
+                          <span>{t(lang, 'account.recoverOwnershipConfirm')}</span>
+                        </label>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="primary"
+                        onClick={() => confirmRecover(recoverSelected)}
+                        disabled={recoverBusy}
+                        style={{ padding: '8px 14px', borderRadius: 999 }}
+                      >
+                        {t(lang, 'account.recoverConfirm')}
+                      </button>
+                    </div>
+                  ) : null}
+                  <div style={{ marginTop: 12 }}>
+                    <button
+                      type="button"
+                      className="btn-keep"
+                      onClick={() => setRecoverOpen(false)}
+                    >
+                      {t(lang, 'viewer.close')}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
+            {luxModal ? (
+              <div
+                className="cancel-modal-backdrop"
+                role="presentation"
+                onClick={() => !luxBusy && setLuxModal(null)}
+              >
+                <div
+                  className="cancel-modal"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="lux-modal-title"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <h2 id="lux-modal-title">
+                    {luxModal === 'cover_letter'
+                      ? t(lang, 'account.luxuryAsset.coverLetterGuide')
+                      : t(lang, 'account.luxuryAsset.careerGuide')}
+                  </h2>
+                  {luxModal === 'cover_letter' ? (
+                    <>
+                      <label className="account-field">
+                        {t(lang, 'account.luxury.jobTitle')}
+                        <input
+                          value={luxForm.jobTitle}
+                          onChange={(e) => setLuxForm({ ...luxForm, jobTitle: e.target.value })}
+                          placeholder="e.g. Product Manager"
+                        />
+                      </label>
+                      <label className="account-field">
+                        {t(lang, 'account.luxury.company')}
+                        <input
+                          value={luxForm.company}
+                          onChange={(e) => setLuxForm({ ...luxForm, company: e.target.value })}
+                        />
+                      </label>
+                      <label className="account-field">
+                        {t(lang, 'account.luxury.jobDescription')}
+                        <textarea
+                          rows={3}
+                          value={luxForm.jobDescription}
+                          onChange={(e) =>
+                            setLuxForm({ ...luxForm, jobDescription: e.target.value })
+                          }
+                        />
+                      </label>
+                      <label className="account-field">
+                        {t(lang, 'account.luxury.hiringManager')}
+                        <input
+                          value={luxForm.hiringManager}
+                          onChange={(e) =>
+                            setLuxForm({ ...luxForm, hiringManager: e.target.value })
+                          }
+                        />
+                      </label>
+                      <label className="account-field">
+                        {t(lang, 'account.luxury.additionalInfo')}
+                        <textarea
+                          rows={2}
+                          value={luxForm.additionalInfo}
+                          onChange={(e) =>
+                            setLuxForm({ ...luxForm, additionalInfo: e.target.value })
+                          }
+                        />
+                      </label>
+                      <label className="account-field">
+                        {t(lang, 'account.luxury.language')}
+                        <select
+                          value={luxForm.language || lang}
+                          onChange={(e) => setLuxForm({ ...luxForm, language: e.target.value })}
+                        >
+                          <option value="en">{t(lang, 'lang.en')}</option>
+                          <option value="fr">{t(lang, 'lang.fr')}</option>
+                          <option value="es">{t(lang, 'lang.es')}</option>
+                        </select>
+                      </label>
+                    </>
+                  ) : (
+                    <label className="account-field">
+                      {t(lang, 'account.luxury.targetRole')}
+                      <input
+                        value={luxForm.targetRole}
+                        onChange={(e) => setLuxForm({ ...luxForm, targetRole: e.target.value })}
+                        placeholder="e.g. Senior Data Engineer"
+                      />
+                    </label>
+                  )}
+                  <div className="cancel-modal__actions">
+                    <button
+                      type="button"
+                      className="btn-keep"
+                      onClick={() => setLuxModal(null)}
+                      disabled={luxBusy}
+                    >
+                      {t(lang, 'cancel.keepPlan')}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-confirm-cancel"
+                      onClick={submitLuxModal}
+                      disabled={luxBusy}
+                    >
+                      {luxBusy ? t(lang, 'refund.working') : t(lang, 'account.luxury.generate')}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
+            {toast ? (
+              <div className={`account-toast account-toast--${toast.type}`} role="status">
+                {toast.text}
                 <button
                   type="button"
-                  className="primary"
-                  onClick={() => confirmRecover(recoverSelected)}
-                  disabled={recoverBusy}
-                  style={{ padding: '8px 14px', borderRadius: 999 }}
+                  onClick={() => setToast(null)}
+                  aria-label={t(lang, 'common.dismiss')}
                 >
-                  {t(lang, 'account.recoverConfirm')}
+                  ×
                 </button>
               </div>
             ) : null}
-            <div style={{ marginTop: 12 }}>
-              <button type="button" className="btn-keep" onClick={() => setRecoverOpen(false)}>
-                {t(lang, 'viewer.close')}
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {luxModal ? (
-        <div
-          className="cancel-modal-backdrop"
-          role="presentation"
-          onClick={() => !luxBusy && setLuxModal(null)}
-        >
-          <div
-            className="cancel-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="lux-modal-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 id="lux-modal-title">
-              {luxModal === 'cover_letter'
-                ? t(lang, 'account.luxuryAsset.coverLetterGuide')
-                : t(lang, 'account.luxuryAsset.careerGuide')}
-            </h2>
-            {luxModal === 'cover_letter' ? (
-              <>
-                <label className="account-field">
-                  {t(lang, 'account.luxury.jobTitle')}
-                  <input
-                    value={luxForm.jobTitle}
-                    onChange={(e) => setLuxForm({ ...luxForm, jobTitle: e.target.value })}
-                    placeholder="e.g. Product Manager"
-                  />
-                </label>
-                <label className="account-field">
-                  {t(lang, 'account.luxury.company')}
-                  <input
-                    value={luxForm.company}
-                    onChange={(e) => setLuxForm({ ...luxForm, company: e.target.value })}
-                  />
-                </label>
-                <label className="account-field">
-                  {t(lang, 'account.luxury.jobDescription')}
-                  <textarea
-                    rows={3}
-                    value={luxForm.jobDescription}
-                    onChange={(e) => setLuxForm({ ...luxForm, jobDescription: e.target.value })}
-                  />
-                </label>
-                <label className="account-field">
-                  {t(lang, 'account.luxury.hiringManager')}
-                  <input
-                    value={luxForm.hiringManager}
-                    onChange={(e) => setLuxForm({ ...luxForm, hiringManager: e.target.value })}
-                  />
-                </label>
-                <label className="account-field">
-                  {t(lang, 'account.luxury.additionalInfo')}
-                  <textarea
-                    rows={2}
-                    value={luxForm.additionalInfo}
-                    onChange={(e) => setLuxForm({ ...luxForm, additionalInfo: e.target.value })}
-                  />
-                </label>
-                <label className="account-field">
-                  {t(lang, 'account.luxury.language')}
-                  <select
-                    value={luxForm.language || lang}
-                    onChange={(e) => setLuxForm({ ...luxForm, language: e.target.value })}
-                  >
-                    <option value="en">{t(lang, 'lang.en')}</option>
-                    <option value="fr">{t(lang, 'lang.fr')}</option>
-                    <option value="es">{t(lang, 'lang.es')}</option>
-                  </select>
-                </label>
-              </>
-            ) : (
-              <label className="account-field">
-                {t(lang, 'account.luxury.targetRole')}
-                <input
-                  value={luxForm.targetRole}
-                  onChange={(e) => setLuxForm({ ...luxForm, targetRole: e.target.value })}
-                  placeholder="e.g. Senior Data Engineer"
-                />
-              </label>
-            )}
-            <div className="cancel-modal__actions">
-              <button
-                type="button"
-                className="btn-keep"
-                onClick={() => setLuxModal(null)}
-                disabled={luxBusy}
-              >
-                {t(lang, 'cancel.keepPlan')}
-              </button>
-              <button
-                type="button"
-                className="btn-confirm-cancel"
-                onClick={submitLuxModal}
-                disabled={luxBusy}
-              >
-                {luxBusy ? t(lang, 'refund.working') : t(lang, 'account.luxury.generate')}
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {toast ? (
-        <div className={`account-toast account-toast--${toast.type}`} role="status">
-          {toast.text}
-          <button
-            type="button"
-            onClick={() => setToast(null)}
-            aria-label={t(lang, 'common.dismiss')}
-          >
-            ×
-          </button>
-        </div>
-      ) : null}
           </div>
         </div>
       </div>

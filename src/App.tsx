@@ -10,7 +10,6 @@ import { ThemeProvider } from './theme/ThemeContext';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import { AppLayout } from './components/Layout';
-import ClientHarnessWidget from './components/ClientHarness/ClientHarnessWidget';
 import LoginPage from './pages/Login';
 import VideosPage from './pages/VideosPage';
 import VideoDemoPage from './pages/VideoDemoPage';
@@ -259,12 +258,6 @@ function AnalyticsRouteTracker() {
   return null;
 }
 
-function ClientHarnessMount() {
-  const location = useLocation();
-  if (location.pathname.startsWith('/admin')) return null;
-  return <ClientHarnessWidget />;
-}
-
 function AppRoutes() {
   return (
     <>
@@ -316,6 +309,22 @@ function AppRoutes() {
             }
           />
           <Route
+            path="/fr/account"
+            element={
+              <ProtectedRoute>
+                <AccountPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/es/account"
+            element={
+              <ProtectedRoute>
+                <AccountPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/video-library"
             element={
               <ProtectedRoute>
@@ -326,7 +335,6 @@ function AppRoutes() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
-      <ClientHarnessMount />
     </>
   );
 }
