@@ -3,11 +3,12 @@ name: Deploy to Production
 on:
   push:
     branches: [main]
-    # Deploy only when a deployable artifact changes. Ops/docs/workflow files
-    # (operations ledger, OPERATIONS.md, HARNESS/CHANGELOG, workflows, the ops
-    # record/reconcile scripts) must NOT trigger a production deploy.
+    # Deploy only when a deployable artifact changes. Ops/docs files (operations
+    # ledger, OPERATIONS.md, HARNESS/CHANGELOG, README, artifacts, the ops
+    # record/reconcile scripts, function tests) must NOT trigger a production
+    # deploy. Workflow-file changes DO trigger a full deploy (so this pipeline
+    # can validate itself), and are classified by the `changes` job below.
     paths-ignore:
-      - '.github/**'
       - 'operations/**'
       - 'OPERATIONS.md'
       - 'HARNESS_PROGRESS.md'
@@ -38,8 +39,71 @@ env:
   PROJECT_ID: resumora-live
 
 jobs:
+  # Decide the deploy scope up-front so frontend-only commits can skip the
+  # full backend test suite and the (slow) functions deploy.
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      full_deploy: ${{ steps.decide.outputs.full_deploy }}
+      frontend_only: ${{ steps.decide.outputs.frontend_only }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Decide deploy scope
+        id: decide
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.before }}
+        run: |
+          # Manual runs always take the full pipeline.
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "full_deploy=true" >> "$GITHUB_OUTPUT"
+            echo "frontend_only=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          BASE="${BASE_SHA:-}"
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            # Shallow/initial push fallback: diff against the parent commit.
+            BASE="$(git rev-parse HEAD^ 2>/dev/null || true)"
+          fi
+
+          changed=""
+          if [ -n "$BASE" ]; then
+            changed="$(git diff --name-only "$BASE" "$GITHUB_SHA" 2>/dev/null || true)"
+          fi
+
+          if [ -z "$changed" ]; then
+            echo "No diff available; running the full deploy."
+            echo "full_deploy=true" >> "$GITHUB_OUTPUT"
+            echo "frontend_only=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "Changed files:"
+          printf '%s\n' "$changed" | sed 's/^/  - /'
+
+          # Frontend-only files: src/**, public/**, root html entry points,
+          # localized html entry points, and root-level css/ts/tsx build assets.
+          FRONTEND_RE='^(src/|public/|[^/]+\.(html|css|ts|tsx)$|(fr|es)/[^/]+\.html$)'
+          nonfrontend="$(printf '%s\n' "$changed" | grep -Ev "$FRONTEND_RE" || true)"
+
+          if [ -n "$nonfrontend" ]; then
+            echo "Detected non-frontend changes -> full deploy."
+            echo "full_deploy=true" >> "$GITHUB_OUTPUT"
+            echo "frontend_only=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Frontend-only changes -> hosting-only deploy."
+            echo "full_deploy=false" >> "$GITHUB_OUTPUT"
+            echo "frontend_only=true" >> "$GITHUB_OUTPUT"
+          fi
+
   test:
     name: Test
+    needs: changes
+    if: needs.changes.outputs.full_deploy == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -77,7 +141,8 @@ jobs:
 
   build-and-deploy:
     name: Build + Deploy (Hosting + Functions)
-    needs: test
+    needs: [changes, test]
+    if: ${{ always() && needs.changes.result == 'success' && needs.test.result != 'failure' && needs.test.result != 'cancelled' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -129,18 +194,22 @@ jobs:
           VITE_LINKEDIN_CONVERSION_ID: ${{ secrets.VITE_LINKEDIN_CONVERSION_ID }}
 
       - name: Install functions deps
+        if: needs.changes.outputs.full_deploy == 'true'
         run: npm ci --prefix functions
 
       - name: Authenticate to Google Cloud (Workload Identity Federation)
+        if: needs.changes.outputs.full_deploy == 'true'
         uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: "projects/994522492058/locations/global/workloadIdentityPools/github-pool/providers/github-provider"
           service_account: "gh-oidc-sa@resumora-live.iam.gserviceaccount.com"
 
       - name: Compute source function list
+        if: needs.changes.outputs.full_deploy == 'true'
         run: echo "DEPLOY_FUNCS=$(node scripts/list-functions.cjs)" >> "$GITHUB_ENV"
 
       - name: Restore functions deploy checkpoint
+        if: needs.changes.outputs.full_deploy == 'true'
         uses: actions/cache/restore@v4
         with:
           path: .deploy-checkpoint.json
@@ -154,6 +223,7 @@ jobs:
           npx firebase-tools deploy --only hosting --project $PROJECT_ID --non-interactive
 
       - name: Deploy functions (batched, quota-aware, resumable)
+        if: needs.changes.outputs.full_deploy == 'true'
         env:
           FUNCTIONS_DEPLOY_BATCH_SIZE: '2'
           FUNCTIONS_DEPLOY_BATCH_GAP_MS: '20000'
@@ -164,7 +234,7 @@ jobs:
           node scripts/deploy-functions-batched.mjs --skip-live-since-commit
 
       - name: Save functions deploy checkpoint
-        if: always() && hashFiles('.deploy-checkpoint.json') != ''
+        if: needs.changes.outputs.full_deploy == 'true' && always() && hashFiles('.deploy-checkpoint.json') != ''
         uses: actions/cache/save@v4
         with:
           path: .deploy-checkpoint.json
@@ -230,13 +300,16 @@ jobs:
 
       - name: Record deployment in operations ledger
         if: success()
+        env:
+          DEPLOY_SERVICES: ${{ needs.changes.outputs.frontend_only == 'true' && 'hosting' || 'hosting functions' }}
         run: |
           node -e '
             const fs = require("fs");
+            const services = String(process.env.DEPLOY_SERVICES || "hosting functions").split(/\s+/).filter(Boolean);
             const entry = {
               kind: "deployment",
               env: "resumora-live",
-              services: ["hosting", "functions"],
+              services,
               revision: process.env.GITHUB_SHA,
               gitCommit: process.env.GITHUB_SHA,
               method: "ci",
@@ -244,7 +317,7 @@ jobs:
               checks: ["post_deploy_health_check_pass"],
               pending: [],
               rollbackReference: "workflow run " + process.env.GITHUB_RUN_ID,
-              note: "CI deploy (hosting + functions) from " + process.env.GITHUB_REF
+              note: "CI deploy (" + services.join(" + ") + ") from " + process.env.GITHUB_REF
             };
             fs.writeFileSync("/tmp/ops-entry.json", JSON.stringify(entry));
           '
