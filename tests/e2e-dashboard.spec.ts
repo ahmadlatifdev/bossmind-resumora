@@ -160,20 +160,56 @@ test.describe('Resumora live client dashboard (isolated emulator account)', () =
       await expect(page.locator('.rm-widget', { hasText: title })).toBeVisible();
     }
     await expect(page.locator('.rm-widget__skeleton')).toHaveCount(0, { timeout: 20000 });
-    // Widgets are status-only: no inner CTA duplicating the sidebar, and the
-    // Account & Billing widget no longer repeats plan/payment status.
+
+    // Payment status shows only "Paid" (no repeated price; $ is only in Current Plan).
+    const paymentItem = page.locator('.rm-status__item').filter({ hasText: 'Payment' });
+    await expect(paymentItem).toContainText('Paid');
+    await expect(paymentItem.locator('.rm-status__sub')).toHaveCount(0);
+
+    // Widgets are whole-card links (no inner CTA), each with one canonical destination.
     await expect(page.locator('.rm-widget__action')).toHaveCount(0);
+    await expect(page.locator('a.rm-widget[data-widget="resume"]')).toHaveAttribute(
+      'href',
+      /view=resume/
+    );
+    await expect(page.locator('a.rm-widget[data-widget="job"]')).toHaveAttribute(
+      'href',
+      /view=job/
+    );
+    await expect(page.locator('a.rm-widget[data-widget="career"]')).toHaveAttribute(
+      'href',
+      /view=career/
+    );
+    await expect(page.locator('a.rm-widget[data-widget="account"]')).toHaveAttribute(
+      'href',
+      /view=billing/
+    );
+
+    // Resume card: unique subtitle, no duplicate downloads/edits allowance rows.
+    await expect(page.locator('[data-widget="resume"]')).toContainText(
+      'Resume status & last updated'
+    );
+    await expect(page.locator('[data-widget="resume"]')).not.toContainText('Downloads Remaining');
+    await expect(page.locator('[data-widget="resume"]')).not.toContainText('Free Edits');
+
+    // Career card: no duplicated "Generate Interview Questions" next-step label.
+    await expect(page.locator('[data-widget="career"]')).not.toContainText(
+      'Generate Interview Questions'
+    );
+    await expect(page.locator('[data-widget="career"]')).toContainText('Target role not set yet');
+
+    // Account & Billing card: unique summary, no duplicate billing CTA / status rows.
     await expect(page.locator('[data-widget="account"] .rm-widget__metrics')).toHaveCount(0);
     await expect(page.locator('[data-widget="account"]')).toContainText(
-      'Manage billing and receipts.'
+      'Receipts and payment history'
     );
     await expect(
       page.locator('.rm-main').getByRole('button', { name: 'Billing & Receipts' })
     ).toHaveCount(0);
     await page.screenshot({ path: 'tests/artifacts/dashboard-en.png', fullPage: true });
 
-    // Sidebar -> ?view=resume: dedicated module, no stacked overview widgets.
-    await page.locator('.rm-sidebar__item[data-view="resume"]').click();
+    // Whole-card link -> ?view=resume: dedicated module, no stacked overview widgets.
+    await page.locator('a.rm-widget[data-widget="resume"]').click();
     await expect(page).toHaveURL(/view=resume/);
     await expect(page.locator('.rm-sidebar__item[data-view="resume"]')).toHaveAttribute(
       'aria-current',
@@ -192,8 +228,8 @@ test.describe('Resumora live client dashboard (isolated emulator account)', () =
     await expect(page.locator('.rm-widgets')).toBeVisible();
     await expect(page.locator('.rm-status__item')).toHaveCount(4);
 
-    // Sidebar -> dedicated workspace without widget/status stacking.
-    await page.locator('.rm-sidebar__item[data-view="job"]').click();
+    // Whole-card link -> dedicated workspace without widget/status stacking.
+    await page.locator('a.rm-widget[data-widget="job"]').click();
     await expect(page).toHaveURL(/view=job/);
     await expect(page.locator('.rm-sidebar__item[data-view="job"]')).toHaveAttribute(
       'aria-current',
@@ -290,11 +326,11 @@ test.describe('Resumora live client dashboard (isolated emulator account)', () =
     await expect(page.locator('.rm-widgets')).toBeVisible();
     const careerWidget = page.locator('[data-widget="career"]');
     await expect(careerWidget).toContainText('1/4');
-    await expect(careerWidget).toContainText('Generate Interview Answers');
     await expect(careerWidget).toContainText(targetRole);
+    await expect(careerWidget).toContainText('Optimize My LinkedIn Profile');
 
-    // Canonical sidebar Billing & Receipts -> account workspace with payments open.
-    await page.locator('.rm-sidebar__item[data-view="billing"]').click();
+    // Whole-card Account & Billing link -> billing workspace with payments open.
+    await page.locator('a.rm-widget[data-widget="account"]').click();
     await expect(page).toHaveURL(/view=billing/);
     await expect(page.locator('.rm-widgets')).toHaveCount(0);
     await expect(page.locator('.site-footer')).toHaveCount(0);

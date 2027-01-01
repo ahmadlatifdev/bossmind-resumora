@@ -55,7 +55,7 @@ const DASHBOARD_COPY = {
     widgetsAria: 'Live dashboard widgets',
     resume: {
       title: 'Resume & Downloads',
-      subtitle: 'Resume readiness and plan allowances',
+      subtitle: 'Resume status & last updated',
       loading: 'Checking your resume…',
       empty: 'No resume saved yet. Upload or build yours to get started.',
       error: 'Resume status is unavailable right now.',
@@ -91,7 +91,7 @@ const DASHBOARD_COPY = {
       nextStep: 'Next step',
       nextStart: 'Start interview prep',
       nextAllDone: 'Review your interview answers',
-      nextTarget: 'Set your target role',
+      nextTarget: 'Target role not set yet',
       lastSession: 'Last session',
       stepsDone: 'steps completed',
       working: 'Preparing your coaching guidance…',
@@ -104,7 +104,8 @@ const DASHBOARD_COPY = {
     },
     account: {
       title: 'Account & Billing',
-      subtitle: 'Plan status and billing next steps',
+      subtitle: 'Billing, receipts and account details',
+      summary: 'Receipts and payment history',
       planActive: 'Active',
       planInactive: 'Inactive',
       planLabel: 'Plan status',
@@ -139,7 +140,7 @@ const DASHBOARD_COPY = {
     widgetsAria: 'Widgets en direct du tableau de bord',
     resume: {
       title: 'CV et téléchargements',
-      subtitle: 'État de votre CV et allocations du forfait',
+      subtitle: 'État du CV et dernière mise à jour',
       loading: 'Vérification de votre CV…',
       empty: 'Aucun CV enregistré. Importez ou créez le vôtre pour commencer.',
       error: 'L’état du CV est indisponible pour le moment.',
@@ -175,7 +176,7 @@ const DASHBOARD_COPY = {
       nextStep: 'Prochaine étape',
       nextStart: 'Commencer la préparation d’entretien',
       nextAllDone: 'Relisez vos réponses d’entretien',
-      nextTarget: 'Définissez votre poste cible',
+      nextTarget: 'Poste cible non défini',
       lastSession: 'Dernière session',
       stepsDone: 'étapes terminées',
       working: 'Préparation de vos conseils carrière…',
@@ -189,7 +190,8 @@ const DASHBOARD_COPY = {
     },
     account: {
       title: 'Compte et facturation',
-      subtitle: 'Statut du forfait et prochaines étapes de facturation',
+      subtitle: 'Facturation, reçus et détails du compte',
+      summary: 'Reçus et historique des paiements',
       planActive: 'Actif',
       planInactive: 'Inactif',
       planLabel: 'Statut du forfait',
@@ -224,7 +226,7 @@ const DASHBOARD_COPY = {
     widgetsAria: 'Widgets en directo del panel',
     resume: {
       title: 'Currículum y descargas',
-      subtitle: 'Estado de su currículum y límites del plan',
+      subtitle: 'Estado del currículum y última actualización',
       loading: 'Comprobando su currículum…',
       empty: 'Aún no hay currículum guardado. Suba o cree el suyo para empezar.',
       error: 'El estado del currículum no está disponible ahora.',
@@ -260,7 +262,7 @@ const DASHBOARD_COPY = {
       nextStep: 'Siguiente paso',
       nextStart: 'Comenzar preparación de entrevistas',
       nextAllDone: 'Revise sus respuestas de entrevista',
-      nextTarget: 'Defina su puesto objetivo',
+      nextTarget: 'Puesto objetivo no definido',
       lastSession: 'Última sesión',
       stepsDone: 'pasos completados',
       working: 'Preparando sus consejos profesionales…',
@@ -274,7 +276,8 @@ const DASHBOARD_COPY = {
     },
     account: {
       title: 'Cuenta y facturación',
-      subtitle: 'Estado del plan y próximos pasos de facturación',
+      subtitle: 'Facturación, recibos y detalles de la cuenta',
+      summary: 'Recibos e historial de pagos',
       planActive: 'Activo',
       planInactive: 'Inactivo',
       planLabel: 'Estado del plan',
@@ -778,22 +781,6 @@ export default function AccountPage() {
     activity.interviewActions.includes(key)
   ).length;
   const interviewTotal = interviewActionKeys.length;
-  const nextInterviewAction = interviewActionKeys.find(
-    (key) => !activity.interviewActions.includes(key)
-  );
-  const nextInterviewLabel = nextInterviewAction
-    ? t(lang, `account.career.actions.${nextInterviewAction}`)
-    : interviewCompleted > 0
-      ? D.career.nextAllDone
-      : D.career.nextStart;
-  const nextBillingStep =
-    effectivePaymentStatus === 'paid'
-      ? D.account.nextManage
-      : effectivePaymentStatus === 'refunded'
-        ? D.account.nextRefunded
-        : effectivePaymentStatus === 'pending'
-          ? D.account.nextPending
-          : D.account.nextChoose;
   const lastEditedRaw = resumeInfo.updatedAt || counters.lastEditAt || '';
   const lastEditedDate = lastEditedRaw ? new Date(lastEditedRaw) : null;
   const lastEditedLabel =
@@ -987,6 +974,20 @@ export default function AccountPage() {
     goToView('account');
     setPendingSection(section);
   }
+
+  // Overview cards are single whole-card links into their dedicated workspace.
+  function openCard(view: ClientView) {
+    setDrawerOpen(false);
+    goToView(view);
+    if (view === 'billing') setPendingSection('payments');
+    window.requestAnimationFrame(() => {
+      document.getElementById('rm-content')?.scrollIntoView({ block: 'start' });
+    });
+  }
+
+  const cardHref = (view: ClientView) =>
+    `${langKey === 'en' ? '' : `/${langKey}`}/account?view=${view}`;
+
   async function showRefundOptions() {
     if (refundBusy || checkingNow) return;
     if (refundPending || refundControl.state === 'processing' || payStatus === 'refunded') {
@@ -2244,14 +2245,9 @@ export default function AccountPage() {
                         {countersLoading ? (
                           <span className="rm-skeleton rm-skeleton--value" aria-hidden="true" />
                         ) : (
-                          <>
-                            <strong className={effectivePaymentStatus === 'paid' ? 'is-paid' : ''}>
-                              {paymentStatusText}
-                            </strong>
-                            <span className="rm-status__sub">
-                              {plan ? plan.priceLabel : D.noPlan}
-                            </span>
-                          </>
+                          <strong className={effectivePaymentStatus === 'paid' ? 'is-paid' : ''}>
+                            {paymentStatusText}
+                          </strong>
                         )}
                       </div>
                       <div className="rm-status__item">
@@ -2292,7 +2288,15 @@ export default function AccountPage() {
 
                 <h2>{D.workspaceTitle}</h2>
                 <section className="rm-widgets" aria-label={D.widgetsAria}>
-                  <article className="rm-widget" data-widget="resume">
+                  <a
+                    className="rm-widget"
+                    data-widget="resume"
+                    href={cardHref('resume')}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      openCard('resume');
+                    }}
+                  >
                     <header className="rm-widget__head">
                       <span className="rm-widget__icon" aria-hidden="true">
                         {SERVICE_ICONS.document}
@@ -2344,27 +2348,21 @@ export default function AccountPage() {
                               <dt>{D.resume.lastEdited}</dt>
                               <dd>{lastEditedLabel}</dd>
                             </div>
-                            <div>
-                              <dt>{D.downloads}</dt>
-                              <dd>
-                                {downloadsAvailable
-                                  ? downloadsRemaining === Infinity
-                                    ? D.unlimited
-                                    : downloadsRemaining
-                                  : '—'}
-                              </dd>
-                            </div>
-                            <div>
-                              <dt>{D.freeEdits}</dt>
-                              <dd>{freeEditsRemaining == null ? '—' : freeEditsRemaining}</dd>
-                            </div>
                           </dl>
                         </>
                       )}
                     </div>
-                  </article>
+                  </a>
 
-                  <article className="rm-widget" data-widget="job">
+                  <a
+                    className="rm-widget"
+                    data-widget="job"
+                    href={cardHref('job')}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      openCard('job');
+                    }}
+                  >
                     <header className="rm-widget__head">
                       <span className="rm-widget__icon" aria-hidden="true">
                         {SERVICE_ICONS.briefcase}
@@ -2425,9 +2423,17 @@ export default function AccountPage() {
                         </dl>
                       ) : null}
                     </div>
-                  </article>
+                  </a>
 
-                  <article className="rm-widget" data-widget="career">
+                  <a
+                    className="rm-widget"
+                    data-widget="career"
+                    href={cardHref('career')}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      openCard('career');
+                    }}
+                  >
                     <header className="rm-widget__head">
                       <span className="rm-widget__icon" aria-hidden="true">
                         {SERVICE_ICONS.compass}
@@ -2472,19 +2478,9 @@ export default function AccountPage() {
                           </div>
                           <dl className="rm-widget__metrics">
                             <div>
-                              <dt>{D.career.nextStep}</dt>
-                              <dd>
-                                {activity.targetRole
-                                  ? nextInterviewLabel
-                                  : `${D.career.nextTarget} — ${nextInterviewLabel}`}
-                              </dd>
+                              <dt>{D.job.targetRole}</dt>
+                              <dd>{activity.targetRole || D.career.nextTarget}</dd>
                             </div>
-                            {activity.targetRole ? (
-                              <div>
-                                <dt>{D.job.targetRole}</dt>
-                                <dd>{activity.targetRole}</dd>
-                              </div>
-                            ) : null}
                             {lastCareerLabel ? (
                               <div>
                                 <dt>{D.career.lastSession}</dt>
@@ -2501,9 +2497,17 @@ export default function AccountPage() {
                         </p>
                       )}
                     </div>
-                  </article>
+                  </a>
 
-                  <article className="rm-widget" data-widget="account">
+                  <a
+                    className="rm-widget"
+                    data-widget="account"
+                    href={cardHref('billing')}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      openCard('billing');
+                    }}
+                  >
                     <header className="rm-widget__head">
                       <span className="rm-widget__icon" aria-hidden="true">
                         {SERVICE_ICONS.user}
@@ -2514,24 +2518,9 @@ export default function AccountPage() {
                       </div>
                     </header>
                     <div className="rm-widget__body" aria-live="polite">
-                      {countersLoading ? (
-                        <div className="rm-widget__skeleton" aria-hidden="true">
-                          <span className="rm-skeleton rm-skeleton--line" />
-                          <span className="rm-skeleton rm-skeleton--line rm-skeleton--short" />
-                          <span className="rm-skeleton rm-skeleton--line" />
-                        </div>
-                      ) : dashboardError ? (
-                        <p className="rm-widget__state is-error" role="status">
-                          {D.loadError}
-                        </p>
-                      ) : (
-                        <div className="rm-widget__primary">
-                          <small>{D.account.nextLabel}</small>
-                          <strong>{nextBillingStep}</strong>
-                        </div>
-                      )}
+                      <p className="rm-widget__state">{D.account.summary}</p>
                     </div>
-                  </article>
+                  </a>
                 </section>
               </section>
             ) : null}
