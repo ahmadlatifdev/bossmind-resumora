@@ -975,19 +975,6 @@ export default function AccountPage() {
     setPendingSection(section);
   }
 
-  // Overview cards are single whole-card links into their dedicated workspace.
-  function openCard(view: ClientView) {
-    setDrawerOpen(false);
-    goToView(view);
-    if (view === 'billing') setPendingSection('payments');
-    window.requestAnimationFrame(() => {
-      document.getElementById('rm-content')?.scrollIntoView({ block: 'start' });
-    });
-  }
-
-  const cardHref = (view: ClientView) =>
-    `${langKey === 'en' ? '' : `/${langKey}`}/account?view=${view}`;
-
   async function showRefundOptions() {
     if (refundBusy || checkingNow) return;
     if (refundPending || refundControl.state === 'processing' || payStatus === 'refunded') {
@@ -2288,15 +2275,7 @@ export default function AccountPage() {
 
                 <h2>{D.workspaceTitle}</h2>
                 <section className="rm-widgets" aria-label={D.widgetsAria}>
-                  <a
-                    className="rm-widget"
-                    data-widget="resume"
-                    href={cardHref('resume')}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      openCard('resume');
-                    }}
-                  >
+                  <article className="rm-widget" data-widget="resume">
                     <header className="rm-widget__head">
                       <span className="rm-widget__icon" aria-hidden="true">
                         {SERVICE_ICONS.document}
@@ -2352,17 +2331,9 @@ export default function AccountPage() {
                         </>
                       )}
                     </div>
-                  </a>
+                  </article>
 
-                  <a
-                    className="rm-widget"
-                    data-widget="job"
-                    href={cardHref('job')}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      openCard('job');
-                    }}
-                  >
+                  <article className="rm-widget" data-widget="job">
                     <header className="rm-widget__head">
                       <span className="rm-widget__icon" aria-hidden="true">
                         {SERVICE_ICONS.briefcase}
@@ -2423,17 +2394,9 @@ export default function AccountPage() {
                         </dl>
                       ) : null}
                     </div>
-                  </a>
+                  </article>
 
-                  <a
-                    className="rm-widget"
-                    data-widget="career"
-                    href={cardHref('career')}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      openCard('career');
-                    }}
-                  >
+                  <article className="rm-widget" data-widget="career">
                     <header className="rm-widget__head">
                       <span className="rm-widget__icon" aria-hidden="true">
                         {SERVICE_ICONS.compass}
@@ -2497,17 +2460,9 @@ export default function AccountPage() {
                         </p>
                       )}
                     </div>
-                  </a>
+                  </article>
 
-                  <a
-                    className="rm-widget"
-                    data-widget="account"
-                    href={cardHref('billing')}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      openCard('billing');
-                    }}
-                  >
+                  <article className="rm-widget" data-widget="account">
                     <header className="rm-widget__head">
                       <span className="rm-widget__icon" aria-hidden="true">
                         {SERVICE_ICONS.user}
@@ -2520,7 +2475,7 @@ export default function AccountPage() {
                     <div className="rm-widget__body" aria-live="polite">
                       <p className="rm-widget__state">{D.account.summary}</p>
                     </div>
-                  </a>
+                  </article>
                 </section>
               </section>
             ) : null}
