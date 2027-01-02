@@ -30,11 +30,6 @@ permissions:
   contents: write
   id-token: write
 
-# Prevent concurrent deploys from racing the Firebase release.
-concurrency:
-  group: prod-deploy
-  cancel-in-progress: false
-
 env:
   PROJECT_ID: resumora-live
 
@@ -85,9 +80,11 @@ jobs:
           echo "Changed files:"
           printf '%s\n' "$changed" | sed 's/^/  - /'
 
-          # Frontend-only files: src/**, public/**, root html entry points,
-          # localized html entry points, and root-level css/ts/tsx build assets.
-          FRONTEND_RE='^(src/|public/|[^/]+\.(html|css|ts|tsx)$|(fr|es)/[^/]+\.html$)'
+          # Frontend-only files: src/**, public/**, tests/**, docs/**, root html
+          # entry points, localized html entry points, and root-level css/ts/tsx
+          # build assets. Anything else (functions, workflows, firebase config,
+          # rules) keeps the full Test + Build + Hosting + Functions pipeline.
+          FRONTEND_RE='^(src/|public/|tests/|docs/|[^/]+\.(html|css|ts|tsx)$|(fr|es)/[^/]+\.html$)'
           nonfrontend="$(printf '%s\n' "$changed" | grep -Ev "$FRONTEND_RE" || true)"
 
           if [ -n "$nonfrontend" ]; then
@@ -143,6 +140,11 @@ jobs:
     name: Build + Deploy (Hosting + Functions)
     needs: [changes, test]
     if: ${{ always() && needs.changes.result == 'success' && needs.test.result != 'failure' && needs.test.result != 'cancelled' }}
+    # Frontend-only deploys use a dedicated group so they never queue behind a
+    # long full (functions) deploy; full deploys serialize against each other.
+    concurrency:
+      group: ${{ needs.changes.outputs.frontend_only == 'true' && 'prod-hosting' || 'prod-deploy' }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
