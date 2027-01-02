@@ -142,57 +142,33 @@ test.describe('Resumora live client dashboard (isolated emulator account)', () =
     await expect(page.locator('.rm-grid')).toHaveCount(0);
     await expect(page.locator('.rm-actions')).toHaveCount(0);
 
-    // Dashboard overview only: status strip + four live widgets.
+    // Dashboard overview only: welcome subtitle + status strip + one live activity list.
     await expect(page.locator('.rm')).toHaveCount(1);
+    await expect(page.locator('.rm-welcome-sub')).toContainText(
+      'Your workspace, client workspace, and resume activity.'
+    );
     await expect(page.locator('.rm-status__item')).toHaveCount(4);
     for (const label of ['Current Plan', 'Payment', 'Free Edits', 'Downloads Remaining']) {
       await expect(page.locator('.rm-status', { hasText: label })).toBeVisible();
     }
     await expect(page.locator('.rm-status .rm-skeleton')).toHaveCount(0, { timeout: 20000 });
 
-    await expect(page.locator('.rm-widget')).toHaveCount(4);
-    for (const title of [
-      'Resume & Downloads',
-      'Job Application Assistant',
-      'Career Coach',
-      'Account & Billing',
-    ]) {
-      await expect(page.locator('.rm-widget', { hasText: title })).toBeVisible();
+    // The 2x2 overview cards are gone; replaced by a single live activity list.
+    await expect(page.locator('.rm-widget')).toHaveCount(0);
+    await expect(page.locator('.rm-activity__row')).toHaveCount(4);
+    for (const title of ['Resume', 'Job Application', 'Career Coach', 'Billing & Receipts']) {
+      await expect(page.locator('.rm-activity__row', { hasText: title })).toBeVisible();
     }
-    await expect(page.locator('.rm-widget__skeleton')).toHaveCount(0, { timeout: 20000 });
 
     // Payment status shows only "Paid" (no repeated price; $ is only in Current Plan).
     const paymentItem = page.locator('.rm-status__item').filter({ hasText: 'Payment' });
     await expect(paymentItem).toContainText('Paid');
     await expect(paymentItem.locator('.rm-status__sub')).toHaveCount(0);
 
-    // Widgets are static summaries (no inner CTA, no card links); the sidebar is
-    // the single navigation. Billing is merged into My Account.
-    await expect(page.locator('.rm-widget__action')).toHaveCount(0);
-    await expect(page.locator('a.rm-widget')).toHaveCount(0);
-    await expect(page.locator('.rm-sidebar__item[data-view="billing"]')).toHaveCount(0);
-
-    // Resume card: unique subtitle, no duplicate downloads/edits allowance rows.
-    await expect(page.locator('[data-widget="resume"]')).toContainText(
-      'Resume status & last updated'
-    );
-    await expect(page.locator('[data-widget="resume"]')).not.toContainText('Downloads Remaining');
-    await expect(page.locator('[data-widget="resume"]')).not.toContainText('Free Edits');
-
-    // Career card: no duplicated "Generate Interview Questions" next-step label.
-    await expect(page.locator('[data-widget="career"]')).not.toContainText(
-      'Generate Interview Questions'
-    );
-    await expect(page.locator('[data-widget="career"]')).toContainText('Target role not set yet');
-
-    // Account & Billing card: unique summary, no duplicate billing CTA / status rows.
-    await expect(page.locator('[data-widget="account"] .rm-widget__metrics')).toHaveCount(0);
-    await expect(page.locator('[data-widget="account"]')).toContainText(
-      'Receipts and payment history'
-    );
-    await expect(
-      page.locator('.rm-main').getByRole('button', { name: 'Billing & Receipts' })
-    ).toHaveCount(0);
+    // Sidebar is the single navigation; Billing & Receipts is the single account/billing entry.
+    await expect(page.locator('.rm-sidebar__item[data-view="billing"]')).toHaveCount(1);
+    await expect(page.locator('.rm-sidebar__item[data-view="account"]')).toHaveCount(0);
+    await expect(page.locator('.rm-sidebar__item[data-view="support"]')).toHaveCount(1);
     await page.screenshot({ path: 'tests/artifacts/dashboard-en.png', fullPage: true });
 
     // Sidebar -> ?view=resume: dedicated module, no stacked overview widgets.
@@ -202,7 +178,7 @@ test.describe('Resumora live client dashboard (isolated emulator account)', () =
       'aria-current',
       'page'
     );
-    await expect(page.locator('.rm-widgets')).toHaveCount(0);
+    await expect(page.locator('.rm-activity')).toHaveCount(0);
     await expect(page.locator('.rm-status')).toHaveCount(0);
     await expect(page.locator('.rm')).toHaveCount(0);
     await expect(page.locator('.site-footer')).toHaveCount(0);
@@ -212,7 +188,7 @@ test.describe('Resumora live client dashboard (isolated emulator account)', () =
     // Browser back returns to the dashboard overview (URL sync preserved).
     await page.goBack();
     await expect(page).not.toHaveURL(/view=resume/);
-    await expect(page.locator('.rm-widgets')).toBeVisible();
+    await expect(page.locator('.rm-activity')).toBeVisible();
     await expect(page.locator('.rm-status__item')).toHaveCount(4);
 
     // Sidebar -> dedicated workspace without widget/status stacking.
@@ -222,7 +198,7 @@ test.describe('Resumora live client dashboard (isolated emulator account)', () =
       'aria-current',
       'page'
     );
-    await expect(page.locator('.rm-widgets')).toHaveCount(0);
+    await expect(page.locator('.rm-activity')).toHaveCount(0);
     await expect(page.locator('.rm-status')).toHaveCount(0);
     await expect(page.locator('.site-footer')).toHaveCount(0);
     await expect(page.locator('.account-card h2')).toContainText('Job Application Assistant');
@@ -230,7 +206,7 @@ test.describe('Resumora live client dashboard (isolated emulator account)', () =
     // Sidebar -> Career Coach: single dedicated panel only.
     await page.locator('.rm-sidebar__item[data-view="career"]').click();
     await expect(page).toHaveURL(/view=career/);
-    await expect(page.locator('.rm-widgets')).toHaveCount(0);
+    await expect(page.locator('.rm-activity')).toHaveCount(0);
     await expect(page.locator('.rm-status')).toHaveCount(0);
     await expect(page.locator('.rm')).toHaveCount(0);
     await expect(page.locator('.site-footer')).toHaveCount(0);
@@ -310,18 +286,18 @@ test.describe('Resumora live client dashboard (isolated emulator account)', () =
 
     // Dashboard reacts to saved activity without a reload.
     await page.locator('.rm-sidebar__item[data-view="dashboard"]').click();
-    await expect(page.locator('.rm-widgets')).toBeVisible();
-    const careerWidget = page.locator('[data-widget="career"]');
-    await expect(careerWidget).toContainText('1/4');
-    await expect(careerWidget).toContainText(targetRole);
-    await expect(careerWidget).toContainText('Optimize My LinkedIn Profile');
+    await expect(page.locator('.rm-activity')).toBeVisible();
+    await expect(page.locator('.rm-activity__row', { hasText: 'Career Coach' })).toContainText(
+      '1/4'
+    );
 
-    // Sidebar My Account -> account workspace (covers billing & receipts).
-    await page.locator('.rm-sidebar__item[data-view="account"]').click();
-    await expect(page).toHaveURL(/view=account/);
-    await expect(page.locator('.rm-widgets')).toHaveCount(0);
+    // Sidebar Billing & Receipts -> account workspace (single account/billing entry).
+    await page.locator('.rm-sidebar__item[data-view="billing"]').click();
+    await expect(page).toHaveURL(/view=billing/);
+    await expect(page.locator('.rm-activity')).toHaveCount(0);
     await expect(page.locator('.site-footer')).toHaveCount(0);
     await expect(page.locator('.account-card h2')).toContainText('My Account');
+    await expect(page.locator('#rm-payments')).toHaveAttribute('open', '');
 
     // Support is a single canonical sidebar entry that opens the unified dialog; no floating FAB.
     await expect(page.locator('.client-harness-root')).toHaveCount(0);
@@ -333,11 +309,11 @@ test.describe('Resumora live client dashboard (isolated emulator account)', () =
 
     // Language switching via the header keeps the account dashboard mounted, footer stays hidden.
     await page.locator('.rm-sidebar__item[data-view="dashboard"]').click();
-    await expect(page.locator('.rm-widgets')).toBeVisible();
+    await expect(page.locator('.rm-activity')).toBeVisible();
 
     await header.locator('.lang-btn', { hasText: /Français/i }).click();
     await expect(page).toHaveURL(/\/fr\/account/);
-    await expect(page.locator('.rm-widget', { hasText: 'CV et téléchargements' })).toBeVisible({
+    await expect(page.locator('.rm-activity__row', { hasText: 'CV' })).toBeVisible({
       timeout: 30000,
     });
     await expect(page.locator('.site-footer')).toHaveCount(0);
@@ -346,7 +322,7 @@ test.describe('Resumora live client dashboard (isolated emulator account)', () =
 
     await page.locator('.site-header .lang-btn', { hasText: /Español/i }).click();
     await expect(page).toHaveURL(/\/es\/account/);
-    await expect(page.locator('.rm-widget', { hasText: 'Currículum y descargas' })).toBeVisible({
+    await expect(page.locator('.rm-activity__row', { hasText: 'Currículum' })).toBeVisible({
       timeout: 30000,
     });
     await expect(page.locator('.site-footer')).toHaveCount(0);
@@ -356,7 +332,7 @@ test.describe('Resumora live client dashboard (isolated emulator account)', () =
     await page.screenshot({ path: 'tests/artifacts/dashboard-es.png', fullPage: true });
 
     await page.locator('.site-header .lang-btn', { hasText: /English/i }).click();
-    await expect(page.locator('.rm-widget', { hasText: 'Resume & Downloads' })).toBeVisible({
+    await expect(page.locator('.rm-activity__row', { hasText: 'Resume' })).toBeVisible({
       timeout: 30000,
     });
 

@@ -37,6 +37,8 @@ const DASHBOARD_COPY = {
   en: {
     kicker: 'Client dashboard',
     welcome: 'Welcome back',
+    welcomeSub:
+      'Your workspace, client workspace, and resume activity. Account controls and schedules are synchronized.',
     statusAria: 'Account status overview',
     currentPlan: 'Current Plan',
     payment: 'Payment',
@@ -53,6 +55,18 @@ const DASHBOARD_COPY = {
     retry: 'Try again',
     workspaceTitle: 'Live overview',
     widgetsAria: 'Live dashboard widgets',
+    activityAria: 'Live overview activity',
+    activity: {
+      resumeTitle: 'Resume',
+      jobTitle: 'Job Application',
+      careerTitle: 'Career Coach',
+      accountTitle: 'Billing & Receipts',
+      resumeReady: '{pct}% complete',
+      resumeEmpty: 'No resume saved yet',
+      jobReady: 'Tailored for {role}',
+      jobEmpty: 'No job analyzed yet',
+      careerReady: 'Interview prep {done}/{total}',
+    },
     resume: {
       title: 'Resume & Downloads',
       subtitle: 'Resume status & last updated',
@@ -122,6 +136,8 @@ const DASHBOARD_COPY = {
   fr: {
     kicker: 'Tableau de bord client',
     welcome: 'Bon retour',
+    welcomeSub:
+      'Votre espace de travail, espace client et activité de CV. Les contrôles du compte et les plannings sont synchronisés.',
     statusAria: 'Vue d’ensemble du statut du compte',
     currentPlan: 'Forfait actuel',
     payment: 'Paiement',
@@ -138,6 +154,18 @@ const DASHBOARD_COPY = {
     retry: 'Réessayer',
     workspaceTitle: 'Vue en direct',
     widgetsAria: 'Widgets en direct du tableau de bord',
+    activityAria: 'Activité en direct',
+    activity: {
+      resumeTitle: 'CV',
+      jobTitle: 'Candidature',
+      careerTitle: 'Coach de carrière',
+      accountTitle: 'Facturation et reçus',
+      resumeReady: '{pct}% terminé',
+      resumeEmpty: 'Aucun CV enregistré',
+      jobReady: 'Adapté pour {role}',
+      jobEmpty: 'Aucune offre analysée',
+      careerReady: 'Préparation d’entretien {done}/{total}',
+    },
     resume: {
       title: 'CV et téléchargements',
       subtitle: 'État du CV et dernière mise à jour',
@@ -208,6 +236,8 @@ const DASHBOARD_COPY = {
   es: {
     kicker: 'Panel de cliente',
     welcome: 'Hola',
+    welcomeSub:
+      'Su espacio de trabajo, espacio de cliente y actividad del currículum. Los controles de la cuenta y la programación están sincronizados.',
     statusAria: 'Resumen del estado de la cuenta',
     currentPlan: 'Plan actual',
     payment: 'Pago',
@@ -224,6 +254,18 @@ const DASHBOARD_COPY = {
     retry: 'Reintentar',
     workspaceTitle: 'Vista en directo',
     widgetsAria: 'Widgets en directo del panel',
+    activityAria: 'Actividad en directo',
+    activity: {
+      resumeTitle: 'Currículum',
+      jobTitle: 'Solicitud',
+      careerTitle: 'Orientación profesional',
+      accountTitle: 'Facturación y recibos',
+      resumeReady: '{pct}% completado',
+      resumeEmpty: 'Aún no hay currículum guardado',
+      jobReady: 'Adaptado para {role}',
+      jobEmpty: 'Aún no hay ofertas analizadas',
+      careerReady: 'Preparación de entrevista {done}/{total}',
+    },
     resume: {
       title: 'Currículum y descargas',
       subtitle: 'Estado del currículum y última actualización',
@@ -356,6 +398,25 @@ function computeResumeCompleteness(draft: Record<string, any> | null | undefined
   return Math.round((checks.filter(Boolean).length / checks.length) * 100);
 }
 
+function fill(text: string, vars: Record<string, string | number>) {
+  return Object.entries(vars).reduce(
+    (acc, [key, value]) => acc.replace(`{${key}}`, String(value)),
+    text
+  );
+}
+
+function formatActivityTime(iso: string, langKey: 'en' | 'fr' | 'es') {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString(langKey === 'fr' ? 'fr-CA' : langKey === 'es' ? 'es' : 'en', {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
 const RESUME_DOWNLOAD_LIMITS: Record<string, number> = {
   basic: 3,
   balanced: 5,
@@ -387,43 +448,6 @@ function workspaceForView(view: ClientView): string {
   if (view === 'billing' || view === 'support') return 'account';
   return view;
 }
-
-/** Professional inline vector icons (no external icon dependency). */
-const ICON_PROPS = {
-  fill: 'none',
-  stroke: 'currentColor',
-  strokeWidth: 1.8,
-  strokeLinecap: 'round' as const,
-  strokeLinejoin: 'round' as const,
-};
-const SERVICE_ICONS = {
-  document: (
-    <svg viewBox="0 0 24 24" {...ICON_PROPS} aria-hidden="true">
-      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z" />
-      <path d="M14 3v5h5" />
-      <path d="M9 13h6M9 17h6" />
-    </svg>
-  ),
-  briefcase: (
-    <svg viewBox="0 0 24 24" {...ICON_PROPS} aria-hidden="true">
-      <rect x="3" y="7" width="18" height="13" rx="2" />
-      <path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2" />
-      <path d="M3 12h18" />
-    </svg>
-  ),
-  compass: (
-    <svg viewBox="0 0 24 24" {...ICON_PROPS} aria-hidden="true">
-      <circle cx="12" cy="12" r="9" />
-      <path d="M15.5 8.5l-2.1 5.2-5 1.9 2.1-5.2 5-1.9z" />
-    </svg>
-  ),
-  user: (
-    <svg viewBox="0 0 24 24" {...ICON_PROPS} aria-hidden="true">
-      <circle cx="12" cy="8" r="4" />
-      <path d="M4 21c0-3.9 3.6-6 8-6s8 2.1 8 6" />
-    </svg>
-  ),
-};
 
 function StatusBadge({ status, lang }) {
   const s = String(status || 'pending').toLowerCase();
@@ -790,12 +814,52 @@ export default function AccountPage() {
           { month: 'short', day: 'numeric', year: 'numeric' }
         )
       : D.resume.notEdited;
-  const lastCareerLabel = activity.lastCareerAction
-    ? t(lang, `account.career.actions.${activity.lastCareerAction}`) !==
-      `account.career.actions.${activity.lastCareerAction}`
-      ? t(lang, `account.career.actions.${activity.lastCareerAction}`)
-      : activity.lastCareerAction
-    : '';
+
+  const overviewActivity = [
+    {
+      title: D.activity.resumeTitle,
+      state:
+        resumeInfo.status === 'ready' ? 'ok' : resumeInfo.status === 'error' ? 'warn' : 'empty',
+      subtitle:
+        resumeInfo.status === 'ready'
+          ? fill(D.activity.resumeReady, { pct: resumeInfo.completeness })
+          : resumeInfo.status === 'error'
+            ? D.resume.error
+            : resumeInfo.status === 'empty'
+              ? D.activity.resumeEmpty
+              : D.resume.loading,
+      time: resumeInfo.status === 'ready' ? lastEditedLabel : '',
+    },
+    {
+      title: D.activity.jobTitle,
+      state: activity.lastJob ? 'ok' : 'empty',
+      subtitle: activity.lastJob
+        ? fill(D.activity.jobReady, { role: activity.lastJob.label })
+        : D.activity.jobEmpty,
+      time: activity.lastJob ? formatActivityTime(activity.lastJob.updatedAt, langKey) : '',
+    },
+    {
+      title: D.activity.careerTitle,
+      state: interviewCompleted > 0 ? 'ok' : 'empty',
+      subtitle:
+        interviewTotal > 0 && activity.targetRole
+          ? fill(D.activity.careerReady, {
+              done: interviewCompleted,
+              total: interviewTotal,
+            })
+          : D.career.nextTarget,
+      time:
+        activity.lastInterviewAt || activity.lastCareerAt
+          ? formatActivityTime(activity.lastInterviewAt || activity.lastCareerAt, langKey)
+          : '',
+    },
+    {
+      title: D.activity.accountTitle,
+      state: effectivePaymentStatus === 'paid' ? 'ok' : 'empty',
+      subtitle: D.account.summary,
+      time: '',
+    },
+  ];
 
   const updateActivity = useCallback(
     (updater: (prev: ClientActivity) => ClientActivity) => {
@@ -2184,6 +2248,7 @@ export default function AccountPage() {
                 <h1 id="rm-title">
                   {D.welcome}, <em>{firstName}</em>
                 </h1>
+                <p className="rm-welcome-sub">{D.welcomeSub}</p>
 
                 <section
                   className="rm-status"
@@ -2274,208 +2339,21 @@ export default function AccountPage() {
                 </section>
 
                 <h2>{D.workspaceTitle}</h2>
-                <section className="rm-widgets" aria-label={D.widgetsAria}>
-                  <article className="rm-widget" data-widget="resume">
-                    <header className="rm-widget__head">
-                      <span className="rm-widget__icon" aria-hidden="true">
-                        {SERVICE_ICONS.document}
-                      </span>
-                      <div className="rm-widget__heading">
-                        <h3>{D.resume.title}</h3>
-                        <p>{D.resume.subtitle}</p>
+                <section className="rm-activity" aria-label={D.activityAria}>
+                  {overviewActivity.map((row) => (
+                    <div className="rm-activity__row" key={row.title}>
+                      <span
+                        className="rm-activity__dot"
+                        data-state={row.state}
+                        aria-hidden="true"
+                      />
+                      <div className="rm-activity__text">
+                        <strong>{row.title}</strong>
+                        <span>{row.subtitle}</span>
                       </div>
-                    </header>
-                    <div className="rm-widget__body" aria-live="polite">
-                      {downloadBusy ? (
-                        <p className="rm-widget__status is-busy" role="status">
-                          {D.resume.downloading}
-                        </p>
-                      ) : null}
-                      {resumeInfo.status === 'loading' || countersLoading ? (
-                        <div className="rm-widget__skeleton" aria-hidden="true">
-                          <span className="rm-skeleton rm-skeleton--line" />
-                          <span className="rm-skeleton rm-skeleton--progress" />
-                          <span className="rm-skeleton rm-skeleton--line rm-skeleton--short" />
-                        </div>
-                      ) : resumeInfo.status === 'error' ? (
-                        <p className="rm-widget__state is-error" role="status">
-                          {D.resume.error}
-                        </p>
-                      ) : resumeInfo.status === 'empty' ? (
-                        <p className="rm-widget__state">{D.resume.empty}</p>
-                      ) : (
-                        <>
-                          <div className="rm-widget__progress-row">
-                            <span>
-                              {resumeInfo.name ? `${resumeInfo.name} · ` : ''}
-                              {resumeInfo.completeness}% {D.resume.complete}
-                            </span>
-                            <strong>{resumeInfo.completeness}%</strong>
-                          </div>
-                          <div
-                            className="rm-progress"
-                            role="progressbar"
-                            aria-label={D.resume.title}
-                            aria-valuemin={0}
-                            aria-valuemax={100}
-                            aria-valuenow={resumeInfo.completeness}
-                          >
-                            <span style={{ width: `${resumeInfo.completeness}%` }} />
-                          </div>
-                          <dl className="rm-widget__metrics">
-                            <div>
-                              <dt>{D.resume.lastEdited}</dt>
-                              <dd>{lastEditedLabel}</dd>
-                            </div>
-                          </dl>
-                        </>
-                      )}
+                      {row.time ? <time className="rm-activity__time">{row.time}</time> : null}
                     </div>
-                  </article>
-
-                  <article className="rm-widget" data-widget="job">
-                    <header className="rm-widget__head">
-                      <span className="rm-widget__icon" aria-hidden="true">
-                        {SERVICE_ICONS.briefcase}
-                      </span>
-                      <div className="rm-widget__heading">
-                        <h3>{D.job.title}</h3>
-                        <p>{D.job.subtitle}</p>
-                      </div>
-                    </header>
-                    <div className="rm-widget__body" aria-live="polite">
-                      {jobBusy ? (
-                        <p className="rm-widget__status is-busy" role="status">
-                          {D.job.analyzing}
-                        </p>
-                      ) : null}
-                      {jobError && !jobBusy ? (
-                        <p className="rm-widget__state is-error" role="status">
-                          {D.job.error}
-                        </p>
-                      ) : null}
-                      {activity.lastJob ? (
-                        <>
-                          <div className="rm-widget__primary">
-                            <small>{D.job.lastTailored}</small>
-                            <strong>{activity.lastJob.label}</strong>
-                            <span
-                              className={`rm-chip${
-                                customizeBusy
-                                  ? ' is-busy'
-                                  : activity.lastJob.state === 'applied'
-                                    ? ' is-success'
-                                    : ''
-                              }`}
-                            >
-                              {customizeBusy
-                                ? D.job.stateApplying
-                                : activity.lastJob.state === 'applied'
-                                  ? D.job.stateApplied
-                                  : D.job.stateAnalyzed}
-                            </span>
-                          </div>
-                          <dl className="rm-widget__metrics">
-                            <div>
-                              <dt>{D.job.targetRole}</dt>
-                              <dd>{activity.targetRole || D.job.noTargetRole}</dd>
-                            </div>
-                          </dl>
-                        </>
-                      ) : !jobBusy ? (
-                        <p className="rm-widget__state">{D.job.empty}</p>
-                      ) : null}
-                      {!activity.lastJob && activity.targetRole ? (
-                        <dl className="rm-widget__metrics">
-                          <div>
-                            <dt>{D.job.targetRole}</dt>
-                            <dd>{activity.targetRole}</dd>
-                          </div>
-                        </dl>
-                      ) : null}
-                    </div>
-                  </article>
-
-                  <article className="rm-widget" data-widget="career">
-                    <header className="rm-widget__head">
-                      <span className="rm-widget__icon" aria-hidden="true">
-                        {SERVICE_ICONS.compass}
-                      </span>
-                      <div className="rm-widget__heading">
-                        <h3>{D.career.title}</h3>
-                        <p>{D.career.subtitle}</p>
-                      </div>
-                    </header>
-                    <div className="rm-widget__body" aria-live="polite">
-                      {careerBusy ? (
-                        <p className="rm-widget__status is-busy" role="status">
-                          {D.career.working}
-                        </p>
-                      ) : null}
-                      {(careerError || interviewError) && !careerBusy ? (
-                        <p className="rm-widget__state is-error" role="status">
-                          {D.career.error}
-                        </p>
-                      ) : null}
-                      {interviewTotal > 0 ? (
-                        <>
-                          <div className="rm-widget__progress-row">
-                            <span>{D.career.progressLabel}</span>
-                            <strong>
-                              {interviewCompleted}/{interviewTotal}
-                            </strong>
-                          </div>
-                          <div
-                            className="rm-progress"
-                            role="progressbar"
-                            aria-label={D.career.progressLabel}
-                            aria-valuemin={0}
-                            aria-valuemax={interviewTotal}
-                            aria-valuenow={interviewCompleted}
-                          >
-                            <span
-                              style={{
-                                width: `${interviewTotal ? Math.round((interviewCompleted / interviewTotal) * 100) : 0}%`,
-                              }}
-                            />
-                          </div>
-                          <dl className="rm-widget__metrics">
-                            <div>
-                              <dt>{D.job.targetRole}</dt>
-                              <dd>{activity.targetRole || D.career.nextTarget}</dd>
-                            </div>
-                            {lastCareerLabel ? (
-                              <div>
-                                <dt>{D.career.lastSession}</dt>
-                                <dd>{lastCareerLabel}</dd>
-                              </div>
-                            ) : null}
-                          </dl>
-                        </>
-                      ) : (
-                        <p className="rm-widget__state">
-                          {tFormat(lang, 'account.requiresPlan', {
-                            plan: t(lang, 'plans.pro.name'),
-                          })}
-                        </p>
-                      )}
-                    </div>
-                  </article>
-
-                  <article className="rm-widget" data-widget="account">
-                    <header className="rm-widget__head">
-                      <span className="rm-widget__icon" aria-hidden="true">
-                        {SERVICE_ICONS.user}
-                      </span>
-                      <div className="rm-widget__heading">
-                        <h3>{D.account.title}</h3>
-                        <p>{D.account.subtitle}</p>
-                      </div>
-                    </header>
-                    <div className="rm-widget__body" aria-live="polite">
-                      <p className="rm-widget__state">{D.account.summary}</p>
-                    </div>
-                  </article>
+                  ))}
                 </section>
               </section>
             ) : null}

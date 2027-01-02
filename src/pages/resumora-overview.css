@@ -139,6 +139,111 @@
   background: linear-gradient(90deg, rgba(199, 169, 115, 0.42), transparent);
 }
 
+.rm-welcome-sub {
+  margin: -10px 0 24px;
+  max-width: 640px;
+  color: #a9bad0;
+  font:
+    400 15px/1.55 'Segoe UI',
+    Arial,
+    sans-serif;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Unified live activity list (replaces the 2x2 overview cards). */
+.rm-activity {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--card-border);
+  border-radius: 18px;
+  background:
+    linear-gradient(135deg, rgba(243, 214, 149, 0.06), transparent 40%),
+    linear-gradient(155deg, rgba(17, 38, 72, 0.92), rgba(6, 17, 38, 0.96));
+  box-shadow:
+    0 18px 38px rgba(1, 5, 16, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+
+.rm-activity__row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.rm-activity__row:last-child {
+  border-bottom: 0;
+}
+
+.rm-activity__dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 50%;
+  background: #9aa9bf;
+  box-shadow: 0 0 0 3px rgba(154, 169, 191, 0.12);
+}
+
+.rm-activity__dot[data-state='ok'] {
+  background: #83dfba;
+  box-shadow:
+    0 0 0 3px rgba(131, 223, 186, 0.14),
+    0 0 10px rgba(131, 223, 186, 0.5);
+}
+
+.rm-activity__dot[data-state='warn'] {
+  background: #f3d695;
+  box-shadow:
+    0 0 0 3px rgba(243, 214, 149, 0.14),
+    0 0 10px rgba(243, 214, 149, 0.5);
+}
+
+.rm-activity__text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.rm-activity__text strong {
+  margin: 0;
+  color: #fffaf1;
+  font:
+    700 15px/1.25 'Segoe UI',
+    Arial,
+    sans-serif;
+  letter-spacing: -0.1px;
+  overflow-wrap: anywhere;
+}
+
+.rm-activity__text span {
+  color: #a9bad0;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.rm-activity__time {
+  margin-left: auto;
+  flex: 0 0 auto;
+  color: #9fb1c8;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .rm-activity__row {
+    padding: 14px 16px;
+  }
+  .rm-activity__time {
+    font-size: 11.5px;
+  }
+}
+
 .rm button {
   cursor: pointer;
   transition:

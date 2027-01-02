@@ -119,7 +119,7 @@ const ICONS: Record<ClientView, ReactNode> = {
   ),
 };
 
-const ITEMS: ClientView[] = ['dashboard', 'resume', 'job', 'career', 'account', 'support'];
+const ITEMS: ClientView[] = ['dashboard', 'resume', 'job', 'career', 'billing', 'support'];
 
 type ClientSidebarProps = {
   lang: string;
