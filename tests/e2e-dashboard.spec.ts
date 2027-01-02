@@ -73,6 +73,8 @@ test.describe('Resumora live client dashboard (isolated emulator account)', () =
       lang?: string;
     }> = [];
     let careerMode: 'success' | 'error' = 'success';
+    let supportMode: 'success' | 'network-error' = 'success';
+    let supportTickets: Array<Record<string, unknown>> = [];
 
     await page.route('**/api/refund-preview**', async (route) => {
       await route.fulfill({
@@ -86,6 +88,44 @@ test.describe('Resumora live client dashboard (isolated emulator account)', () =
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({ refunds: [], payments: [] }),
+      });
+    });
+    await page.route('**/api/support-request', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ok: true, tickets: supportTickets }),
+        });
+        return;
+      }
+      if (supportMode === 'network-error') {
+        await route.abort('failed');
+        return;
+      }
+      const payload = route.request().postDataJSON() || {};
+      const reference = 'SUPPORT-TEST123';
+      supportTickets = [
+        {
+          id: 'test-1',
+          reference,
+          subject: String(payload.subject || ''),
+          category: String(payload.category || 'general'),
+          status: 'open',
+          created_at: new Date().toISOString(),
+          last_update: new Date().toISOString(),
+        },
+        ...supportTickets,
+      ];
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ok: true,
+          reference,
+          status: 'open',
+          category: String(payload.category || 'general'),
+        }),
       });
     });
     await page.route('**/api/career-services', async (route) => {
@@ -298,6 +338,32 @@ test.describe('Resumora live client dashboard (isolated emulator account)', () =
     await expect(page.locator('.site-footer')).toHaveCount(0);
     await expect(page.locator('.account-card h2')).toContainText('My Account');
     await expect(page.locator('#rm-payments')).toHaveAttribute('open', '');
+
+    // Refund status is canonical (no contradictory "Refund Pending" pill).
+    await expect(page.locator('.account-card')).not.toContainText('Refund Pending');
+
+    // Support Center: submit a ticket successfully with a reference number.
+    await page.locator('#rm-support > summary').click();
+    await expect(page.locator('#rm-support')).toHaveAttribute('open', '');
+    await expect(page.locator('.support-quick__chip').first()).toBeVisible();
+    const supportSubjectInput = page.locator('#rm-support .account-field input').first();
+    const supportMessageInput = page.locator('#rm-support .account-field textarea').first();
+    await supportSubjectInput.fill('Billing question');
+    await supportMessageInput.fill('I need help understanding my invoice.');
+    await page.getByRole('button', { name: /submit support request/i }).click();
+    await expect(page.locator('.banner.ok')).toContainText('SUPPORT-TEST123', { timeout: 10000 });
+    await expect(supportSubjectInput).toHaveValue('');
+
+    // Support Center: network error preserves input and shows a specific message.
+    supportMode = 'network-error';
+    await supportSubjectInput.fill('Report a bug');
+    await supportMessageInput.fill('The page crashes on reload.');
+    await page.getByRole('button', { name: /submit support request/i }).click();
+    await expect(page.locator('#rm-support .error-text')).toContainText('Network error', {
+      timeout: 10000,
+    });
+    await expect(supportSubjectInput).toHaveValue('Report a bug');
+    supportMode = 'success';
 
     // Support is a single canonical sidebar entry that opens the unified dialog; no floating FAB.
     await expect(page.locator('.client-harness-root')).toHaveCount(0);

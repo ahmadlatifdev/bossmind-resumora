@@ -1071,13 +1071,41 @@ exports.submitSupportRequest = onRequest(
       res.status(204).send('');
       return;
     }
-    if (req.method !== 'POST') {
-      res.status(405).json({ error: 'Method not allowed' });
-      return;
-    }
     const decoded = await verifyIdToken(req);
     if (!decoded) {
       res.status(401).json({ ok: false, code: 'AUTH_REQUIRED', error: 'Authentication required' });
+      return;
+    }
+    if (req.method === 'GET') {
+      // Customer ticket history (per user), newest first.
+      try {
+        const snap = await db
+          .collection('support_requests')
+          .where('user_id', '==', String(decoded.uid))
+          .limit(50)
+          .get();
+        const tickets = snap.docs
+          .map((d) => {
+            const data = d.data() || {};
+            return {
+              id: d.id,
+              reference: 'SUPPORT-' + String(d.id).slice(0, 8).toUpperCase(),
+              subject: String(data.subject || ''),
+              category: String(data.category || 'general'),
+              status: String(data.status || 'open'),
+              created_at: String(data.created_at || ''),
+              last_update: String(data.last_update || data.created_at || ''),
+            };
+          })
+          .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+        res.status(200).json({ ok: true, tickets });
+      } catch (err) {
+        res.status(500).json({ ok: false, code: 'INTERNAL', error: 'Could not load tickets' });
+      }
+      return;
+    }
+    if (req.method !== 'POST') {
+      res.status(405).json({ error: 'Method not allowed' });
       return;
     }
     const body = parseBody(req);
@@ -1087,6 +1115,10 @@ exports.submitSupportRequest = onRequest(
     const message = String(body.message || '')
       .trim()
       .slice(0, 4000);
+    const category = String(body.category || 'general')
+      .trim()
+      .slice(0, 40)
+      .toLowerCase();
     if (!subject || !message) {
       res.status(400).json({
         ok: false,
@@ -1096,17 +1128,20 @@ exports.submitSupportRequest = onRequest(
       return;
     }
     try {
+      const now = new Date().toISOString();
       const docRef = await db.collection('support_requests').add({
         user_id: String(decoded.uid),
         email: String(decoded.email || ''),
         subject,
         message,
+        category,
         status: 'open',
-        created_at: new Date().toISOString(),
+        created_at: now,
+        last_update: now,
       });
-      // Customer-facing reference: SUPPORT-<uid-prefix>-<doc-id short>.
+      // Customer-facing reference: SUPPORT-<doc-id short>.
       const reference = 'SUPPORT-' + String(docRef.id).slice(0, 8).toUpperCase();
-      res.status(200).json({ ok: true, reference, status: 'open' });
+      res.status(200).json({ ok: true, reference, status: 'open', category, created_at: now });
     } catch (err) {
       res
         .status(500)

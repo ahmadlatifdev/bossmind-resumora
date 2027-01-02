@@ -460,6 +460,88 @@ function StatusBadge({ status, lang }) {
   return <span className={`refund-badge refund-badge--${s}`}>{label}</span>;
 }
 
+function supportStatusLabel(status: string, lang: string) {
+  const s = String(status || 'open').toLowerCase();
+  if (s === 'resolved') return t(lang, 'account.support.statusResolved');
+  if (s === 'review' || s === 'in_review' || s === 'processing') {
+    return t(lang, 'account.support.statusReview');
+  }
+  return t(lang, 'account.support.statusOpen');
+}
+
+const SUPPORT_FAQ: Record<'en' | 'fr' | 'es', { q: string; a: string }[]> = {
+  en: [
+    {
+      q: 'How do refunds work?',
+      a: 'Request a refund from Billing & Receipts. Processing usually completes within a few business days.',
+    },
+    {
+      q: 'How do I download my receipt?',
+      a: 'Open Billing & Receipts and choose “Download receipt” next to a payment.',
+    },
+    {
+      q: 'How do I change my password?',
+      a: 'Use “Change password” below, or the reset link in Security.',
+    },
+    {
+      q: 'How do I report a bug?',
+      a: 'Choose “Report a bug” and describe what happened. We reply within 24 hours.',
+    },
+  ],
+  fr: [
+    {
+      q: 'Comment fonctionnent les remboursements ?',
+      a: 'Demandez un remboursement depuis Facturation et reçus. Le traitement prend quelques jours ouvrés.',
+    },
+    {
+      q: 'Comment télécharger mon reçu ?',
+      a: 'Ouvrez Facturation et reçus puis choisissez « Télécharger le reçu » près d’un paiement.',
+    },
+    {
+      q: 'Comment changer mon mot de passe ?',
+      a: 'Utilisez « Changer le mot de passe » ci-dessous, ou le lien de réinitialisation dans Sécurité.',
+    },
+    {
+      q: 'Comment signaler un bug ?',
+      a: 'Choisissez « Signaler un bug » et décrivez le problème. Nous répondons sous 24 heures.',
+    },
+  ],
+  es: [
+    {
+      q: '¿Cómo funcionan los reembolsos?',
+      a: 'Solicite un reembolso desde Facturación y recibos. El procesamiento suele tardar unos días hábiles.',
+    },
+    {
+      q: '¿Cómo descargo mi recibo?',
+      a: 'Abra Facturación y recibos y elija «Descargar recibo» junto a un pago.',
+    },
+    {
+      q: '¿Cómo cambio mi contraseña?',
+      a: 'Use «Cambiar contraseña» a continuación, o el enlace de restablecimiento en Seguridad.',
+    },
+    {
+      q: '¿Cómo reporto un error?',
+      a: 'Elija «Reportar un error» y describa lo sucedido. Respondemos en 24 horas.',
+    },
+  ],
+};
+
+const SUPPORT_QUICK_ACTIONS = ['refund', 'receipt', 'billing', 'password', 'bug'] as const;
+
+const SUPPORT_CATEGORIES = ['general', 'refund', 'receipt', 'billing', 'password', 'bug'] as const;
+
+function supportCatLabel(key: string, lang: string) {
+  const map: Record<string, string> = {
+    general: 'account.support.catGeneral',
+    refund: 'account.support.catRefund',
+    receipt: 'account.support.catReceipt',
+    billing: 'account.support.catBilling',
+    password: 'account.support.catPassword',
+    bug: 'account.support.catBug',
+  };
+  return t(lang, map[key] || 'account.support.catGeneral');
+}
+
 function CancelModal({ open, onClose, preview, loading, error, onConfirm, lang }) {
   if (!open) return null;
   return (
@@ -666,7 +748,6 @@ export default function AccountPage() {
   const [pdfBusy, setPdfBusy] = useState(false);
   const [refundModalOpen, setRefundModalOpen] = useState(false);
   const [refundBusy, setRefundBusy] = useState(false);
-  const [refundPending, setRefundPending] = useState(false);
   const [refundPreview, setRefundPreview] = useState<any>(null);
   const [refundError, setRefundError] = useState('');
   const [luxModal, setLuxModal] = useState<'cover_letter' | 'career_guide' | null>(null);
@@ -694,9 +775,14 @@ export default function AccountPage() {
   const [supportBusy, setSupportBusy] = useState(false);
   const [supportSubject, setSupportSubject] = useState('');
   const [supportMessage, setSupportMessage] = useState('');
+  const [supportCategory, setSupportCategory] = useState('general');
+  const [supportFaqQuery, setSupportFaqQuery] = useState('');
+  const [supportTickets, setSupportTickets] = useState<any[]>([]);
+  const [supportTicketsLoading, setSupportTicketsLoading] = useState(false);
   const [supportOutcome, setSupportOutcome] = useState<{
     reference?: string;
     error?: string;
+    code?: string;
   } | null>(null);
   const [customizeBusy, setCustomizeBusy] = useState(false);
   const applyRequestIdRef = useRef('');
@@ -861,6 +947,12 @@ export default function AccountPage() {
     },
   ];
 
+  const filteredSupportFaq = SUPPORT_FAQ[langKey].filter(
+    (item) =>
+      !supportFaqQuery.trim() ||
+      `${item.q} ${item.a}`.toLowerCase().includes(supportFaqQuery.trim().toLowerCase())
+  );
+
   const updateActivity = useCallback(
     (updater: (prev: ClientActivity) => ClientActivity) => {
       setActivity((prev) => {
@@ -964,6 +1056,37 @@ export default function AccountPage() {
     if (user) loadRefunds();
   }, [user, loadRefunds]);
 
+  const loadSupportTickets = useCallback(async () => {
+    if (!user) return;
+    setSupportTicketsLoading(true);
+    try {
+      let token = '';
+      try {
+        token = await user.getIdToken(true);
+      } catch {
+        token = '';
+      }
+      const res = await fetch('/api/support-request', {
+        method: 'GET',
+        headers: {
+          Accept: 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && Array.isArray(data.tickets)) setSupportTickets(data.tickets);
+      else setSupportTickets([]);
+    } catch {
+      setSupportTickets([]);
+    } finally {
+      setSupportTicketsLoading(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (user) loadSupportTickets();
+  }, [user, loadSupportTickets]);
+
   // Refund controls are governed exclusively by the verified server preview.
   const loadRefundEligibility = useCallback(async () => {
     if (!hasActivePaidPlan) {
@@ -1041,7 +1164,7 @@ export default function AccountPage() {
 
   async function showRefundOptions() {
     if (refundBusy || checkingNow) return;
-    if (refundPending || refundControl.state === 'processing' || payStatus === 'refunded') {
+    if (refundControl.state === 'processing' || payStatus === 'refunded') {
       showDetails('refunds');
       return;
     }
@@ -1639,9 +1762,9 @@ export default function AccountPage() {
         currency: refundPreview.currency || 'usd',
       });
       setRefundModalOpen(false);
-      setRefundPending(true);
       setToast({ type: 'success', text: t(lang, 'refund.success') });
       await loadRefunds();
+      await loadRefundEligibility();
     } catch (err) {
       const message = String(err instanceof Error ? err.message : '');
       if (
@@ -1945,27 +2068,42 @@ export default function AccountPage() {
       } catch {
         token = '';
       }
+      if (!token) {
+        setSupportOutcome({ error: t(lang, 'account.support.errorAuth'), code: 'AUTH_REQUIRED' });
+        return;
+      }
       const res = await fetch('/api/support-request', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Accept: 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ subject: supportSubject, message: supportMessage }),
+        body: JSON.stringify({
+          subject: supportSubject,
+          message: supportMessage,
+          category: supportCategory,
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setSupportOutcome({ error: (data && data.error) || t(lang, 'account.support.error') });
+        const code = String((data && data.code) || '');
+        if (code === 'AUTH_REQUIRED') {
+          setSupportOutcome({ error: t(lang, 'account.support.errorAuth'), code });
+        } else if (code === 'SUPPORT_FIELDS_REQUIRED') {
+          setSupportOutcome({ error: t(lang, 'account.support.errorFields'), code });
+        } else {
+          setSupportOutcome({ error: t(lang, 'account.support.error'), code });
+        }
         return;
       }
       setSupportOutcome({ reference: data.reference });
       setSupportSubject('');
       setSupportMessage('');
-    } catch (err) {
-      setSupportOutcome({
-        error: err instanceof Error ? err.message : t(lang, 'account.support.error'),
-      });
+      setSupportCategory('general');
+      await loadSupportTickets();
+    } catch {
+      setSupportOutcome({ error: t(lang, 'account.support.errorNetwork'), code: 'NETWORK' });
     } finally {
       setSupportBusy(false);
     }
@@ -3170,17 +3308,20 @@ export default function AccountPage() {
                         ))}
                       </ul>
                     )}
-                    {hasActivePaidPlan && refundEligible === true ? (
+                    {hasActivePaidPlan && refundControl.state === 'processing' ? (
+                      <p className="muted small" style={{ marginTop: 8 }}>
+                        {t(lang, 'refund.processingNote')}
+                      </p>
+                    ) : hasActivePaidPlan &&
+                      (refundControl.state === 'eligible' || refundControl.state === 'partial') ? (
                       <button
                         type="button"
                         className="btn-cancel-plan"
                         onClick={openRefundModal}
-                        disabled={refundPending}
+                        disabled={refundBusy || checkingNow}
                         style={{ borderRadius: 999, marginTop: 8 }}
                       >
-                        {refundPending
-                          ? t(lang, 'refund.pendingButton')
-                          : t(lang, 'refund.requestButton')}
+                        {t(lang, refundControl.labelKey)}
                       </button>
                     ) : null}
                   </div>
@@ -3190,17 +3331,62 @@ export default function AccountPage() {
                   <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
                     {t(lang, 'account.sectionSupport')}
                   </summary>
-                  <div style={{ marginTop: 6 }}>
+                  <div style={{ marginTop: 8 }}>
+                    <p className="muted small" style={{ margin: '0 0 12px' }}>
+                      {t(lang, 'account.support.sla')}
+                    </p>
+
+                    <div
+                      className="support-quick"
+                      role="group"
+                      aria-label={t(lang, 'account.support.quickActions')}
+                    >
+                      <span className="support-quick__label">
+                        {t(lang, 'account.support.quickActions')}
+                      </span>
+                      {SUPPORT_QUICK_ACTIONS.map((key) => (
+                        <button
+                          key={key}
+                          type="button"
+                          className="support-quick__chip"
+                          onClick={() => {
+                            setSupportCategory(key);
+                            setSupportSubject(supportCatLabel(key, lang));
+                            setSupportOutcome(null);
+                          }}
+                        >
+                          {supportCatLabel(key, lang)}
+                        </button>
+                      ))}
+                    </div>
+
                     {supportOutcome && supportOutcome.reference ? (
-                      <div className="banner ok" role="status">
+                      <div className="banner ok" role="status" style={{ marginTop: 12 }}>
                         {tFormat(lang, 'account.support.confirmation', {
                           ref: supportOutcome.reference,
                         })}
                       </div>
                     ) : null}
                     {supportOutcome && supportOutcome.error ? (
-                      <p className="error-text">{supportOutcome.error}</p>
+                      <p className="error-text" role="alert" style={{ marginTop: 12 }}>
+                        {supportOutcome.error}
+                      </p>
                     ) : null}
+
+                    <label className="account-field" style={{ marginTop: 12 }}>
+                      {t(lang, 'account.support.category')}
+                      <select
+                        value={supportCategory}
+                        onChange={(e) => setSupportCategory(e.target.value)}
+                        style={{ width: '100%', maxWidth: 520, display: 'block', marginBottom: 8 }}
+                      >
+                        {SUPPORT_CATEGORIES.map((key) => (
+                          <option key={key} value={key}>
+                            {supportCatLabel(key, lang)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                     <label className="account-field">
                       {t(lang, 'account.support.subject')}
                       <input
@@ -3230,6 +3416,74 @@ export default function AccountPage() {
                         ? t(lang, 'account.support.sending')
                         : t(lang, 'account.support.submit')}
                     </button>
+
+                    <div className="support-faq" style={{ marginTop: 16 }}>
+                      <label className="account-field">
+                        {t(lang, 'account.support.searchFaq')}
+                        <input
+                          value={supportFaqQuery}
+                          onChange={(e) => setSupportFaqQuery(e.target.value)}
+                          placeholder={t(lang, 'account.support.searchFaq')}
+                          style={{
+                            width: '100%',
+                            maxWidth: 520,
+                            display: 'block',
+                            marginBottom: 8,
+                          }}
+                        />
+                      </label>
+                      {filteredSupportFaq.map((item) => (
+                        <details key={item.q} className="support-faq__item">
+                          <summary>{item.q}</summary>
+                          <p className="muted small">{item.a}</p>
+                        </details>
+                      ))}
+                      {supportFaqQuery.trim() && filteredSupportFaq.length === 0 ? (
+                        <p className="muted small">{t(lang, 'account.support.faqEmpty')}</p>
+                      ) : null}
+                    </div>
+
+                    <div className="support-tickets" style={{ marginTop: 16 }}>
+                      <h4 style={{ margin: '0 0 8px' }}>
+                        {t(lang, 'account.support.ticketsTitle')}
+                      </h4>
+                      {supportTicketsLoading ? (
+                        <p className="muted small">{t(lang, 'account.support.sending')}</p>
+                      ) : supportTickets.length === 0 ? (
+                        <p className="muted small">{t(lang, 'account.support.noTickets')}</p>
+                      ) : (
+                        <ul className="support-tickets__list">
+                          {supportTickets.map((ticket) => (
+                            <li
+                              key={ticket.id || ticket.reference}
+                              className="support-tickets__item"
+                            >
+                              <div className="support-tickets__head">
+                                <strong>{ticket.subject}</strong>
+                                <span
+                                  className={`support-status support-status--${String(
+                                    ticket.status || 'open'
+                                  ).toLowerCase()}`}
+                                >
+                                  {supportStatusLabel(ticket.status, lang)}
+                                </span>
+                              </div>
+                              <div className="support-tickets__meta">
+                                <span>{ticket.reference}</span>
+                                <span className="muted">
+                                  {supportCatLabel(ticket.category, lang)}
+                                </span>
+                                <time>
+                                  {ticket.created_at
+                                    ? new Date(ticket.created_at).toLocaleDateString()
+                                    : ''}
+                                </time>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
                   </div>
                 </details>
 
